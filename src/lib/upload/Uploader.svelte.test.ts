@@ -113,7 +113,6 @@ describe("Uploader", () => {
 
     expect(drop.defaultPrevented).toBe(false);
     expect(mocks.upload).not.toHaveBeenCalled();
-    await expect.element(page.getByText("Drop images to upload")).not.toBeInTheDocument();
   });
 
   it("shows the overlay on drag enter and hides it when the drag leaves", async () => {

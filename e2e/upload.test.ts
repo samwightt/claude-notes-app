@@ -85,7 +85,7 @@ test("choosing files with the u shortcut opens the picker", async ({ page }) => 
   expect(await chooser).toBeTruthy();
 });
 
-test("uploads a real image through storage and the database", async ({ page }) => {
+test("uploads a real image through the unstubbed endpoint", async ({ page }) => {
   await signUp(page);
   await page.getByTestId("upload-input").setInputFiles({
     name: "real.png",
