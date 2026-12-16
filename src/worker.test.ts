@@ -9,7 +9,7 @@ const taskList = { "generate-thumbnail": () => {} };
 vi.mock("graphile-worker", () => ({ run }));
 vi.mock("./lib/server/db", () => ({ db }));
 vi.mock("./lib/server/jobs/tasks", () => ({ taskList }));
-vi.mock("./lib/server/jobs/queue", () => ({ enqueueHash }));
+vi.mock("./lib/server/jobs/queue", () => ({ enqueueHash, SWEEP_TASK: "sweep-thumbnails" }));
 vi.mock("./lib/server/jobs/hash-image", () => ({ enqueueMissingHashes }));
 
 describe("worker", () => {
@@ -23,6 +23,7 @@ describe("worker", () => {
       connectionString: "postgres://example/db",
       concurrency: 2,
       taskList,
+      crontab: "*/15 * * * * sweep-thumbnails",
     });
     expect(enqueueMissingHashes).toHaveBeenCalledWith(db, enqueueHash);
   });
