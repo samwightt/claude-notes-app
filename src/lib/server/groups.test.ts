@@ -3,6 +3,7 @@ import {
   GroupError,
   addMember,
   appendToGroup,
+  groupMany,
   moveInGroup,
   createGroup,
   deleteGroup,
@@ -367,5 +368,103 @@ describe("groups", () => {
     const { db, user, images } = await setup(1);
     await removeMember(db, user, images[0].id);
     expect(await db.select().from(items)).toHaveLength(2);
+  });
+});
+
+describe("groupMany", () => {
+  const setCount = async (db: Awaited<ReturnType<typeof createTestDb>>, userId: string) =>
+    (await db.select().from(items).where(eq(items.userId, userId))).filter((r) => r.kind === "set")
+      .length;
+
+  async function loose(db: Awaited<ReturnType<typeof createTestDb>>, userId: string, n: number) {
+    const rows = [];
+    for (let i = 0; i < n; i++) {
+      const [row] = await db
+        .insert(items)
+        .values({ userId, kind: "image", ...imageFile(), originalName: `${i}.png` })
+        .returning();
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  it("groups all the images into a new group in the order given", async () => {
+    const db = await createTestDb();
+    const user = await createTestUser(db, "u1");
+    const [a, b, c] = await loose(db, user, 3);
+    const { groupId, grouped } = await groupMany(db, user, [b.id, a.id, c.id, a.id]);
+    expect(grouped).toEqual([b.id, a.id, c.id]);
+    expect((await getGroup(db, user, groupId))!.members.map((m) => m.id)).toEqual([
+      b.id,
+      a.id,
+      c.id,
+    ]);
+  });
+
+  it("joins the existing group when one of the images is already in it", async () => {
+    const db = await createTestDb();
+    const user = await createTestUser(db, "u1");
+    const [a, b, c] = await loose(db, user, 3);
+    const { groupId } = await groupMany(db, user, [a.id, b.id]);
+    const again = await groupMany(db, user, [c.id, a.id]);
+    expect(again.groupId).toBe(groupId);
+    expect(again.grouped).toEqual([c.id]);
+    expect(await setCount(db, user)).toBe(1);
+    expect((await getGroup(db, user, groupId))!.members).toHaveLength(3);
+  });
+
+  it("changes nothing when the selection spans two groups", async () => {
+    const db = await createTestDb();
+    const user = await createTestUser(db, "u1");
+    const [a, b, c, d, e] = await loose(db, user, 5);
+    await groupMany(db, user, [a.id, b.id]);
+    await groupMany(db, user, [c.id, d.id]);
+    await expect(groupMany(db, user, [a.id, c.id, e.id])).rejects.toMatchObject({ status: 409 });
+    expect((await db.select().from(items).where(eq(items.id, e.id)))[0].groupId).toBeNull();
+    expect(await setCount(db, user)).toBe(2);
+  });
+
+  it("rolls back every change when an id fails part-way", async () => {
+    const db = await createTestDb();
+    const user = await createTestUser(db, "u1");
+    const [a, b] = await loose(db, user, 2);
+    const note = await library(db, user).items.insert({ kind: "note", body: "x" });
+    await expect(groupMany(db, user, [a.id, note.id, b.id])).rejects.toMatchObject({ status: 400 });
+    await expect(
+      groupMany(db, user, [a.id, "00000000-0000-4000-8000-000000000000", b.id]),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(await setCount(db, user)).toBe(0);
+    const rows = await db.select().from(items).where(eq(items.userId, user));
+    expect(rows.every((r) => r.groupId === null)).toBe(true);
+  });
+
+  it("treats trashed images as missing and refuses a selection that is already one group", async () => {
+    const db = await createTestDb();
+    const user = await createTestUser(db, "u1");
+    const [a, b, c] = await loose(db, user, 3);
+    await db.update(items).set({ deletedAt: new Date() }).where(eq(items.id, c.id));
+    await expect(groupMany(db, user, [a.id, b.id, c.id])).rejects.toMatchObject({ status: 404 });
+    await groupMany(db, user, [a.id, b.id]);
+    await expect(groupMany(db, user, [a.id, b.id])).rejects.toMatchObject({ status: 409 });
+    expect(await setCount(db, user)).toBe(1);
+  });
+
+  it("does not touch another user's images", async () => {
+    const db = await createTestDb();
+    const user = await createTestUser(db, "u1");
+    const other = await createTestUser(db, "u2");
+    const [mine] = await loose(db, user, 1);
+    const [theirs] = await loose(db, other, 1);
+    await expect(groupMany(db, user, [mine.id, theirs.id])).rejects.toMatchObject({ status: 404 });
+    expect((await db.select().from(items).where(eq(items.id, theirs.id)))[0].groupId).toBeNull();
+    expect(await setCount(db, user)).toBe(0);
+    expect(await setCount(db, other)).toBe(0);
+  });
+
+  it("needs at least two distinct images", async () => {
+    const db = await createTestDb();
+    const user = await createTestUser(db, "u1");
+    const [a] = await loose(db, user, 1);
+    await expect(groupMany(db, user, [a.id, a.id])).rejects.toMatchObject({ status: 400 });
   });
 });

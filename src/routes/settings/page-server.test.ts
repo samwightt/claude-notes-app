@@ -143,8 +143,18 @@ describe("settings page server", () => {
       });
       expect(
         await send("shortcut", [
-          ["actionId", "a.b"],
+          ["actionId", "detail.back"],
           ...["1", "2", "3", "4", "5"].map((k): [string, string] => ["keys", k]),
+        ]),
+      ).toMatchObject({ status: 400 });
+      expect(await shortcuts()).toEqual({});
+    });
+
+    it("rejects an action id that is not in the catalog and stores nothing", async () => {
+      expect(
+        await send("shortcut", [
+          ["actionId", "made.up-action"],
+          ["keys", "n"],
         ]),
       ).toMatchObject({ status: 400 });
       expect(await shortcuts()).toEqual({});
@@ -152,13 +162,13 @@ describe("settings page server", () => {
 
     it("resets every override of the signed-in user only", async () => {
       await send("shortcut", [
-        ["actionId", "a.b"],
+        ["actionId", "detail.back"],
         ["keys", "x"],
       ]);
       await send(
         "shortcut",
         [
-          ["actionId", "a.b"],
+          ["actionId", "detail.back"],
           ["keys", "y"],
         ],
         "v",
@@ -166,7 +176,7 @@ describe("settings page server", () => {
       await send("shortcutsReset", []);
       expect(await shortcuts()).toEqual({});
       expect(await library(testDb as never, "v").shortcuts.list()).toEqual({
-        "a.b": ["y"],
+        "detail.back": ["y"],
       });
     });
 
@@ -175,7 +185,7 @@ describe("settings page server", () => {
         send(
           "shortcut",
           [
-            ["actionId", "a.b"],
+            ["actionId", "detail.back"],
             ["keys", "x"],
           ],
           "",

@@ -5,6 +5,7 @@
   import { arrowAndVim } from "#lib/actions/registry.js";
   import DetailHeader from "./DetailHeader.svelte";
   import TagEditor from "./TagEditor.svelte";
+  import { useDetailBack } from "./use-detail-back.svelte.js";
   import type { TagData } from "./types.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
@@ -109,6 +110,8 @@
     if (await setTrashed(note.id, true)) await goto(boardHref);
   }
 
+  useDetailBack(() => boardHref, () => !editing);
+
   useActions(() => [
     {
       id: "note.edit",
@@ -145,13 +148,6 @@
       keys: arrowAndVim.right,
       run: () => void goto(`/items/${olderId}`),
       enabled: () => !editing && olderId !== null,
-    },
-    {
-      id: "detail.back",
-      label: "Back to the board",
-      keys: ["Escape"],
-      run: () => void goto(boardHref),
-      enabled: () => !editing,
     },
   ]);
 </script>
@@ -219,7 +215,6 @@
 
   article {
     max-width: 72ch;
-    min-height: 40vh;
     padding: var(--space-3);
   }
 

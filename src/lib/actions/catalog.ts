@@ -1,4 +1,4 @@
-import { arrowAndVim, type Layer } from "./keys.js";
+import { arrowAndVim, shiftArrowAndVim, type Layer } from "./keys.js";
 
 export type CatalogAction = { id: string; label: string; keys: string[]; layer?: Layer };
 
@@ -23,6 +23,25 @@ export const actionCatalog: CatalogAction[] = [
   { id: "filmstrip.next", label: "Next in filmstrip", keys: arrowAndVim.right, layer: "form" },
   { id: "group.previous", label: "Previous image in group", keys: arrowAndVim.left },
   { id: "group.next", label: "Next image in group", keys: arrowAndVim.right },
+  { id: "group.edit", label: "Edit the group", keys: ["e"] },
+  {
+    id: "group.select-previous",
+    label: "Select the previous image while editing the group",
+    keys: arrowAndVim.up,
+  },
+  {
+    id: "group.select-next",
+    label: "Select the next image while editing the group",
+    keys: arrowAndVim.down,
+  },
+  {
+    id: "group.move-earlier",
+    label: "Move the selected image earlier",
+    keys: shiftArrowAndVim.left,
+  },
+  { id: "group.move-later", label: "Move the selected image later", keys: shiftArrowAndVim.right },
+  { id: "group.remove", label: "Remove the selected image from the group", keys: ["x"] },
+  { id: "group.ungroup", label: "Ungroup (dissolve the group)", keys: ["U"] },
   { id: "shortcuts.toggle", label: "Show keyboard shortcuts", keys: ["?"] },
   { id: "shortcuts.close", label: "Close keyboard shortcuts", keys: ["Escape"], layer: "dialog" },
   { id: "note.new", label: "New note", keys: ["n"] },
@@ -75,6 +94,7 @@ export const actionCatalog: CatalogAction[] = [
   { id: "grid.open-original", label: "Open selected link in a new tab", keys: ["o"] },
   { id: "grid.newer", label: "Newer page", keys: ["PageUp"] },
   { id: "grid.older", label: "Older page", keys: ["PageDown"] },
+  { id: "board.view.toggle", label: "Switch between grid and table view", keys: ["v"] },
   { id: "link.open", label: "Open link in a new tab", keys: ["o"] },
   { id: "link.copy", label: "Copy link address", keys: ["c"] },
   { id: "link.refetch", label: "Refetch link details", keys: ["f"] },
@@ -111,3 +131,27 @@ export const actionCatalog: CatalogAction[] = [
   { id: "invites.previous", label: "Select previous invite", keys: arrowAndVim.up },
   { id: "invites.revoke", label: "Revoke selected invite", keys: ["x"] },
 ];
+
+export const scopeLabels: Record<string, string> = {
+  detail: "Image",
+  note: "Notes",
+  notifications: "Notifications",
+  nav: "Navigation",
+  grid: "Board",
+  board: "Board",
+  group: "Groups",
+  link: "Links",
+  upload: "Uploads",
+  toast: "Toasts",
+  settings: "Settings",
+  shortcuts: "Help",
+  filmstrip: "Filmstrip",
+  related: "Related",
+  trash: "Trash",
+  account: "Account",
+  tags: "Tags",
+  invites: "Invites",
+  "name-form": "Settings",
+};
+
+export const scopeOf = (id: string) => scopeLabels[id.split(".")[0]] ?? "General";

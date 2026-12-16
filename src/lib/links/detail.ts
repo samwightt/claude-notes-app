@@ -1,3 +1,4 @@
+import { sendJson } from "#lib/http/send-json.js";
 import type { DetailPosition, TagData } from "#lib/detail/types.js";
 
 export type LinkDetailItem = {
@@ -24,22 +25,9 @@ export type LinkDetailData = TagData & {
 };
 
 export async function saveLinkText(id: string, text: { title: string; description: string }) {
-  try {
-    const response = await fetch(`/api/links/${id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(text),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
+  return (await sendJson(`/api/links/${id}`, { method: "PATCH", body: text })).ok;
 }
 
 export async function requestLinkRefetch(id: string) {
-  try {
-    return (await fetch(`/items/${id}/refetch`, { method: "POST" })).ok;
-  } catch {
-    return false;
-  }
+  return (await sendJson(`/items/${id}/refetch`, { method: "POST" })).ok;
 }
