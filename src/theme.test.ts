@@ -49,6 +49,12 @@ describe("theme tokens", () => {
     expect(themed(auto)).toEqual(themed(dark));
   });
 
+  it("sets color-scheme per theme and only auto-applies light when no theme is forced", () => {
+    expect(dark["color-scheme"] ?? css.match(/:root \{[^}]*color-scheme: dark/)?.[0]).toBeTruthy();
+    expect(css).toContain(':root:not([data-theme="dark"]):not([data-theme="light"])');
+    expect(blockBody(':root[data-theme="light"]')).toContain("color-scheme: light");
+  });
+
   it("uses identical values for the explicit and automatic light themes", () => {
     expect(auto).toEqual(light);
   });
@@ -91,6 +97,15 @@ describe("hardcoded colors", () => {
     const offenders = walk("src")
       .filter((f) => f !== join("src", "app.css"))
       .filter((f) => pattern.test(readFileSync(f, "utf8")));
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("shadow tokens", () => {
+  it("are used whole, not as part of a longer box-shadow", () => {
+    const offenders = walk("src").filter((f) =>
+      /box-shadow:[^;]*\S\s+var\(--shadow-/.test(readFileSync(f, "utf8")),
+    );
     expect(offenders).toEqual([]);
   });
 });
