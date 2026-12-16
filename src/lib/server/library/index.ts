@@ -177,7 +177,13 @@ export function library(db: Database, userId: string) {
           .select({ total: count() })
           .from(items)
           .where(and(board, sql`${boardOrder} > ${anchor}`));
-        return { newerId: newer?.id ?? null, olderId: older?.id ?? null, index: ahead.total };
+        const [all] = await db.select({ total: count() }).from(items).where(board);
+        return {
+          newerId: newer?.id ?? null,
+          olderId: older?.id ?? null,
+          index: ahead.total,
+          total: all.total,
+        };
       },
       async imageStrip(id: string, radius = 5) {
         const [current] = await db

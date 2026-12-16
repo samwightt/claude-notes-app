@@ -52,10 +52,16 @@ const data = (overrides: Partial<DetailItem> = {}, nav: Partial<DetailData> = {}
   olderId: "older",
   strip: ["newer", "me", "older"],
   boardPage: 2,
+  position: { current: 3, total: 30 },
   ...nav,
 });
 
 describe("image detail page", () => {
+  it("shows the position next to the filename", async () => {
+    render(Page, { data: data() });
+    await expect.element(page.getByText("3 of 30")).toBeVisible();
+  });
+
   it("shows the filmstrip of neighbouring images with the current one marked", async () => {
     render(Page, { data: data() });
     await expect

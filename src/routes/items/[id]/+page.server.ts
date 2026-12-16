@@ -14,7 +14,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const { items, tags } = library(db, requireUser(locals.user).id);
   const item = await items.find(params.id);
   if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
-  const { newerId, olderId, index } = await items.neighbours(item.id);
+  const { newerId, olderId, index, total } = await items.neighbours(item.id);
+  const position = { current: index + 1, total };
   const boardPage = Math.floor(index / PAGE_SIZE) + 1;
   if (item.kind === "link") {
     return {
@@ -36,6 +37,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       newerId,
       olderId,
       boardPage,
+      position,
     };
   }
   if (item.kind === "note") {
@@ -50,6 +52,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       newerId,
       olderId,
       boardPage,
+      position,
     };
   }
   const strip = await items.imageStrip(item.id);
@@ -76,6 +79,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     olderId,
     strip,
     boardPage,
+    position,
   };
 };
 

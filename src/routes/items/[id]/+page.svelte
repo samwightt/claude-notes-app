@@ -9,6 +9,7 @@
 {#if data.kind === "note"}
   {#key data.note.id}
     <NoteDetail note={data.note} boardPage={data.boardPage}
+      position={data.position}
       newerId={data.newerId}
       olderId={data.olderId}
     />

@@ -158,6 +158,7 @@
     newerId={data.newerId}
     olderId={data.olderId}
     {boardHref}
+    position={data.position}
     ontrash={moveToTrash}
   />
   <div class="body">

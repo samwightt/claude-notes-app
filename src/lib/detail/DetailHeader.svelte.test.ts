@@ -42,6 +42,30 @@ describe("DetailHeader on a phone", () => {
   });
 });
 
+describe("DetailHeader position", () => {
+  afterEach(() => page.viewport(414, 896));
+
+  it("shows the position beside the name and omits it when not given", async () => {
+    const shown = await render(DetailHeader, { ...props, position: { current: 3, total: 30 } });
+    await expect.element(page.getByText("3 of 30")).toBeVisible();
+    shown.unmount();
+    render(DetailHeader, props);
+    await expect.element(page.getByText("3 of 30")).not.toBeInTheDocument();
+  });
+
+  it("keeps the position visible when a long name is cut off", async () => {
+    await page.viewport(390, 844);
+    render(DetailHeader, {
+      ...props,
+      name: "A very long file name that cannot possibly fit in a phone header row.png",
+      position: { current: 12, total: 480 },
+    });
+    const label = page.getByText("12 of 480").element().getBoundingClientRect();
+    expect(label.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(label.width).toBeGreaterThan(30);
+  });
+});
+
 describe("DetailHeader hints", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));

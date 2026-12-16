@@ -15,11 +15,13 @@
   let {
     note,
     boardPage,
+    position,
     newerId,
     olderId,
   }: {
     note: DetailNote;
     boardPage: number;
+    position?: { current: number; total: number };
     newerId: string | null;
     olderId: string | null;
   } = $props();
@@ -158,6 +160,7 @@
     {newerId}
     {olderId}
     {boardHref}
+    {position}
     ontrash={moveToTrash}
   />
   <article bind:this={editor}>
