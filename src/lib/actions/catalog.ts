@@ -74,7 +74,6 @@ export const actionCatalog: CatalogAction[] = [
   { id: "grid.open-original", label: "Open selected link in a new tab", keys: ["o"] },
   { id: "grid.newer", label: "Newer page", keys: ["PageUp"] },
   { id: "grid.older", label: "Older page", keys: ["PageDown"] },
-  { id: "tags.add", label: "Add a tag", keys: ["t"] },
   { id: "link.open", label: "Open link in a new tab", keys: ["o"] },
   { id: "link.copy", label: "Copy link address", keys: ["c"] },
   { id: "link.refetch", label: "Refetch link details", keys: ["f"] },
