@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { items } from "../../../lib/server/db/schema";
-import { createTestDb, createTestUser } from "../../../lib/server/db/test-helpers";
+import { createTestDb, createTestUser, imageFile } from "../../../lib/server/db/test-helpers";
 import { addMember, createGroup, getGroup } from "../../../lib/server/groups";
 
 const state = vi.hoisted(() => ({ db: null as unknown }));
@@ -31,7 +31,7 @@ const json = (body: unknown, method = "POST") =>
 async function image(name: string) {
   const [row] = await db
     .insert(items)
-    .values({ userId: uid, kind: "image", originalName: name })
+    .values({ userId: uid, kind: "image", ...imageFile(), originalName: name })
     .returning();
   return row;
 }
@@ -178,7 +178,7 @@ describe("per-user scoping", () => {
     const g = await createGroup(db, other);
     const [theirs] = await db
       .insert(items)
-      .values({ userId: other, kind: "image", originalName: "t" })
+      .values({ userId: other, kind: "image", ...imageFile(), originalName: "t" })
       .returning();
     await addMember(db, other, g.id, theirs.id);
     await expect(

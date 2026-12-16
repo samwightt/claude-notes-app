@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { resetConfig } from "../config";
 import { items, user } from "../db/schema";
-import { createTestDb, createTestUser } from "../db/test-helpers";
+import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
 import { stubConfigEnv } from "../test-env";
 import {
   DEFAULT_DUPLICATE_DISTANCE,
@@ -23,7 +23,7 @@ async function add(
     .onConflictDoNothing();
   const [row] = await db
     .insert(items)
-    .values({ userId, kind: "image", contentSha256: sha, perceptualHash: hash })
+    .values({ userId, kind: "image", ...imageFile(), contentSha256: sha, perceptualHash: hash })
     .returning({ id: items.id });
   return row.id;
 }

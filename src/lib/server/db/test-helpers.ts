@@ -23,3 +23,7 @@ export async function createTestUser(db: Awaited<ReturnType<typeof createTestDb>
   await db.insert(user).values({ id, name: id, email: `${id}@example.com` });
   return id;
 }
+
+export function imageFile(name = crypto.randomUUID()) {
+  return { storageKey: `images/${name}`, mimeType: "image/png" };
+}

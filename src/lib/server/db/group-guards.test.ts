@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { user } from "./auth-schema";
 import { items } from "./schema";
-import { createTestDb, createTestUser } from "./test-helpers";
+import { createTestDb, createTestUser, imageFile } from "./test-helpers";
 
 async function setup(count = 3) {
   const db = await createTestDb();
@@ -12,7 +12,14 @@ async function setup(count = 3) {
   for (let i = 0; i < count; i++) {
     const [row] = await db
       .insert(items)
-      .values({ userId, kind: "image", groupId: group.id, position: i, originalName: `${i}` })
+      .values({
+        userId,
+        kind: "image",
+        ...imageFile(),
+        groupId: group.id,
+        position: i,
+        originalName: `${i}`,
+      })
       .returning();
     members.push(row);
   }
@@ -65,7 +72,9 @@ describe("group guards in the database", () => {
   it("rejects inserting a member into an image", async () => {
     const { db, userId, members } = await setup(1);
     await expect(
-      db.insert(items).values({ userId, kind: "image", groupId: members[0].id, position: 0 }),
+      db
+        .insert(items)
+        .values({ userId, kind: "image", ...imageFile(), groupId: members[0].id, position: 0 }),
     ).rejects.toMatchObject({ cause: { message: expect.stringContaining("kind set") } });
   });
 
@@ -73,7 +82,13 @@ describe("group guards in the database", () => {
     const { db, group } = await setup(0);
     const stranger = await createTestUser(db, "u2");
     await expect(
-      db.insert(items).values({ userId: stranger, kind: "image", groupId: group.id, position: 0 }),
+      db.insert(items).values({
+        userId: stranger,
+        kind: "image",
+        ...imageFile(),
+        groupId: group.id,
+        position: 0,
+      }),
     ).rejects.toMatchObject({ cause: { message: expect.stringContaining("same user") } });
   });
 
@@ -116,9 +131,14 @@ describe("group guards in the database", () => {
   it("leaves other groups alone when a member is deleted", async () => {
     const { db, userId, members } = await setup(2);
     const [other] = await db.insert(items).values({ userId, kind: "set" }).returning();
-    await db
-      .insert(items)
-      .values({ userId, kind: "image", groupId: other.id, position: 0, originalName: "x" });
+    await db.insert(items).values({
+      userId,
+      kind: "image",
+      ...imageFile(),
+      groupId: other.id,
+      position: 0,
+      originalName: "x",
+    });
     await db.delete(items).where(eq(items.id, members[0].id));
     const rows = await db
       .select()

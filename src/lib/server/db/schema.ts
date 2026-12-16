@@ -6,6 +6,7 @@ import {
   doublePrecision,
   index,
   integer,
+  pgEnum,
   pgTable,
   primaryKey,
   text,
@@ -15,6 +16,10 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema";
 
+export const itemKinds = ["note", "image", "set"] as const;
+export type ItemKind = (typeof itemKinds)[number];
+export const itemKind = pgEnum("item_kind", itemKinds);
+
 export const items = pgTable(
   "items",
   {
@@ -22,7 +27,7 @@ export const items = pgTable(
     userId: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    kind: text({ enum: ["note", "image", "set"] }).notNull(),
+    kind: itemKind().notNull(),
     title: text(),
     body: text(),
     storageKey: text(),
@@ -47,6 +52,10 @@ export const items = pgTable(
     unique("items_group_position_unique").on(t.groupId, t.position),
     check("items_group_position_paired", sql`(${t.groupId} is null) = (${t.position} is null)`),
     check("items_group_members_are_images", sql`${t.groupId} is null or ${t.kind} = 'image'`),
+    check(
+      "items_image_has_file",
+      sql`${t.kind} <> 'image' or (${t.storageKey} is not null and ${t.mimeType} is not null)`,
+    ),
     index("items_content_sha256_idx").on(t.contentSha256),
     index("items_user_id_created_at_idx").on(t.userId, t.createdAt),
   ],

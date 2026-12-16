@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
-import { createTestUser } from "../../../lib/server/db/test-helpers";
+import { createTestUser, imageFile } from "../../../lib/server/db/test-helpers";
 import { items } from "../../../lib/server/db/schema";
 
 vi.mock("../../../lib/server/db", async () => {
@@ -32,6 +32,7 @@ describe("/items/[id] load", () => {
         Array.from({ length: 61 }, (_, i) => ({
           userId: "alice",
           kind: "image" as const,
+          ...imageFile(),
           originalName: `a${i}.png`,
           createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)),
         })),
@@ -48,7 +49,7 @@ describe("/items/[id] load", () => {
       .returning({ id: items.id });
     [{ id: bobImage }] = await db
       .insert(items)
-      .values({ userId: "bob", kind: "image" })
+      .values({ userId: "bob", kind: "image", ...imageFile() })
       .returning({ id: items.id });
   });
 

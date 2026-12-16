@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { items, tags, user } from "./schema";
 import { extractImageMetadata } from "../images/exif";
-import { createTestDb, createTestUser } from "./test-helpers";
+import { createTestDb, createTestUser, imageFile } from "./test-helpers";
 
 describe("schema", () => {
   it("stores notes", async () => {
@@ -24,11 +24,11 @@ describe("schema", () => {
       readFile(new URL(`../images/fixtures/${name}`, import.meta.url)).then(extractImageMetadata);
     const [photo] = await db
       .insert(items)
-      .values({ userId, kind: "image", ...(await read("with-exif.jpg")) })
+      .values({ userId, kind: "image", ...imageFile(), ...(await read("with-exif.jpg")) })
       .returning();
     const [meme] = await db
       .insert(items)
-      .values({ userId, kind: "image", ...(await read("plain.jpg")) })
+      .values({ userId, kind: "image", ...imageFile(), ...(await read("plain.jpg")) })
       .returning();
     expect(photo.capturedAt).toEqual(new Date("2023-07-14T18:30:05Z"));
     expect(photo.latitude).toBeCloseTo(48.8584, 4);
@@ -67,5 +67,58 @@ describe("schema", () => {
     await db.delete(user).where(eq(user.id, a));
     expect(await db.select().from(items)).toHaveLength(0);
     expect(await db.select().from(tags)).toHaveLength(0);
+  });
+
+  describe("item kind", () => {
+    it("rejects an unknown kind", async () => {
+      const db = await createTestDb();
+      const userId = await createTestUser(db, "u1");
+      await expect(
+        db.insert(items).values({ userId, kind: "video" as unknown as "note" }),
+      ).rejects.toMatchObject({ cause: { message: expect.stringContaining("item_kind") } });
+    });
+
+    it("requires images to have a storage key and a mime type", async () => {
+      const db = await createTestDb();
+      const userId = await createTestUser(db, "u1");
+      const rejected = { cause: { message: expect.stringContaining("items_image_has_file") } };
+      await expect(db.insert(items).values({ userId, kind: "image" })).rejects.toMatchObject(
+        rejected,
+      );
+      await expect(
+        db.insert(items).values({ userId, kind: "image", mimeType: "image/png" }),
+      ).rejects.toMatchObject(rejected);
+      await expect(
+        db.insert(items).values({ userId, kind: "image", storageKey: "images/a" }),
+      ).rejects.toMatchObject(rejected);
+      await expect(
+        db.insert(items).values({ userId, kind: "image", ...imageFile() }),
+      ).resolves.toBeDefined();
+    });
+
+    it("does not require file columns for notes and sets", async () => {
+      const db = await createTestDb();
+      const userId = await createTestUser(db, "u1");
+      await expect(
+        db.insert(items).values([
+          { userId, kind: "note" },
+          { userId, kind: "set" },
+        ]),
+      ).resolves.toBeDefined();
+    });
+
+    it("stops an update from stripping an image's file", async () => {
+      const db = await createTestDb();
+      const userId = await createTestUser(db, "u1");
+      const [image] = await db
+        .insert(items)
+        .values({ userId, kind: "image", ...imageFile() })
+        .returning();
+      await expect(
+        db.update(items).set({ storageKey: null }).where(eq(items.id, image.id)),
+      ).rejects.toMatchObject({
+        cause: { message: expect.stringContaining("items_image_has_file") },
+      });
+    });
   });
 });
