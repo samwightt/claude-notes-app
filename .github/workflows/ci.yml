@@ -7,6 +7,8 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # Browsers are preinstalled in this image; keep the tag in sync with @playwright/test.
+    container: mcr.microsoft.com/playwright:v1.66.0-noble
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -20,7 +22,6 @@ jobs:
       - run: pnpm lint
       - run: pnpm check
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test
         env:
           DATABASE_URL: pglite://
