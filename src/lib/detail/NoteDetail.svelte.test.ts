@@ -146,6 +146,29 @@ describe("NoteDetail", () => {
       expect(mocks.goto).toHaveBeenCalledWith("/");
     });
 
+    it("trims the text after saving and skips a reload when nothing changed", async () => {
+      render(NoteDetail, { note, boardPage: 1 });
+      await page.getByRole("button", { name: "Edit note" }).click();
+      key("Escape");
+      await expect.element(page.getByRole("button", { name: "Edit note" })).toBeVisible();
+      expect(mocks.invalidateAll).not.toHaveBeenCalled();
+      await page.getByRole("button", { name: "Edit note" }).click();
+      await page.getByRole("textbox", { name: "Note text" }).fill("  padded  ");
+      key("Escape");
+      await expect
+        .element(page.getByRole("button", { name: "Edit note" }))
+        .toHaveTextContent("padded");
+      await vi.waitFor(() => expect(mocks.invalidateAll).toHaveBeenCalled());
+    });
+
+    it("saves pending text when the page is left", async () => {
+      const view = await render(NoteDetail, { note, boardPage: 1 });
+      await page.getByRole("button", { name: "Edit note" }).click();
+      await page.getByRole("textbox", { name: "Note text" }).fill("unsaved");
+      await view.unmount();
+      await vi.waitFor(() => expect(mocks.put).toHaveBeenCalledWith("n1", "unsaved"));
+    });
+
     it("saves pending text before moving the note to the trash", async () => {
       render(NoteDetail, { note, boardPage: 1 });
       await page.getByRole("button", { name: "Edit note" }).click();

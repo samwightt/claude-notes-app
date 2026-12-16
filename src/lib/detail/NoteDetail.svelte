@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto, invalidateAll } from "$app/navigation";
-  import { tick, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
   import { createAutosave, putNoteBody } from "#lib/notes/autosave.svelte.js";
@@ -51,10 +51,11 @@
       return;
     }
     if (result === "empty") text = autosave.revert();
+    else text = text.trim();
     editing = false;
     await tick();
     reader?.focus();
-    if (result === "saved") await invalidateAll();
+    if (result === "saved" && text !== note.body) await invalidateAll();
   }
 
   function edit(event: Event & { currentTarget: HTMLTextAreaElement }) {
@@ -73,6 +74,10 @@
   function hidden() {
     if (document.visibilityState === "hidden" && autosave.dirty) void autosave.flush();
   }
+
+  onDestroy(() => {
+    if (autosave.dirty) void autosave.flush();
+  });
 
   async function moveToTrash() {
     if (editing && (await autosave.flush()) === "error") {

@@ -2,6 +2,7 @@ export type SaveStatus = "idle" | "saving" | "saved" | "error" | "empty";
 export type FlushResult = "saved" | "empty" | "error";
 
 export const AUTOSAVE_DELAY = 800;
+const KEEPALIVE_LIMIT = 16_000;
 
 export function createAutosave(options: {
   initial: string;
@@ -81,6 +82,7 @@ export async function putNoteBody(id: string, body: string) {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ body }),
+      keepalive: body.length < KEEPALIVE_LIMIT,
     });
     return response.ok;
   } catch {

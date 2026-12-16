@@ -94,6 +94,7 @@ describe("putNoteBody", () => {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ body: "hi" }),
+      keepalive: true,
     });
   });
 
