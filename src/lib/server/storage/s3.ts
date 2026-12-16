@@ -3,6 +3,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
   S3ServiceException,
@@ -111,6 +112,17 @@ export function createS3Storage(
         contentType: res.ContentType,
         size: res.ContentLength,
       };
+    },
+    async exists(key) {
+      return run(async () => {
+        try {
+          await client.send(new HeadObjectCommand({ Bucket, Key: key }));
+          return true;
+        } catch (error) {
+          if (isMissing(error)) return false;
+          throw error;
+        }
+      });
     },
     async delete(key) {
       await run(() => client.send(new DeleteObjectCommand({ Bucket, Key: key })));

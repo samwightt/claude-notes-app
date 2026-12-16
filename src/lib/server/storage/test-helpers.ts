@@ -22,6 +22,9 @@ export function createMemoryStorage(): ObjectStorage & { keys(): string[] } {
       };
       return result;
     },
+    async exists(key) {
+      return objects.has(key);
+    },
     async delete(key) {
       objects.delete(key);
     },
