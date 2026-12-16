@@ -65,10 +65,10 @@ export async function saveImageUpload({
   const metadata = await extractImageMetadata(bytes);
   const id = randomUUID();
   const storageKey = `originals/${id}`;
-  const fileLastModified =
-    lastModified != null && Number.isFinite(lastModified) && lastModified > 0
-      ? new Date(lastModified)
-      : null;
+  const modified = lastModified != null && lastModified > 0 ? new Date(lastModified) : null;
+  const fileLastModified = modified && !Number.isNaN(modified.getTime()) ? modified : null;
+  const originalName =
+    file.name.replace(/\p{Cc}/gu, "").slice(0, 255).trim() || null;
 
   await storage.put(storageKey, bytes, mimeType);
   try {
@@ -78,7 +78,7 @@ export async function saveImageUpload({
         id,
         kind: "image",
         storageKey,
-        originalName: file.name || null,
+        originalName,
         mimeType,
         sizeBytes: bytes.byteLength,
         fileLastModified,

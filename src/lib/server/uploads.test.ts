@@ -96,7 +96,7 @@ describe("saveImageUpload", () => {
 describe("saveImageUpload metadata", () => {
   it("stores extracted EXIF metadata on the item", async () => {
     const { db, storage } = await setup();
-    const bytes = readFileSync("src/lib/server/images/fixtures/with-exif.jpg");
+    const bytes = readFileSync(new URL("./images/fixtures/with-exif.jpg", import.meta.url));
     await saveImageUpload({
       db: db as never,
       storage,
@@ -106,6 +106,21 @@ describe("saveImageUpload metadata", () => {
     expect(row.capturedAt).toBeInstanceOf(Date);
     expect(row.cameraMake).toBeTruthy();
     expect(row.latitude).not.toBeNull();
+  });
+});
+
+describe("saveImageUpload input hygiene", () => {
+  it("ignores an out-of-range lastModified and cleans the file name", async () => {
+    const { db, storage } = await setup();
+    await saveImageUpload({
+      db: db as never,
+      storage,
+      file: file(PNG, "bad\0name.png"),
+      lastModified: 1e17,
+    });
+    const [row] = await db.select().from(items);
+    expect(row.fileLastModified).toBeNull();
+    expect(row.originalName).toBe("badname.png");
   });
 });
 
