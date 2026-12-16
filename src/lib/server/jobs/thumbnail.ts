@@ -5,7 +5,7 @@ import {
   type ImageJobDeps,
 } from "../images/loader";
 import { needsDisplayCopy, prepareImage } from "../images/decode";
-import { clearFailure, ORIGINAL_MISSING, recordFailure } from "./failures";
+import { clearFailure, eventSources, ORIGINAL_MISSING, recordFailure } from "./failures";
 import { eq } from "drizzle-orm";
 import { items } from "../db/schema";
 import { library } from "../library";
@@ -59,5 +59,9 @@ export async function generateThumbnail(
     })
     .where(library(db, userId).items.owned(eq(items.id, item.id)));
   if (item.thumbnailError || item.thumbnailRepairs > 0) await clearFailure(db, "thumbnail", item);
+  await library(db, userId).events.record(item.id, {
+    kind: "thumbnail_made",
+    source: eventSources.thumbnail,
+  });
   return true;
 }
