@@ -9,6 +9,16 @@ import { displayKey, thumbnailKey } from "./keys";
 export const THUMBNAIL_SIZE = 480;
 export const DISPLAY_SIZE = 4096;
 
+export class UnprocessableImageError extends Error {
+  constructor(
+    readonly itemId: string,
+    reason: string,
+  ) {
+    super(`Item ${itemId} cannot be decoded: ${reason}`);
+    this.name = "UnprocessableImageError";
+  }
+}
+
 export interface ThumbnailDeps {
   db: Database;
   storage: ObjectStorage;
@@ -28,21 +38,30 @@ export async function generateThumbnail(itemId: string, { db, storage }: Thumbna
 
   const bytes = await readAll(original.body);
 
-  const open = await prepareImage(bytes, item.mimeType);
-
-  if (needsDisplayCopy(item.mimeType)) {
-    const display = await open()
-      .resize(DISPLAY_SIZE, DISPLAY_SIZE, { fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 88 })
+  let display: Buffer | undefined;
+  let thumbnail: Buffer;
+  try {
+    const open = await prepareImage(bytes, item.mimeType);
+    if (needsDisplayCopy(item.mimeType)) {
+      display = await open()
+        .resize(DISPLAY_SIZE, DISPLAY_SIZE, { fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 88 })
+        .toBuffer();
+    }
+    thumbnail = await open()
+      .resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 80 })
       .toBuffer();
-    await storage.put(displayKey(item.storageKey), display, "image/webp");
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    await db.update(items).set({ thumbnailError: reason }).where(eq(items.id, item.id));
+    throw new UnprocessableImageError(item.id, reason);
   }
 
-  const thumbnail = await open()
-    .resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, { fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 80 })
-    .toBuffer();
-
+  if (display) await storage.put(displayKey(item.storageKey), display, "image/webp");
   await storage.put(thumbnailKey(item.storageKey), thumbnail, "image/webp");
+  if (item.thumbnailError) {
+    await db.update(items).set({ thumbnailError: null }).where(eq(items.id, item.id));
+  }
   return true;
 }

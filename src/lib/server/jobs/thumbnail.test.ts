@@ -1,12 +1,13 @@
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 import { describe, expect, it } from "vite-plus/test";
+import { eq } from "drizzle-orm";
 import { items } from "../db/schema";
 import { createTestDb } from "../db/test-helpers";
 import { serveItemImage } from "../items/serve";
 import { createMemoryStorage } from "../storage/memory";
 import { displayKey, thumbnailKey } from "./keys";
-import { generateThumbnail, THUMBNAIL_SIZE } from "./thumbnail";
+import { generateThumbnail, THUMBNAIL_SIZE, UnprocessableImageError } from "./thumbnail";
 
 async function fixture(width: number, height: number) {
   return new Uint8Array(
@@ -179,5 +180,45 @@ describe("HEIC items", () => {
     expect(storage.keys()).not.toContain(displayKey("images/a.png"));
     const display = await serveItemImage({ db, storage }, item.id, "display");
     expect(display?.headers.get("content-type")).toBe("image/png");
+  });
+});
+
+describe("undecodable originals", () => {
+  async function corrupt(mimeType: string, key: string) {
+    const db = await createTestDb();
+    const storage = createMemoryStorage();
+    const [item] = await db
+      .insert(items)
+      .values({ kind: "image", storageKey: key, mimeType })
+      .returning();
+    await storage.put(key, new TextEncoder().encode("not an image"), mimeType);
+    return { db, storage, item };
+  }
+
+  async function errorOf(db: Awaited<ReturnType<typeof createTestDb>>, id: string) {
+    const [row] = await db.select().from(items).where(eq(items.id, id));
+    return row.thumbnailError;
+  }
+
+  it("fails permanently and records why for a corrupt HEIC", async () => {
+    const { db, storage, item } = await corrupt("image/heic", "originals/bad.heic");
+    await expect(generateThumbnail(item.id, { db, storage })).rejects.toBeInstanceOf(
+      UnprocessableImageError,
+    );
+    expect(await errorOf(db, item.id)).toEqual(expect.any(String));
+    expect(storage.keys()).toEqual(["originals/bad.heic"]);
+  });
+
+  it("fails permanently for a corrupt PNG", async () => {
+    const { db, storage, item } = await corrupt("image/png", "originals/bad.png");
+    await expect(generateThumbnail(item.id, { db, storage })).rejects.toThrow(item.id);
+    expect(await errorOf(db, item.id)).not.toBeNull();
+  });
+
+  it("clears the recorded error once the item can be processed", async () => {
+    const { db, storage, item } = await setup();
+    await db.update(items).set({ thumbnailError: "old" }).where(eq(items.id, item.id));
+    await generateThumbnail(item.id, { db, storage });
+    expect(await errorOf(db, item.id)).toBeNull();
   });
 });

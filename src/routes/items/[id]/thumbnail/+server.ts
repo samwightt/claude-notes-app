@@ -7,6 +7,6 @@ import type { RequestHandler } from "./$types";
 export const GET: RequestHandler = async ({ params, locals }) => {
   if (!locals.user) error(401);
   const response = await serveItemImage({ db, storage: getStorage() }, params.id, "thumbnail");
-  if (!response) error(404);
+  if (!response) error(404, "No thumbnail for this item");
   return response;
 };

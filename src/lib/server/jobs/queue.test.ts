@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const addJob = vi.fn<(...args: unknown[]) => Promise<void>>();
-const makeWorkerUtils = vi.fn<(...args: unknown[]) => Promise<{ addJob: typeof addJob }>>();
+const query = vi.fn<(...args: unknown[]) => Promise<{ rowCount: number }>>();
+const withPgClient = vi.fn<(use: (client: { query: typeof query }) => unknown) => unknown>((use) =>
+  use({ query }),
+);
+const makeWorkerUtils =
+  vi.fn<
+    (...args: unknown[]) => Promise<{ addJob: typeof addJob; withPgClient: typeof withPgClient }>
+  >();
 
 vi.mock("graphile-worker", () => ({ makeWorkerUtils }));
 
@@ -11,6 +18,7 @@ const {
   enqueueThumbnail,
   OCR_MAX_ATTEMPTS,
   OCR_TASK,
+  repairThumbnail,
   HASH_MAX_ATTEMPTS,
   HASH_TASK,
   THUMBNAIL_MAX_ATTEMPTS,
@@ -20,7 +28,7 @@ const {
 describe("enqueueThumbnail", () => {
   beforeEach(() => {
     addJob.mockReset().mockResolvedValue();
-    makeWorkerUtils.mockReset().mockResolvedValue({ addJob });
+    makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
     vi.stubEnv("DATABASE_URL", "postgres://example/db");
   });
 
@@ -42,7 +50,7 @@ describe("enqueueThumbnail", () => {
 describe("enqueueHash", () => {
   it("adds a keyed, retried hash job", async () => {
     addJob.mockReset().mockResolvedValue();
-    makeWorkerUtils.mockReset().mockResolvedValue({ addJob });
+    makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
     await enqueueHash("a");
     expect(addJob).toHaveBeenCalledWith(
       HASH_TASK,
@@ -52,12 +60,36 @@ describe("enqueueHash", () => {
   });
 });
 
+describe("repairThumbnail", () => {
+  beforeEach(() => {
+    addJob.mockReset().mockResolvedValue();
+    query.mockReset();
+    makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
+    vi.stubEnv("DATABASE_URL", "postgres://example/db");
+  });
+
+  it("leaves a job that is running or still has attempts left alone", async () => {
+    query.mockResolvedValue({ rowCount: 1 });
+    expect(await repairThumbnail("a")).toBe(false);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("attempts < max_attempts"), [
+      `${THUMBNAIL_TASK}:a`,
+    ]);
+    expect(addJob).not.toHaveBeenCalled();
+  });
+
+  it("re-enqueues when the job is gone or exhausted", async () => {
+    query.mockResolvedValue({ rowCount: 0 });
+    expect(await repairThumbnail("a")).toBe(true);
+    expect(addJob).toHaveBeenCalledWith(THUMBNAIL_TASK, { itemId: "a" }, expect.anything());
+  });
+});
+
 describe("enqueueThumbnail after a failed connection", () => {
   it("tries to connect again on the next call", async () => {
     vi.resetModules();
     const fresh = await import("./queue");
     makeWorkerUtils.mockReset().mockRejectedValueOnce(new Error("down"));
-    makeWorkerUtils.mockResolvedValue({ addJob });
+    makeWorkerUtils.mockResolvedValue({ addJob, withPgClient });
     await expect(fresh.enqueueThumbnail("a")).rejects.toThrow("down");
     await expect(fresh.enqueueThumbnail("a")).resolves.toBeUndefined();
   });
@@ -66,7 +98,7 @@ describe("enqueueThumbnail after a failed connection", () => {
 describe("enqueueOcr", () => {
   it("adds a keyed, retried OCR job", async () => {
     addJob.mockReset().mockResolvedValue();
-    makeWorkerUtils.mockReset().mockResolvedValue({ addJob });
+    makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
     await enqueueOcr("a");
     expect(addJob).toHaveBeenCalledWith(
       OCR_TASK,

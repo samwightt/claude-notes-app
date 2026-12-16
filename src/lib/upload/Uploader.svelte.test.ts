@@ -1,0 +1,163 @@
+import { page } from "vite-plus/test/browser";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { render } from "vitest-browser-svelte";
+import { registry } from "#lib/actions/registry.js";
+import Uploader from "./Uploader.svelte";
+
+const mocks = vi.hoisted(() => ({
+  invalidateAll: vi.fn<() => Promise<void>>(),
+  upload: vi.fn<(file: File, onProgress: (fraction: number) => void) => Promise<void>>(),
+}));
+
+vi.mock("$app/navigation", () => ({ invalidateAll: mocks.invalidateAll }));
+vi.mock("./upload-queue.svelte.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./upload-queue.svelte.js")>()),
+  xhrUpload: () => mocks.upload,
+}));
+
+function image(name = "a.png") {
+  return new File(["x"], name, { type: "image/png" });
+}
+
+function transfer(files: File[]) {
+  const data = new DataTransfer();
+  for (const file of files) data.items.add(file);
+  return data;
+}
+
+function fire(target: EventTarget, type: string, dataTransfer: DataTransfer) {
+  const event =
+    type === "paste"
+      ? new ClipboardEvent(type, { clipboardData: dataTransfer, bubbles: true, cancelable: true })
+      : new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event;
+}
+
+function chooseInto(input: HTMLInputElement, files: File[]) {
+  input.files = transfer(files).files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+describe("Uploader", () => {
+  beforeEach(() => {
+    mocks.invalidateAll.mockReset().mockResolvedValue();
+    mocks.upload.mockReset().mockResolvedValue();
+  });
+
+  afterEach(() => {
+    document.body.querySelectorAll("input.typing").forEach((el) => el.remove());
+  });
+
+  it("queues chosen files and resets the input", async () => {
+    render(Uploader);
+    const input = page.getByTestId("upload-input").element() as HTMLInputElement;
+    chooseInto(input, [image("one.png"), image("two.png")]);
+
+    await expect.poll(() => mocks.upload.mock.calls.map(([file]) => file.name)).toEqual([
+      "one.png",
+      "two.png",
+    ]);
+    expect(input.value).toBe("");
+    await expect.element(page.getByText("one.png")).toBeVisible();
+  });
+
+  it("queues files pasted outside a typing target", async () => {
+    render(Uploader);
+    const event = fire(document.body, "paste", transfer([image("pasted.png")]));
+
+    await expect.poll(() => mocks.upload.mock.calls.length).toBe(1);
+    expect(mocks.upload.mock.calls[0]![0].name).toBe("pasted.png");
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("ignores a paste without files", async () => {
+    render(Uploader);
+    const event = fire(document.body, "paste", transfer([]));
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(mocks.upload).not.toHaveBeenCalled();
+  });
+
+  it("ignores a paste while typing in an input", async () => {
+    render(Uploader);
+    const typing = document.createElement("input");
+    typing.className = "typing";
+    document.body.append(typing);
+    typing.focus();
+    const event = fire(typing, "paste", transfer([image()]));
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(mocks.upload).not.toHaveBeenCalled();
+  });
+
+  it("queues dropped files and hides the overlay", async () => {
+    render(Uploader);
+    const data = transfer([image("dropped.png")]);
+    fire(document.body, "dragenter", data);
+    await expect.element(page.getByText("Drop images to upload")).toBeVisible();
+
+    const drop = fire(document.body, "drop", data);
+    await expect.poll(() => mocks.upload.mock.calls.length).toBe(1);
+    expect(mocks.upload.mock.calls[0]![0].name).toBe("dropped.png");
+    expect(drop.defaultPrevented).toBe(true);
+    await expect.element(page.getByText("Drop images to upload")).not.toBeInTheDocument();
+  });
+
+  it("ignores a drop without files", async () => {
+    render(Uploader);
+    const data = new DataTransfer();
+    data.setData("text/plain", "hello");
+    fire(document.body, "dragenter", data);
+    const drop = fire(document.body, "drop", data);
+
+    expect(drop.defaultPrevented).toBe(false);
+    expect(mocks.upload).not.toHaveBeenCalled();
+  });
+
+  it("shows the overlay on drag enter and hides it when the drag leaves", async () => {
+    render(Uploader);
+    const data = transfer([image()]);
+    fire(document.body, "dragenter", data);
+    await expect.element(page.getByText("Drop images to upload")).toBeVisible();
+
+    fire(document.body, "dragleave", data);
+    await expect.element(page.getByText("Drop images to upload")).not.toBeInTheDocument();
+  });
+
+  it("opens the file picker from the u action", async () => {
+    render(Uploader);
+    const input = page.getByTestId("upload-input").element() as HTMLInputElement;
+    const click = vi.spyOn(input, "click").mockImplementation(() => {});
+
+    registry.dispatch("u");
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the file picker from the button", async () => {
+    render(Uploader);
+    const input = page.getByTestId("upload-input").element() as HTMLInputElement;
+    const click = vi.spyOn(input, "click").mockImplementation(() => {});
+
+    await page.getByRole("button", { name: "Upload images" }).click();
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes the page data once after the queue settles", async () => {
+    render(Uploader);
+    const input = page.getByTestId("upload-input").element() as HTMLInputElement;
+    chooseInto(input, [image("one.png"), image("two.png")]);
+
+    await expect.poll(() => mocks.invalidateAll.mock.calls.length).toBe(1);
+    expect(mocks.upload).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a failed upload in the toast", async () => {
+    mocks.upload.mockRejectedValue(new Error("Too big."));
+    render(Uploader);
+    const input = page.getByTestId("upload-input").element() as HTMLInputElement;
+    chooseInto(input, [image("bad.png")]);
+
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Too big.");
+  });
+});

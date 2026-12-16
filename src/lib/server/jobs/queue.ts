@@ -1,6 +1,7 @@
 import { makeWorkerUtils, type WorkerUtils } from "graphile-worker";
 
 export const THUMBNAIL_TASK = "generate-thumbnail";
+export const SWEEP_TASK = "sweep-thumbnails";
 export const THUMBNAIL_MAX_ATTEMPTS = 5;
 export const OCR_TASK = "recognize-text";
 export const OCR_MAX_ATTEMPTS = 12;
@@ -51,4 +52,19 @@ export async function enqueueHash(itemId: string) {
     jobKey: `${HASH_TASK}:${itemId}`,
     maxAttempts: HASH_MAX_ATTEMPTS,
   });
+}
+
+export async function repairThumbnail(itemId: string) {
+  const jobKey = `${THUMBNAIL_TASK}:${itemId}`;
+  const live = await (
+    await getWorkerUtils()
+  ).withPgClient((client) =>
+    client.query(
+      "select 1 from graphile_worker.jobs where key = $1 and (locked_at is not null or attempts < max_attempts)",
+      [jobKey],
+    ),
+  );
+  if (live.rowCount) return false;
+  await enqueueThumbnail(itemId);
+  return true;
 }
