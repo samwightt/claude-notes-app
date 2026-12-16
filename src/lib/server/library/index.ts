@@ -10,6 +10,8 @@ import {
   isNotNull,
   isNull,
   lt,
+  ne,
+  or,
   sql,
   sum,
   type SQL,
@@ -38,7 +40,12 @@ export const isBoardKind = (kind: string): kind is (typeof boardItemKinds)[numbe
   (boardItemKinds as readonly string[]).includes(kind);
 
 const boardKinds = inArray(items.kind, boardItemKinds);
-const boardCells = and(inArray(items.kind, [...boardItemKinds, "set"]), isNull(items.groupId));
+const liveMemberExists = sql`exists (select 1 from "items" "member" where "member"."groupId" = ${items.id} and "member"."userId" = ${items.userId} and "member"."deletedAt" is null)`;
+const boardCells = and(
+  inArray(items.kind, [...boardItemKinds, "set"]),
+  isNull(items.groupId),
+  or(ne(items.kind, "set"), liveMemberExists),
+);
 const trashKinds = inArray(items.kind, trashableKinds);
 
 const dateColumns = {
@@ -214,7 +221,12 @@ export function library(db: Executor, userId: string) {
       async groupSummaries(groupIds: string[]) {
         const ids = groupIds.filter(isUuid);
         if (ids.length === 0) return new Map<string, GroupSummary>();
-        const members = and(eq(items.userId, userId), live, inArray(items.groupId, ids));
+        const members = and(
+          eq(items.userId, userId),
+          live,
+          eq(items.kind, "image"),
+          inArray(items.groupId, ids),
+        );
         const counts = await db
           .select({ groupId: items.groupId, count: count() })
           .from(items)
@@ -228,7 +240,7 @@ export function library(db: Executor, userId: string) {
           })
           .from(items)
           .where(members)
-          .orderBy(items.groupId, asc(items.position));
+          .orderBy(items.groupId, asc(items.position), asc(items.createdAt), asc(items.id));
         return new Map<string, GroupSummary>(
           counts.map((row) => {
             const cover = covers.find((c) => c.groupId === row.groupId);

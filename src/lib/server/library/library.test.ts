@@ -329,6 +329,38 @@ describe("library board with groups", () => {
     expect(summaries.get(set.id)).toEqual({ count: 3, coverId: members[0].id, coverFailed: false });
   });
 
+  it("hides a group whose members are all in the trash", async () => {
+    const { db, alice } = await setup();
+    const { set, members } = await groupWithMembers(alice, 1);
+    expect((await alice.items.listBoard({ limit: 60, offset: 0 })).map((r) => r.id)).toEqual([
+      set.id,
+    ]);
+    await db.update(items).set({ deletedAt: new Date() }).where(eq(items.id, members[0].id));
+    expect(await alice.items.listBoard({ limit: 60, offset: 0 })).toEqual([]);
+    expect(await alice.items.countBoard()).toMatchObject({ groups: 0, total: 0 });
+  });
+
+  it("shows individual members instead of group cells when filtering by tag", async () => {
+    const { alice } = await setup();
+    const { set, members } = await groupWithMembers(alice, 2);
+    await alice.tags.addToItem(members[0].id, "beach");
+    const rows = await alice.items.listBoard({ limit: 60, offset: 0, tag: "beach" });
+    expect(rows.map((r) => r.id)).toEqual([members[0].id]);
+    expect(rows.some((r) => r.id === set.id)).toBe(false);
+    expect(await alice.items.countBoard(undefined, "beach")).toMatchObject({
+      images: 1,
+      groups: 0,
+    });
+  });
+
+  it("picks the first live image member as the cover", async () => {
+    const { db, alice } = await setup();
+    const { set, members } = await groupWithMembers(alice, 3);
+    await db.update(items).set({ deletedAt: new Date() }).where(eq(items.id, members[0].id));
+    const summary = (await alice.items.groupSummaries([set.id])).get(set.id);
+    expect(summary).toMatchObject({ count: 2, coverId: members[1].id });
+  });
+
   it("does not summarise or count another user's group", async () => {
     const { alice, bob } = await setup();
     const { set } = await groupWithMembers(alice, 2);
