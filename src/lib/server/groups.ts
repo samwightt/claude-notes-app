@@ -1,8 +1,7 @@
 import { and, asc, count, eq, gt, sql } from "drizzle-orm";
-import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { items } from "./db/schema";
+import type { Executor as Db } from "./db/types";
 
-type Db = PgAsyncDatabase<PgQueryResultHKT, any>;
 type Item = typeof items.$inferSelect;
 
 export class GroupError extends Error {
@@ -66,18 +65,30 @@ export async function memberCount(db: Db, userId: string, id: string) {
   return row.n;
 }
 
-export async function renumberGroup(db: Db, userId: string, id: string) {
-  await db.execute(sql`
-    update ${items} as i set "position" = -r.n - 1
-    from (
-      select id, (row_number() over (order by "position") - 1)::int as n
-      from ${items} where "groupId" = ${id} and "userId" = ${userId}
-    ) r
-    where i.id = r.id`);
+async function writeOrder(db: Db, userId: string, groupId: string, ids: string[]) {
+  for (const [i, id] of ids.entries()) {
+    await db
+      .update(items)
+      .set({ position: -i - 1 })
+      .where(and(eq(items.userId, userId), eq(items.id, id)));
+  }
   await db
     .update(items)
     .set({ position: sql`-${items.position} - 1` })
-    .where(and(eq(items.userId, userId), eq(items.groupId, id)));
+    .where(and(eq(items.userId, userId), eq(items.groupId, groupId)));
+}
+
+async function memberIds(db: Db, userId: string, groupId: string) {
+  const members = await db
+    .select({ id: items.id })
+    .from(items)
+    .where(and(eq(items.userId, userId), eq(items.groupId, groupId)))
+    .orderBy(asc(items.position));
+  return members.map((m) => m.id);
+}
+
+export async function renumberGroup(db: Db, userId: string, id: string) {
+  await writeOrder(db, userId, id, await memberIds(db, userId, id));
 }
 
 export async function addMember(
@@ -155,24 +166,10 @@ export async function moveInGroup(db: Db, userId: string, imageId: string, posit
     const groupId = image.groupId;
     await requireSet(tx, userId, groupId, true);
     await assertStillIn(tx, userId, imageId, groupId);
-    const members = await tx
-      .select({ id: items.id })
-      .from(items)
-      .where(and(eq(items.userId, userId), eq(items.groupId, groupId)))
-      .orderBy(asc(items.position));
-    const ids = members.map((m) => m.id);
+    const ids = await memberIds(tx, userId, groupId);
     ids.splice(ids.indexOf(imageId), 1);
     ids.splice(Math.min(Math.max(position, 0), ids.length), 0, imageId);
-    for (const [i, id] of ids.entries()) {
-      await tx
-        .update(items)
-        .set({ position: -i - 1 })
-        .where(and(eq(items.userId, userId), eq(items.id, id)));
-    }
-    await tx
-      .update(items)
-      .set({ position: sql`-${items.position} - 1` })
-      .where(and(eq(items.userId, userId), eq(items.groupId, groupId)));
+    await writeOrder(tx, userId, groupId, ids);
   });
 }
 

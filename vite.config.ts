@@ -11,6 +11,7 @@ export default defineConfig({
     plugins: ["typescript", "unicorn", "oxc", "import", "vitest"],
     categories: { correctness: "error" },
     rules: {
+      "typescript/no-explicit-any": "error",
       "vitest/consistent-test-it": ["error", { fn: "it", withinDescribe: "it" }],
     },
     ignorePatterns: [".svelte-kit", "build", "drizzle"],
