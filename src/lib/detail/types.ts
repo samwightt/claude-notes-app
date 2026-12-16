@@ -1,4 +1,5 @@
 import type { SuperValidated } from "sveltekit-superforms";
+import type { HistoryEvent } from "../item-events";
 
 export type DetailItem = {
   id: string;
@@ -24,6 +25,7 @@ export type DetailData = {
   tags: DetailTag[];
   knownTags: string[];
   addTagForm: SuperValidated<{ name: string }>;
+  events: HistoryEvent[];
   newerId: string | null;
   olderId: string | null;
   strip: string[];

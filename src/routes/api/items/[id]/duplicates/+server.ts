@@ -1,14 +1,14 @@
 import { error, json } from "@sveltejs/kit";
-import * as v from "valibot";
 import { db } from "../../../../../lib/server/db";
 import { requireUser } from "../../../../../lib/server/authz";
 import { library } from "../../../../../lib/server/library";
 import { findDuplicates } from "../../../../../lib/server/images/duplicates";
+import { isUuid } from "../../../../../lib/server/validation";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
   const user = requireUser(locals.user);
-  if (!v.is(v.pipe(v.string(), v.uuid()), params.id)) error(404);
+  if (!isUuid(params.id)) error(404);
   const owned = library(db, user.id);
   const item = await owned.items.find(params.id);
   if (!item) error(404);

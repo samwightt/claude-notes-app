@@ -5,6 +5,7 @@
   import TagEditor from "./TagEditor.svelte";
   import type { DetailData } from "./types.js";
   import Filmstrip from "./Filmstrip.svelte";
+  import ItemHistory from "./ItemHistory.svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
@@ -106,6 +107,7 @@
         <dd>{formatBytes(item.sizeBytes)}</dd>
       {/if}
     </dl>
+      <ItemHistory events={data.events} />
       <TagEditor tags={data.tags} knownTags={data.knownTags} form={data.addTagForm} />
     </aside>
   </div>

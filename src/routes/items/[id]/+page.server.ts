@@ -11,7 +11,7 @@ import { addTagSchema, removeTagSchema } from "../../../lib/detail/tag-schemas";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, params }) => {
-  const { items, tags } = library(db, requireUser(locals.user).id);
+  const { items, tags, events } = library(db, requireUser(locals.user).id);
   const item = await items.find(params.id);
   if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
   const { newerId, olderId, index, total } = await items.neighbours(item.id);
@@ -56,6 +56,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     };
   }
   const strip = await items.imageStrip(item.id);
+  const history = await events.list(item.id);
   return {
     kind: "image" as const,
     item: {
@@ -72,6 +73,13 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       cameraMake: item.cameraMake,
       cameraModel: item.cameraModel,
     },
+    events: history.map(({ id, kind, source, message, createdAt }) => ({
+      id,
+      kind,
+      source,
+      message,
+      createdAt,
+    })),
     tags: await tags.forItem(item.id),
     knownTags: (await tags.list()).map((tag) => tag.name),
     addTagForm: await superValidate(valibot(addTagSchema)),

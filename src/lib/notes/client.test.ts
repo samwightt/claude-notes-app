@@ -1,37 +1,65 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { NOTE_MAX_LENGTH } from "./excerpt.js";
-import { saveNoteRequest } from "./client.js";
+import { createNote, putNoteBody } from "./client.js";
+import { NOTE_MAX_LENGTH } from "./limits.js";
 
-describe("saveNoteRequest", () => {
-  const fetchMock = vi.fn<typeof fetch>();
-  beforeEach(() => {
-    fetchMock.mockReset();
-    vi.stubGlobal("fetch", fetchMock);
-  });
-  afterEach(() => vi.unstubAllGlobals());
+const fetchMock = vi.fn<typeof fetch>();
 
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("createNote", () => {
   it("posts the body as JSON to /api/notes", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 201 }));
-    expect(await saveNoteRequest("hello")).toEqual({ ok: true });
-    const [target, init] = fetchMock.mock.calls[0] ?? [];
-    expect(target).toBe("/api/notes");
-    expect(JSON.parse((init as RequestInit).body as string)).toEqual({ body: "hello" });
+    expect(await createNote("hello")).toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledWith("/api/notes", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ body: "hello" }),
+    });
   });
 
   it("reports a rejected or failed request", async () => {
     const failed = { ok: false, error: "Could not save the note" };
     fetchMock.mockResolvedValue(new Response("{}", { status: 400 }));
-    expect(await saveNoteRequest("x")).toEqual(failed);
+    expect(await createNote("x")).toEqual(failed);
     fetchMock.mockRejectedValue(new Error("offline"));
-    expect(await saveNoteRequest("x")).toEqual(failed);
+    expect(await createNote("x")).toEqual(failed);
   });
 
   it("refuses an oversized note without sending it", async () => {
-    const result = await saveNoteRequest("x".repeat(NOTE_MAX_LENGTH + 1));
-    expect(result).toEqual({
+    expect(await createNote("x".repeat(NOTE_MAX_LENGTH + 1))).toEqual({
       ok: false,
       error: "Too long for a note (max 100,000 characters)",
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("putNoteBody", () => {
+  it("PUTs the text as JSON with keepalive and reports success", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    expect(await putNoteBody("n1", "hi")).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith("/api/notes/n1", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ body: "hi" }),
+      keepalive: true,
+    });
+  });
+
+  it("turns keepalive off for large bodies", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await putNoteBody("n1", "x".repeat(20_000));
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ keepalive: false });
+  });
+
+  it("reports failure for error responses and network errors", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
+    expect(await putNoteBody("n1", "hi")).toBe(false);
+    fetchMock.mockRejectedValue(new TypeError("offline"));
+    expect(await putNoteBody("n1", "hi")).toBe(false);
   });
 });

@@ -12,8 +12,8 @@ const mocks = vi.hoisted(() => ({
   setTrashed: vi.fn<(id: string, trashed: boolean) => Promise<boolean>>(async () => true),
 }));
 vi.mock("$app/navigation", () => ({ goto: mocks.goto, invalidateAll: mocks.invalidateAll }));
-vi.mock("#lib/notes/autosave.svelte.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("#lib/notes/autosave.svelte.js")>()),
+vi.mock("#lib/notes/client.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("#lib/notes/client.js")>()),
   putNoteBody: mocks.put,
 }));
 vi.mock("#lib/trash/client.js", () => ({ setTrashed: mocks.setTrashed }));

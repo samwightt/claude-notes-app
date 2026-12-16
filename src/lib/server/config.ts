@@ -5,6 +5,8 @@ export const DEFAULT_DUPLICATE_DISTANCE = 6;
 export const DEFAULT_OCR_TIMEOUT_MS = 60_000;
 export const DEFAULT_CLIENT_IP_HEADER = "x-forwarded-for";
 export const MIN_SECRET_LENGTH = 32;
+export const MIN_CREDENTIAL_LENGTH = 8;
+export const EXAMPLE_CREDENTIALS = ["magpie", "rustfsadmin", "postgres", "password", "minioadmin"];
 export const PLACEHOLDER_SECRET = "change-me-to-a-long-random-string";
 
 const required = (name: string) =>
@@ -88,7 +90,6 @@ const webEntries = {
         "CLIENT_IP_HEADER must be a header name or none",
       ),
     ),
-    DEFAULT_CLIENT_IP_HEADER,
   ),
   NODE_ENV: v.optional(v.string()),
 };
@@ -134,6 +135,48 @@ export class ConfigError extends Error {
   }
 }
 
+function isExampleCredential(value: string) {
+  return EXAMPLE_CREDENTIALS.includes(value.toLowerCase());
+}
+
+function databasePassword(databaseUrl: string) {
+  let raw: string;
+  try {
+    raw = new URL(databaseUrl).password;
+  } catch {
+    return "";
+  }
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+export function credentialProblems(
+  env: { DATABASE_URL: string; S3_ACCESS_KEY: string; S3_SECRET_KEY: string },
+  nodeEnv: string | undefined,
+) {
+  if (nodeEnv !== "production") return [];
+  const problems: string[] = [];
+  const password = databasePassword(env.DATABASE_URL);
+  if (!password) problems.push("DATABASE_URL must include a password in production");
+  else if (isExampleCredential(password)) {
+    problems.push("DATABASE_URL still uses the example password from .env.example");
+  } else if (password.length < MIN_CREDENTIAL_LENGTH) {
+    problems.push(`The DATABASE_URL password must be at least ${MIN_CREDENTIAL_LENGTH} characters`);
+  }
+  if (isExampleCredential(env.S3_ACCESS_KEY)) {
+    problems.push("S3_ACCESS_KEY is still the example value from .env.example");
+  }
+  if (isExampleCredential(env.S3_SECRET_KEY)) {
+    problems.push("S3_SECRET_KEY is still the example value from .env.example");
+  } else if (env.S3_SECRET_KEY.length < MIN_CREDENTIAL_LENGTH) {
+    problems.push(`S3_SECRET_KEY must be at least ${MIN_CREDENTIAL_LENGTH} characters`);
+  }
+  return problems;
+}
+
 export interface ParseOptions {
   allowInsecureSecret?: boolean;
 }
@@ -148,7 +191,13 @@ function safeParse<TSchema extends v.GenericSchema>(
 }
 
 export function parseDatabaseConfig(env: Record<string, string | undefined>): DatabaseConfig {
-  return { databaseUrl: safeParse(databaseSchema, env).DATABASE_URL };
+  const { DATABASE_URL } = safeParse(databaseSchema, env);
+  const problems = credentialProblems(
+    { DATABASE_URL, S3_ACCESS_KEY: "-", S3_SECRET_KEY: "-".repeat(MIN_CREDENTIAL_LENGTH) },
+    env.NODE_ENV,
+  );
+  if (problems.length > 0) throw new ConfigError(problems);
+  return { databaseUrl: DATABASE_URL };
 }
 
 function toWorkerConfig(e: v.InferOutput<typeof workerSchema>): WorkerConfig {
@@ -167,7 +216,10 @@ function toWorkerConfig(e: v.InferOutput<typeof workerSchema>): WorkerConfig {
 }
 
 export function parseWorkerConfig(env: Record<string, string | undefined>): WorkerConfig {
-  return toWorkerConfig(safeParse(workerSchema, env));
+  const parsed = safeParse(workerSchema, env);
+  const problems = credentialProblems(parsed, env.NODE_ENV);
+  if (problems.length > 0) throw new ConfigError(problems);
+  return toWorkerConfig(parsed);
 }
 
 export function parseConfig(
@@ -190,6 +242,12 @@ export function parseConfig(
         problems.push(`BETTER_AUTH_SECRET must be at least ${MIN_SECRET_LENGTH} characters`);
       }
     }
+    if (result.output.NODE_ENV === "production" && result.output.CLIENT_IP_HEADER === undefined) {
+      problems.push(
+        "CLIENT_IP_HEADER is required in production: name the header your proxy sets (for example x-forwarded-for) or none",
+      );
+    }
+    problems.push(...credentialProblems(result.output, result.output.NODE_ENV));
     if (bodyLimit <= uploadMax) {
       problems.push(
         `BODY_SIZE_LIMIT (${bodyLimit}) must be larger than UPLOAD_MAX_BYTES (${uploadMax}) to leave room for multipart overhead`,
@@ -206,7 +264,7 @@ export function parseConfig(
       origin: e.ORIGIN,
       passkeyRpId: e.PASSKEY_RP_ID,
       passwordAuth: (e.PASSWORD_AUTH ?? (e.NODE_ENV === "production" ? "off" : "on")) === "on",
-      clientIpHeader: e.CLIENT_IP_HEADER,
+      clientIpHeader: e.CLIENT_IP_HEADER ?? DEFAULT_CLIENT_IP_HEADER,
     },
     uploadMaxBytes: e.UPLOAD_MAX_BYTES,
     bodySizeLimit: e.BODY_SIZE_LIMIT,

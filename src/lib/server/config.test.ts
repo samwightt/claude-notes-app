@@ -10,8 +10,15 @@ import {
   parseDatabaseConfig,
   parseWorkerConfig,
   resetConfig,
+  credentialProblems,
 } from "./config";
 import { stubConfigEnv, testEnv } from "./test-env";
+
+const strongCredentials = {
+  DATABASE_URL: "postgres://magpie:Zk3-long-random-pw@db.internal:5432/magpie",
+  S3_ACCESS_KEY: "AKIAEXAMPLEKEY123",
+  S3_SECRET_KEY: "s3-secret-long-and-random",
+};
 
 function problems(
   env: Record<string, string | undefined>,
@@ -54,12 +61,15 @@ describe("parseConfig", () => {
     const { PASSWORD_AUTH: _, ...env } = testEnv;
     expect(parseConfig(env).auth.passwordAuth).toBe(true);
     expect(parseConfig({ ...env, NODE_ENV: "development" }).auth.passwordAuth).toBe(true);
-    expect(parseConfig({ ...env, NODE_ENV: "production" }).auth.passwordAuth).toBe(false);
+    expect(
+      parseConfig({ ...env, ...strongCredentials, NODE_ENV: "production" }).auth.passwordAuth,
+    ).toBe(false);
   });
 
   it("lets PASSWORD_AUTH override the default either way", () => {
     expect(
-      parseConfig({ ...testEnv, NODE_ENV: "production", PASSWORD_AUTH: "on" }).auth.passwordAuth,
+      parseConfig({ ...testEnv, ...strongCredentials, NODE_ENV: "production", PASSWORD_AUTH: "on" })
+        .auth.passwordAuth,
     ).toBe(true);
     expect(parseConfig({ ...testEnv, PASSWORD_AUTH: "off" }).auth.passwordAuth).toBe(false);
     expect(problems({ ...testEnv, PASSWORD_AUTH: "yes" })).toEqual([
@@ -77,6 +87,29 @@ describe("parseConfig", () => {
     expect(problems({ ...env, CLIENT_IP_HEADER: "x forwarded" })).toEqual([
       "CLIENT_IP_HEADER must be a header name or none",
     ]);
+  });
+
+  it("requires CLIENT_IP_HEADER to be set explicitly in production", () => {
+    const { CLIENT_IP_HEADER: _, ...env } = testEnv;
+    expect(problems({ ...env, ...strongCredentials, NODE_ENV: "production" })).toEqual([
+      expect.stringContaining("CLIENT_IP_HEADER is required in production"),
+    ]);
+    expect(
+      parseConfig({
+        ...env,
+        ...strongCredentials,
+        NODE_ENV: "production",
+        CLIENT_IP_HEADER: "none",
+      }).auth.clientIpHeader,
+    ).toBe("none");
+    expect(
+      parseConfig({
+        ...env,
+        ...strongCredentials,
+        NODE_ENV: "production",
+        CLIENT_IP_HEADER: "x-real-ip",
+      }).auth.clientIpHeader,
+    ).toBe("x-real-ip");
   });
 
   it("reads an explicit upload limit and accepts a suffixed body limit", () => {
@@ -336,5 +369,100 @@ describe("getDatabaseConfig and getWorkerConfig", () => {
     resetConfig();
     expect(getDatabaseConfig().databaseUrl).toBe("postgres://other/db");
     expect(getWorkerConfig().databaseUrl).toBe("postgres://other/db");
+  });
+});
+
+describe("credentialProblems", () => {
+  const strong = strongCredentials;
+  const prod = (overrides: Partial<typeof strong>) =>
+    credentialProblems({ ...strong, ...overrides }, "production");
+
+  it("accepts strong credentials in production", () => {
+    expect(prod({})).toEqual([]);
+  });
+
+  it("checks nothing outside production", () => {
+    const weak = {
+      DATABASE_URL: "postgres://magpie:magpie@localhost/magpie",
+      S3_ACCESS_KEY: "rustfsadmin",
+      S3_SECRET_KEY: "rustfsadmin",
+    };
+    expect(credentialProblems(weak, undefined)).toEqual([]);
+    expect(credentialProblems(weak, "development")).toEqual([]);
+    expect(credentialProblems(weak, "test")).toEqual([]);
+  });
+
+  it("rejects the example database password, even percent-encoded or in another case", () => {
+    expect(prod({ DATABASE_URL: "postgres://magpie:magpie@db/magpie" })).toEqual([
+      "DATABASE_URL still uses the example password from .env.example",
+    ]);
+    expect(prod({ DATABASE_URL: "postgres://magpie:Magpie@db/magpie" })).toHaveLength(1);
+    expect(prod({ DATABASE_URL: "postgres://magpie:%6Dagpie@db/magpie" })).toHaveLength(1);
+  });
+
+  it("treats a malformed percent-encoding as the literal password and an empty one as missing", () => {
+    expect(prod({ DATABASE_URL: "postgres://magpie:100%25-and-%zz@db/magpie" })).toEqual([]);
+    expect(prod({ DATABASE_URL: "postgres://magpie:%zz@db/magpie" })).toEqual([
+      "The DATABASE_URL password must be at least 8 characters",
+    ]);
+    expect(prod({ DATABASE_URL: "postgres://magpie:@db/magpie" })).toEqual([
+      "DATABASE_URL must include a password in production",
+    ]);
+  });
+
+  it("rejects a missing or very short database password", () => {
+    expect(prod({ DATABASE_URL: "postgres://magpie@db/magpie" })).toEqual([
+      "DATABASE_URL must include a password in production",
+    ]);
+    expect(prod({ DATABASE_URL: "postgres://magpie:abc123@db/magpie" })).toEqual([
+      "The DATABASE_URL password must be at least 8 characters",
+    ]);
+  });
+
+  it("rejects the example object storage keys and a short secret key", () => {
+    expect(prod({ S3_ACCESS_KEY: "rustfsadmin", S3_SECRET_KEY: "rustfsadmin" })).toEqual([
+      "S3_ACCESS_KEY is still the example value from .env.example",
+      "S3_SECRET_KEY is still the example value from .env.example",
+    ]);
+    expect(prod({ S3_SECRET_KEY: "short" })).toEqual([
+      "S3_SECRET_KEY must be at least 8 characters",
+    ]);
+  });
+});
+
+describe("production credential checks at startup", () => {
+  const weakEnv = {
+    ...testEnv,
+    NODE_ENV: "production",
+    BETTER_AUTH_SECRET: "x".repeat(40),
+    DATABASE_URL: "postgres://magpie:magpie@localhost:5432/magpie",
+    S3_ACCESS_KEY: "rustfsadmin",
+    S3_SECRET_KEY: "rustfsadmin",
+  };
+
+  it("refuses to start the web app, the worker and migrations with the example credentials", () => {
+    expect(problems(weakEnv)).toEqual(
+      expect.arrayContaining([expect.stringContaining("example password")]),
+    );
+    expect(problemsOf(() => parseWorkerConfig(weakEnv))).toHaveLength(3);
+    expect(problemsOf(() => parseDatabaseConfig(weakEnv))).toEqual([
+      "DATABASE_URL still uses the example password from .env.example",
+    ]);
+  });
+
+  it("reports credential problems next to the other configuration problems", () => {
+    expect(problems({ ...weakEnv, BETTER_AUTH_SECRET: "short" })).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("BETTER_AUTH_SECRET must be at least"),
+        expect.stringContaining("example password"),
+      ]),
+    );
+  });
+
+  it("starts with strong credentials", () => {
+    const env = { ...weakEnv, ...strongCredentials };
+    expect(parseConfig(env).databaseUrl).toBe(strongCredentials.DATABASE_URL);
+    expect(parseWorkerConfig(env).s3.accessKey).toBe(strongCredentials.S3_ACCESS_KEY);
+    expect(parseDatabaseConfig(env).databaseUrl).toBe(strongCredentials.DATABASE_URL);
   });
 });
