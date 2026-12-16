@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance as kitEnhance } from "$app/forms";
+  import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { superForm } from "sveltekit-superforms";
   import { valibot } from "sveltekit-superforms/adapters";
   import type { SuperValidated } from "sveltekit-superforms";
@@ -20,6 +21,12 @@
     resetForm: true,
     applyAction: false,
   });
+
+  let field = $state<HTMLInputElement>();
+
+  useActions(() => [
+    { id: "tags.add", label: "Add a tag", keys: ["t"], run: () => field?.focus() },
+  ]);
 
   const suggestions = $derived(
     knownTags.filter((name) => !tags.some((tag) => tag.name.toLowerCase() === name.toLowerCase())),
@@ -45,6 +52,7 @@
   {/if}
   <form class="add" method="POST" action="?/addTag" use:enhance>
     <input
+      bind:this={field}
       name="name"
       aria-label="Add a tag"
       placeholder="Add a tag"

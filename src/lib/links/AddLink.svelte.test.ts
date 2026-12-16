@@ -2,11 +2,11 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { openPanel } from "#lib/capture/open-panel.svelte.js";
+import type { SaveResult } from "#lib/http/save-result.js";
 import { registry } from "#lib/actions/registry.js";
 import AddLink from "./AddLink.svelte";
-import type { SaveLinkResult } from "./client.js";
 
-type Save = (url: string) => Promise<SaveLinkResult>;
+type Save = (url: string) => Promise<SaveResult>;
 const saved = () => vi.fn<Save>().mockResolvedValue({ ok: true, message: "Link saved" });
 
 function setup(save = saved()) {
