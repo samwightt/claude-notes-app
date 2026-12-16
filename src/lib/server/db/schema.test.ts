@@ -121,4 +121,111 @@ describe("schema", () => {
       });
     });
   });
+
+  describe("link items", () => {
+    const link = (userId: string, extra: Record<string, unknown> = {}) => ({
+      userId,
+      kind: "link" as const,
+      url: "https://example.com/a?utm_source=x#top",
+      normalizedUrl: "https://example.com/a",
+      fetchStatus: "pending" as const,
+      ...extra,
+    });
+    const rejected = (name: string) => ({
+      cause: { message: expect.stringContaining(name) },
+    });
+
+    it("stores a link with its fetch state and metadata", async () => {
+      const db = await createTestDb();
+      const userId = await createTestUser(db, "u1");
+      const fetchedAt = new Date();
+      const [row] = await db
+        .insert(items)
+        .values(
+          link(userId, {
+            title: "Example",
+            body: "A page",
+            siteName: "Example",
+            faviconKey: "links/x/favicon.webp",
+            imageKey: "links/x/image.webp",
+            fetchStatus: "ready",
+            fetchedAt,
+          }),
+        )
+        .returning();
+      expect(row).toMatchObject({ kind: "link", fetchStatus: "ready", siteName: "Example" });
+      expect(row.fetchedAt).toEqual(fetchedAt);
+    });
+
+    it("records a failed fetch with its error", async () => {
+      const db = await createTestDb();
+      const userId = await createTestUser(db, "u1");
+      const [row] = await db
+        .insert(items)
+        .values(link(userId, { fetchStatus: "failed", fetchError: "timed out" }))
+        .returning();
+      expect(row.fetchError).toBe("timed out");
+    });
+
+    it("rejects links without a url or a fetch status", async () => {
+      const db = await createTestDb();
+      const userId = await createTestUser(db, "u1");
+      const name = "items_link_has_url";
+      await expect(db.insert(items).values(link(userId, { url: null }))).rejects.toMatchObject(
+        rejected(name),
+      );
+      await expect(
+        db.insert(items).values(link(userId, { normalizedUrl: null })),
+      ).rejects.toMatchObject(rejected(name));
+      await expect(
+        db.insert(items).values(link(userId, { fetchStatus: null })),
+      ).rejects.toMatchObject(rejected(name));
+    });
+
+    it("rejects urls that are not http or https", async () => {
+      const db = await createTestDb();
+      const userId = await createTestUser(db, "u1");
+      for (const bad of [
+        "javascript:alert(1)",
+        "ftp://example.com/a",
+        "file:///etc/passwd",
+        "https://",
+        "https://a b",
+      ]) {
+        await expect(
+          db.insert(items).values(link(userId, { url: bad, normalizedUrl: bad })),
+        ).rejects.toMatchObject(rejected("items_link_has_url"));
+      }
+    });
+
+    it("rejects link columns on other kinds", async () => {
+      const db = await createTestDb();
+      const userId = await createTestUser(db, "u1");
+      await expect(
+        db.insert(items).values({ userId, kind: "note", url: "https://example.com" }),
+      ).rejects.toMatchObject(rejected("items_link_columns_only_on_links"));
+      await expect(
+        db.insert(items).values({ userId, kind: "note", fetchStatus: "pending" }),
+      ).rejects.toMatchObject(rejected("items_link_columns_only_on_links"));
+    });
+
+    it("allows the same url to be saved more than once", async () => {
+      const db = await createTestDb();
+      const userId = await createTestUser(db, "u1");
+      await expect(
+        db
+          .insert(items)
+          .values([link(userId), link(userId)])
+          .returning(),
+      ).resolves.toHaveLength(2);
+    });
+
+    it("deletes links with their owner", async () => {
+      const db = await createTestDb();
+      const userId = await createTestUser(db, "u1");
+      await db.insert(items).values(link(userId));
+      await db.delete(user).where(eq(user.id, userId));
+      expect(await db.select().from(items)).toHaveLength(0);
+    });
+  });
 });
