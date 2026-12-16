@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { applyTheme, syncTheme } from "./theme";
+import { THEME_COLORS, applyTheme, syncTheme } from "./theme";
 
 const colors = () =>
   [...document.head.querySelectorAll('meta[name="theme-color"]')].map((m) =>
@@ -19,9 +19,9 @@ describe("applyTheme", () => {
   it("replaces the theme-color metas instead of stacking them", () => {
     applyTheme(document, "dark");
     applyTheme(document, "dark");
-    expect(colors()).toEqual(["#2b2d31"]);
+    expect(colors()).toEqual([THEME_COLORS.dark]);
     applyTheme(document, "device");
-    expect(colors()).toEqual(["#d4d7db", "#2b2d31"]);
+    expect(colors()).toEqual([THEME_COLORS.light, THEME_COLORS.dark]);
   });
 
   it("syncTheme corrects a stale attribute but leaves a matching one alone", () => {

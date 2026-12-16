@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { THEME_COLORS } from "./lib/theme";
 import { describe, expect, it } from "vite-plus/test";
 
 const css = readFileSync("src/app.css", "utf8");
@@ -106,6 +107,11 @@ describe("shadow tokens", () => {
 });
 
 describe("theme resolution", () => {
+  it("keeps the theme-color meta values equal to the page token", () => {
+    expect(THEME_COLORS.light).toBe(light["--color-page"]);
+    expect(THEME_COLORS.dark).toBe(dark["--color-page"]);
+  });
+
   it("resolves distinct light and dark values from each light-dark() token", () => {
     expect(light["--color-page"]).toMatch(/^#[0-9a-f]{6}$/);
     expect(dark["--color-page"]).toMatch(/^#[0-9a-f]{6}$/);

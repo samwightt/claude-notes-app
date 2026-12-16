@@ -15,7 +15,7 @@ export const themeSchema = v.object({
   theme: v.picklist(THEMES, "Choose Device, Light or Dark"),
 });
 
-export const THEME_COLORS = { dark: "#2b2d31", light: "#d4d7db" } as const;
+export const THEME_COLORS = { dark: "#2b2d31", light: "#c6cad0" } as const;
 
 export function parseTheme(value: unknown): Theme {
   return THEMES.find((theme) => theme === value) ?? DEFAULT_THEME;
