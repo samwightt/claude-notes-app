@@ -10,6 +10,10 @@ describe("searchTerms", () => {
     expect(searchTerms("café 猫")).toEqual(["café", "猫"]);
   });
 
+  it("keeps combining marks attached to their letters", () => {
+    expect(searchTerms("cafe\u0301 नमस्ते")).toEqual(["cafe\u0301", "नमस्ते"]);
+  });
+
   it("caps the number of terms", () => {
     expect(searchTerms("a b c d e f g h i j")).toHaveLength(8);
   });

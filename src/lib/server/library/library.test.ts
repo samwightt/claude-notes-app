@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
 import { items, tags } from "../db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { isTrashableKind, library } from ".";
 
 async function setup() {
@@ -822,7 +822,7 @@ describe("library search", () => {
   const page = { limit: 20, offset: 0 };
 
   async function seeded() {
-    const { alice, bob } = await setup();
+    const { db, alice, bob } = await setup();
     const kitchen = await alice.items.insert({
       kind: "note",
       title: "Kitchen plans",
@@ -834,7 +834,7 @@ describe("library search", () => {
       body: "Tomatoes need staking before July",
       createdAt: at(2),
     });
-    return { alice, bob, kitchen, garden };
+    return { db, alice, bob, kitchen, garden };
   }
 
   const ids = async (library: Awaited<ReturnType<typeof setup>>["alice"], query: string) =>
@@ -924,6 +924,24 @@ describe("library search", () => {
     const { alice } = await seeded();
     expect(await alice.items.search("   ", page)).toEqual({ items: [], total: 0 });
     expect(await alice.items.search("!!! ???", page)).toEqual({ items: [], total: 0 });
+  });
+
+  it("restores the fuzzy threshold when run inside a larger transaction", async () => {
+    const { db, kitchen } = await seeded();
+    await db.transaction(async (tx) => {
+      const setting = async () =>
+        (
+          await tx.execute(
+            sql`select current_setting('pg_trgm.word_similarity_threshold') as value`,
+          )
+        ).rows[0] as { value: string };
+      const before = await setting();
+      const scoped = library(tx as never, "alice");
+      expect((await scoped.items.search("kitchn", page)).items.map((i) => i.id)).toEqual([
+        kitchen.id,
+      ]);
+      expect(await setting()).toEqual(before);
+    });
   });
 
   it("treats query operators as plain text", async () => {
