@@ -438,6 +438,17 @@ describe("groupMany", () => {
     expect(rows.every((r) => r.groupId === null)).toBe(true);
   });
 
+  it("treats trashed images as missing and refuses a selection that is already one group", async () => {
+    const db = await createTestDb();
+    const user = await createTestUser(db, "u1");
+    const [a, b, c] = await loose(db, user, 3);
+    await db.update(items).set({ deletedAt: new Date() }).where(eq(items.id, c.id));
+    await expect(groupMany(db, user, [a.id, b.id, c.id])).rejects.toMatchObject({ status: 404 });
+    await groupMany(db, user, [a.id, b.id]);
+    await expect(groupMany(db, user, [a.id, b.id])).rejects.toMatchObject({ status: 409 });
+    expect(await setCount(db, user)).toBe(1);
+  });
+
   it("does not touch another user's images", async () => {
     const db = await createTestDb();
     const user = await createTestUser(db, "u1");

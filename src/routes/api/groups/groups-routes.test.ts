@@ -111,6 +111,7 @@ describe("POST /api/groups/from-images", () => {
     await expect(call({})).rejects.toMatchObject({ status: 400 });
     await expect(call({ ids: ["nope", a.id] })).rejects.toMatchObject({ status: 400 });
     await expect(call({ ids: [a.id] })).rejects.toMatchObject({ status: 400 });
+    await expect(call({ ids: Array(201).fill(a.id) })).rejects.toMatchObject({ status: 400 });
   });
 
   it("404s on another user's image and changes nothing", async () => {

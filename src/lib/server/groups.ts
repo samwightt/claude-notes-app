@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { USER_SOURCE } from "../item-events";
 import { library } from "./library";
 import { items } from "./db/schema";
@@ -232,7 +232,8 @@ export async function groupMany(db: Db, userId: string, imageIds: string[]) {
     const rows = await tx
       .select()
       .from(items)
-      .where(and(eq(items.userId, userId), inArray(items.id, ids)))
+      .where(and(eq(items.userId, userId), isNull(items.deletedAt), inArray(items.id, ids)))
+      .orderBy(items.id)
       .for("update");
     const byId = new Map(rows.map((row) => [row.id, row]));
     const missing = ids.filter((id) => !byId.has(id));
@@ -248,6 +249,8 @@ export async function groupMany(db: Db, userId: string, imageIds: string[]) {
     }
     const groupId = groupIds[0] ?? (await createGroup(tx, userId)).id;
     const joining = ids.filter((id) => byId.get(id)!.groupId !== groupId);
+    if (joining.length === 0)
+      throw new GroupError("Those images are already in the same group", 409);
     for (const id of joining) await addMember(tx, userId, groupId, id);
     return { groupId, grouped: joining };
   });

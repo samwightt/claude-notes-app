@@ -57,7 +57,7 @@ export async function groupImages(ids: string[]) {
     return false;
   }
   const { grouped } = (await response.json()) as { grouped: string[] };
-  toasts.success(`Grouped ${noun(grouped.length).replace("item", "image")}`);
+  toasts.success(`Grouped ${grouped.length === 1 ? "1 image" : `${grouped.length} images`}`);
   await invalidateAll();
   return true;
 }
