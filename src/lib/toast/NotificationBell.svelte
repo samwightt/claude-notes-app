@@ -3,7 +3,7 @@
   import { motionFly } from "#lib/motion.js";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
-  import { toasts as shared, type Toasts } from "./toasts.svelte.js";
+  import { toasts as shared, type HistoryEntry, type Toasts } from "./toasts.svelte.js";
 
   let { toasts = shared }: { toasts?: Toasts } = $props();
 
@@ -29,11 +29,12 @@
     selected = Math.max(0, Math.min(last, selected + delta));
   }
 
-  const isLive = (id: number) => toasts.items.some((toast) => toast.id === id);
+  const isLive = (entry: HistoryEntry) =>
+    toasts.items.some((toast) => toast.id === entry.id) || entry.live?.() === true;
 
   function runSelected() {
     const entry = toasts.history[selected];
-    if (entry?.action && !isLive(entry.id)) toasts.runHistoryAction(entry.id);
+    if (entry?.action && !isLive(entry)) toasts.runHistoryAction(entry.id);
   }
 
   function onPointerDown(event: PointerEvent) {
@@ -144,11 +145,11 @@
                   <span class="count">×{entry.count}</span>{/if}
               </span>
               <span class="meta">
-                {entry.kind} · {formatDate("time", entry.at)}{#if isLive(entry.id)}
+                {entry.kind} · {formatDate("time", entry.at)}{#if isLive(entry)}
                   · showing now{/if}{#if entry.handled}
                   · done{/if}
               </span>
-              {#if entry.action && !isLive(entry.id)}
+              {#if entry.action && !isLive(entry)}
                 <button type="button" onclick={() => toasts.runHistoryAction(entry.id)}>
                   {entry.action.label}
                 </button>

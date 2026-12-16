@@ -2,14 +2,14 @@
   import { tick } from "svelte";
   import { arrowAndVim, registry } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
+  import type { AccountEntry } from "#lib/layout/account-entries.js";
   import { signOutAndLeave, type SignOutDeps } from "#lib/sign-out.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
 
-  type Entry = "settings" | "invites" | "shortcuts" | "sign-out";
 
   type Props = {
     name: string;
-    entries: Entry[];
+    entries: AccountEntry[];
     signOut: SignOutDeps["signOut"];
     navigate: SignOutDeps["navigate"];
   };
