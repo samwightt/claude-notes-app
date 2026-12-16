@@ -88,7 +88,6 @@ const webEntries = {
         "CLIENT_IP_HEADER must be a header name or none",
       ),
     ),
-    DEFAULT_CLIENT_IP_HEADER,
   ),
   NODE_ENV: v.optional(v.string()),
 };
@@ -190,6 +189,11 @@ export function parseConfig(
         problems.push(`BETTER_AUTH_SECRET must be at least ${MIN_SECRET_LENGTH} characters`);
       }
     }
+    if (result.output.NODE_ENV === "production" && result.output.CLIENT_IP_HEADER === undefined) {
+      problems.push(
+        "CLIENT_IP_HEADER is required in production: name the header your proxy sets (for example x-forwarded-for) or none",
+      );
+    }
     if (bodyLimit <= uploadMax) {
       problems.push(
         `BODY_SIZE_LIMIT (${bodyLimit}) must be larger than UPLOAD_MAX_BYTES (${uploadMax}) to leave room for multipart overhead`,
@@ -206,7 +210,7 @@ export function parseConfig(
       origin: e.ORIGIN,
       passkeyRpId: e.PASSKEY_RP_ID,
       passwordAuth: (e.PASSWORD_AUTH ?? (e.NODE_ENV === "production" ? "off" : "on")) === "on",
-      clientIpHeader: e.CLIENT_IP_HEADER,
+      clientIpHeader: e.CLIENT_IP_HEADER ?? DEFAULT_CLIENT_IP_HEADER,
     },
     uploadMaxBytes: e.UPLOAD_MAX_BYTES,
     bodySizeLimit: e.BODY_SIZE_LIMIT,

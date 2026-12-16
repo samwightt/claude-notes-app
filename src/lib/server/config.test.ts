@@ -79,6 +79,20 @@ describe("parseConfig", () => {
     ]);
   });
 
+  it("requires CLIENT_IP_HEADER to be set explicitly in production", () => {
+    const { CLIENT_IP_HEADER: _, ...env } = testEnv;
+    expect(problems({ ...env, NODE_ENV: "production" })).toEqual([
+      expect.stringContaining("CLIENT_IP_HEADER is required in production"),
+    ]);
+    expect(
+      parseConfig({ ...env, NODE_ENV: "production", CLIENT_IP_HEADER: "none" }).auth.clientIpHeader,
+    ).toBe("none");
+    expect(
+      parseConfig({ ...env, NODE_ENV: "production", CLIENT_IP_HEADER: "x-real-ip" }).auth
+        .clientIpHeader,
+    ).toBe("x-real-ip");
+  });
+
   it("reads an explicit upload limit and accepts a suffixed body limit", () => {
     const config = parseConfig({ ...testEnv, UPLOAD_MAX_BYTES: "1000", BODY_SIZE_LIMIT: "2K" });
     expect(config.uploadMaxBytes).toBe(1000);

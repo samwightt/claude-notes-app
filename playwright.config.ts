@@ -20,6 +20,7 @@ export default defineConfig({
         S3_BUCKET: "magpie-e2e",
         PASSKEY_RP_ID: "localhost",
         PASSWORD_AUTH: "on",
+        CLIENT_IP_HEADER: "none",
         BODY_SIZE_LIMIT: "53477376",
       },
     },
