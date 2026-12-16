@@ -6,6 +6,7 @@ import {
   effectiveKeys,
   findConflict,
   keyLabel,
+  pageOf,
   shortcutSchema,
   type KnownAction,
 } from "./overrides";
@@ -45,6 +46,30 @@ describe("shortcut overrides", () => {
     expect(findConflict(actions, { "detail.newer": ["n"] }, "detail.back", ["n"])?.id).toBe(
       "detail.newer",
     );
+  });
+
+  it("only conflicts across actions that can be active on the same page", () => {
+    const all: KnownAction[] = [
+      { id: "grid.open", label: "Open", keys: ["Enter"], layer: "page" },
+      { id: "detail.back", label: "Back", keys: ["x"], layer: "page" },
+      { id: "trash.restore-newest", label: "Restore", keys: ["r"], layer: "page" },
+      { id: "nav.trash", label: "Go to trash", keys: ["T"], layer: "page" },
+      { id: "note.edit", label: "Edit note", keys: ["e"], layer: "page" },
+    ];
+    expect(findConflict(all, {}, "detail.back", ["Enter"])).toBeNull();
+    expect(findConflict(all, {}, "grid.open", ["r"])).toBeNull();
+    expect(findConflict(all, {}, "grid.open", ["T"])?.id).toBe("nav.trash");
+    expect(findConflict(all, {}, "trash.restore-newest", ["T"])?.id).toBe("nav.trash");
+    expect(findConflict(all, {}, "detail.back", ["e"])?.id).toBe("note.edit");
+  });
+
+  it("maps actions to the page they live on", () => {
+    expect(pageOf("grid.left")).toBe("board");
+    expect(pageOf("filmstrip.next")).toBe("detail");
+    expect(pageOf("note.edit")).toBe("detail");
+    expect(pageOf("note.new")).toBe("board");
+    expect(pageOf("nav.settings")).toBe("global");
+    expect(pageOf("unknown")).toBe("global");
   });
 
   it("ignores other layers, the action itself and unknown actions", () => {
