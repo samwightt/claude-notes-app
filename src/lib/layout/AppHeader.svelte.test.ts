@@ -29,6 +29,16 @@ describe("AppHeader", () => {
     screen.unmount();
   });
 
+  it("shows the notification bell only when signed in", async () => {
+    const screen = await render(AppHeader, { signedIn: true });
+    await expect.element(page.getByRole("button", { name: /Notifications/ })).toBeVisible();
+    screen.unmount();
+    render(AppHeader, { signedIn: false });
+    await expect
+      .element(page.getByRole("button", { name: /Notifications/ }))
+      .not.toBeInTheDocument();
+  });
+
   it("hides the account menu when signed out", async () => {
     render(AppHeader, { signedIn: false });
     await expect

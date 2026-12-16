@@ -2,7 +2,7 @@ import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
-import { enqueueHash, enqueueOcr, enqueueThumbnail } from "../../../lib/server/jobs/queue";
+import { enqueueImageJobs } from "../../../lib/server/jobs/enqueue-image";
 import { getStorage } from "../../../lib/server/storage";
 import { asId } from "../../../lib/server/groups-http";
 import { GroupError } from "../../../lib/server/groups";
@@ -70,15 +70,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     } else {
       ({ id, exactDuplicates } = await saveImageUpload({ ...common, db }));
     }
-    await enqueueThumbnail(id, user.id).catch((e: unknown) => {
-      console.error(`Could not enqueue thumbnail for ${id}`, e);
-    });
-    await enqueueOcr(id, user.id).catch((e: unknown) => {
-      console.error(`Could not enqueue OCR for ${id}`, e);
-    });
-    await enqueueHash(id, user.id).catch((e: unknown) => {
-      console.error(`Could not enqueue hashing for ${id}`, e);
-    });
+    await enqueueImageJobs(id, user.id);
     return json(
       resultGroupId ? { id, exactDuplicates, groupId: resultGroupId } : { id, exactDuplicates },
       { status: 201 },

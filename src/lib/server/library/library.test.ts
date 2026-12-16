@@ -151,16 +151,32 @@ describe("library board with notes", () => {
   it("counts notes ahead of an image in its board index", async () => {
     const { alice } = await setup();
     const image = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
-    await alice.items.insert({ kind: "note", body: "newer", createdAt: at(2) });
-    expect(await alice.items.imageNeighbours(image.id)).toMatchObject({ newerId: null, index: 1 });
+    const note = await alice.items.insert({ kind: "note", body: "newer", createdAt: at(2) });
+    expect(await alice.items.neighbours(image.id)).toMatchObject({ newerId: note.id, index: 1 });
   });
 
-  it("steps between images past notes", async () => {
+  it("steps through images and notes in board order", async () => {
     const { alice } = await setup();
     const older = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
-    await alice.items.insert({ kind: "note", body: "between", createdAt: at(2) });
+    const between = await alice.items.insert({ kind: "note", body: "between", createdAt: at(2) });
     const newer = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(3) });
-    expect(await alice.items.imageNeighbours(older.id)).toMatchObject({ newerId: newer.id });
+    expect(await alice.items.neighbours(older.id)).toMatchObject({ newerId: between.id });
+    expect(await alice.items.neighbours(between.id)).toEqual({
+      newerId: newer.id,
+      olderId: older.id,
+      index: 1,
+    });
+  });
+
+  it("skips trashed items and other users' notes when stepping", async () => {
+    const { alice, bob } = await setup();
+    const first = await alice.items.insert({ kind: "note", body: "first", createdAt: at(1) });
+    const gone = await alice.items.insert({ kind: "note", body: "gone", createdAt: at(2) });
+    await bob.items.insert({ kind: "note", body: "bob", createdAt: at(3) });
+    const last = await alice.items.insert({ kind: "note", body: "last", createdAt: at(4) });
+    await alice.items.trash(gone.id);
+    expect(await alice.items.neighbours(first.id)).toMatchObject({ newerId: last.id });
+    expect(await alice.items.neighbours(last.id)).toMatchObject({ olderId: first.id });
   });
 
   it("trashes and restores a note like an image", async () => {
@@ -209,11 +225,20 @@ describe("library board with links", () => {
     expect(await alice.items.countBoard()).toMatchObject({ links: 0, total: 0 });
   });
 
+  it("steps past links, which have no detail page yet", async () => {
+    const { alice } = await setup();
+    const older = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
+    await alice.items.insert(link(2));
+    const newer = await alice.items.insert({ kind: "note", body: "n", createdAt: at(3) });
+    expect(await alice.items.neighbours(older.id)).toMatchObject({ newerId: newer.id, index: 2 });
+    expect(await alice.items.neighbours(newer.id)).toMatchObject({ olderId: older.id });
+  });
+
   it("counts links ahead of an image in its board index", async () => {
     const { alice } = await setup();
     const image = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
     await alice.items.insert(link(2));
-    expect(await alice.items.imageNeighbours(image.id)).toMatchObject({ index: 1 });
+    expect(await alice.items.neighbours(image.id)).toMatchObject({ newerId: null, index: 1 });
   });
 });
 
@@ -221,25 +246,24 @@ describe("library image neighbours", () => {
   it("finds the adjacent images in board order, scoped to the user", async () => {
     const { alice, bob } = await setup();
     const first = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
-    await alice.items.insert({ kind: "note", createdAt: at(0) });
     await bob.items.insert({ kind: "image", ...imageFile() });
     const second = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(2) });
     const third = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(3) });
 
-    expect(await alice.items.imageNeighbours(second.id)).toEqual({
+    expect(await alice.items.neighbours(second.id)).toEqual({
       newerId: third.id,
       olderId: first.id,
       index: 1,
     });
-    expect(await alice.items.imageNeighbours(third.id)).toMatchObject({ newerId: null, index: 0 });
-    expect(await alice.items.imageNeighbours(first.id)).toMatchObject({ olderId: null, index: 2 });
+    expect(await alice.items.neighbours(third.id)).toMatchObject({ newerId: null, index: 0 });
+    expect(await alice.items.neighbours(first.id)).toMatchObject({ olderId: null, index: 2 });
   });
 
   it("returns nothing for another user's image", async () => {
     const { alice, bob } = await setup();
     const theirs = await bob.items.insert({ kind: "image", ...imageFile() });
     await alice.items.insert({ kind: "image", ...imageFile() });
-    expect(await alice.items.imageNeighbours(theirs.id)).toEqual({
+    expect(await alice.items.neighbours(theirs.id)).toEqual({
       newerId: null,
       olderId: null,
       index: 0,
@@ -255,7 +279,7 @@ describe("library image neighbours with equal timestamps", () => {
       await alice.items.insert({ kind: "image", ...imageFile(), createdAt: same });
     const board = (await alice.items.listBoard({ limit: 10, offset: 0 })).map((r) => r.id);
     for (const [i, id] of board.entries()) {
-      expect(await alice.items.imageNeighbours(id)).toEqual({
+      expect(await alice.items.neighbours(id)).toEqual({
         newerId: board[i - 1] ?? null,
         olderId: board[i + 1] ?? null,
         index: i,
@@ -320,7 +344,7 @@ describe("library trash", () => {
       first.id,
     ]);
     expect((await alice.items.list()).map((r) => r.id).sort()).toEqual([first.id, last.id].sort());
-    expect(await alice.items.imageNeighbours(last.id)).toMatchObject({ olderId: first.id });
+    expect(await alice.items.neighbours(last.id)).toMatchObject({ olderId: first.id });
     expect((await alice.items.listTrashed()).map((r) => r.id)).toEqual([middle.id]);
   });
 

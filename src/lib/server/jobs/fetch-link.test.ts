@@ -8,7 +8,7 @@ import { createTestDb, createTestUser } from "../db/test-helpers";
 import { createFetcher } from "../safe-fetch/safe-fetch";
 import { createMemoryStorage } from "../storage/test-helpers";
 import { fetchLink, LINK_FAVICON_SIZE, LINK_IMAGE_SIZE, requestRefetch } from "./fetch-link";
-import { linkFaviconKey, linkImageKey } from "./keys";
+import { linkFaviconKey, linkImageKey } from "../storage/keys";
 
 let server: http.Server;
 let port: number;

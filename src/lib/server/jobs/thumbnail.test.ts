@@ -6,8 +6,9 @@ import { items } from "../db/schema";
 import { createTestDb, createTestUser } from "../db/test-helpers";
 import { serveItemImage } from "../items/serve";
 import { createMemoryStorage } from "../storage/test-helpers";
-import { displayKey, thumbnailKey } from "./keys";
-import { generateThumbnail, THUMBNAIL_SIZE, UnprocessableImageError } from "./thumbnail";
+import { displayKey, thumbnailKey } from "../storage/keys";
+import { UnprocessableImageError } from "../images/loader";
+import { generateThumbnail, THUMBNAIL_SIZE } from "./thumbnail";
 
 async function fixture(width: number, height: number) {
   return new Uint8Array(

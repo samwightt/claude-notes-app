@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ComponentProps } from "svelte";
   import { goto } from "$app/navigation";
+  import NotificationBell from "#lib/toast/NotificationBell.svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { authClient } from "#lib/auth-client.js";
   import AccountMenu from "./AccountMenu.svelte";
@@ -49,6 +50,7 @@
   {#if signedIn}
     <nav aria-label="Main">
       <a href="/trash">Trash</a>
+      <NotificationBell />
     </nav>
     {#if account}
       <AccountMenu name={account.name} entries={account.entries} {signOut} {navigate} />
@@ -69,6 +71,11 @@
     font-size: var(--font-size-title);
     font-weight: bold;
     letter-spacing: 0.04em;
+  }
+
+  nav {
+    display: flex;
+    align-items: center;
   }
 
   a {
