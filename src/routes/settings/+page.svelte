@@ -1,8 +1,28 @@
 <script lang="ts">
+  import type { SuperValidated } from "sveltekit-superforms";
+  import type { Theme } from "../../lib/theme";
+  import { invalidateAll } from "$app/navigation";
+  import { authClient } from "#lib/auth-client.js";
+  import { requireData, type PasskeyClient, type PasskeyRow } from "#lib/passkeys.js";
+  import PasskeySettings from "./PasskeySettings.svelte";
   import SettingsSection from "./SettingsSection.svelte";
   import ThemeSetting from "./ThemeSetting.svelte";
 
-  let { data } = $props();
+  type Props = {
+    data: { passkeys: PasskeyRow[]; themeForm: SuperValidated<{ theme: Theme }> };
+    client?: PasskeyClient;
+  };
+
+  const defaultClient: PasskeyClient = {
+    add: async (name) =>
+      requireData(await authClient.passkey.addPasskey({ name }), "Could not add the passkey"),
+    rename: async (id, name) =>
+      requireData(await authClient.passkey.updatePasskey({ id, name }), "Could not rename the passkey"),
+    remove: async (id) =>
+      requireData(await authClient.passkey.deletePasskey({ id }), "Could not remove the passkey"),
+  };
+
+  let { data, client = defaultClient }: Props = $props();
 
   const sections = [
     { id: "appearance", title: "Appearance" },
@@ -21,15 +41,12 @@
 </nav>
 
 <div class="sections">
-  {#each sections as section (section.id)}
-    {#if section.id === "appearance"}
-      <SettingsSection id={section.id} title={section.title}>
-        <ThemeSetting data={data.themeForm} />
-      </SettingsSection>
-    {:else}
-      <SettingsSection id={section.id} title={section.title} />
-    {/if}
-  {/each}
+  <SettingsSection id="appearance" title="Appearance">
+    <ThemeSetting data={data.themeForm} />
+  </SettingsSection>
+  <SettingsSection id="passkeys" title="Passkeys">
+    <PasskeySettings passkeys={data.passkeys} {client} refresh={() => invalidateAll()} />
+  </SettingsSection>
 </div>
 
 <style>

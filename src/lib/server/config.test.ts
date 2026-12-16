@@ -4,7 +4,11 @@ import {
   DEFAULT_UPLOAD_MAX_BYTES,
   PLACEHOLDER_SECRET,
   getConfig,
+  getDatabaseConfig,
+  getWorkerConfig,
   parseConfig,
+  parseDatabaseConfig,
+  parseWorkerConfig,
   resetConfig,
 } from "./config";
 import { stubConfigEnv, testEnv } from "./test-env";
@@ -186,5 +190,108 @@ describe("getConfig", () => {
     vi.stubEnv("NODE_ENV", "production");
     resetConfig();
     expect(() => getConfig()).toThrow(/placeholder/);
+  });
+});
+
+const databaseOnlyEnv = { DATABASE_URL: testEnv.DATABASE_URL };
+const workerOnlyEnv = {
+  DATABASE_URL: testEnv.DATABASE_URL,
+  S3_ENDPOINT: testEnv.S3_ENDPOINT,
+  S3_ACCESS_KEY: testEnv.S3_ACCESS_KEY,
+  S3_SECRET_KEY: testEnv.S3_SECRET_KEY,
+  S3_BUCKET: testEnv.S3_BUCKET,
+};
+
+function problemsOf(parse: () => unknown) {
+  try {
+    parse();
+  } catch (error) {
+    return (error as ConfigError).problems;
+  }
+  throw new Error("expected parse to throw");
+}
+
+describe("parseDatabaseConfig", () => {
+  it("succeeds with only DATABASE_URL set", () => {
+    expect(parseDatabaseConfig(databaseOnlyEnv)).toEqual({ databaseUrl: "postgres://example/db" });
+  });
+
+  it("reports only database problems", () => {
+    expect(problemsOf(() => parseDatabaseConfig({}))).toEqual(["DATABASE_URL is required"]);
+    expect(
+      problemsOf(() => parseDatabaseConfig({ DATABASE_URL: "http://x", S3_BUCKET: "" })),
+    ).toEqual(["DATABASE_URL must be a URL starting with postgres: or postgresql:"]);
+  });
+});
+
+describe("parseWorkerConfig", () => {
+  it("succeeds without any web-only variables", () => {
+    expect(parseWorkerConfig(workerOnlyEnv)).toEqual({
+      databaseUrl: "postgres://example/db",
+      s3: {
+        endpoint: "http://localhost:9000",
+        accessKey: "access",
+        secretKey: "secret",
+        bucket: "bucket",
+      },
+      ocrUrl: undefined,
+      duplicateMaxDistance: 6,
+    });
+  });
+
+  it("lists every missing worker variable and none of the web ones", () => {
+    expect(problemsOf(() => parseWorkerConfig({}))).toEqual([
+      "DATABASE_URL is required",
+      "S3_ENDPOINT is required",
+      "S3_ACCESS_KEY is required",
+      "S3_SECRET_KEY is required",
+      "S3_BUCKET is required",
+    ]);
+  });
+
+  it("validates OCR_URL and DUPLICATE_MAX_DISTANCE", () => {
+    expect(parseWorkerConfig({ ...workerOnlyEnv, OCR_URL: "http://ocr:8866" }).ocrUrl).toBe(
+      "http://ocr:8866",
+    );
+    expect(
+      problemsOf(() => parseWorkerConfig({ ...workerOnlyEnv, DUPLICATE_MAX_DISTANCE: "99" })),
+    ).toEqual(["DUPLICATE_MAX_DISTANCE must be an integer from 0 to 64"]);
+  });
+
+  it("ignores invalid web-only variables", () => {
+    expect(
+      parseWorkerConfig({ ...workerOnlyEnv, ORIGIN: "nope", BODY_SIZE_LIMIT: "x" }).databaseUrl,
+    ).toBe("postgres://example/db");
+  });
+});
+
+describe("getDatabaseConfig and getWorkerConfig", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    resetConfig();
+  });
+
+  it("work with a minimal environment and cache independently of getConfig", () => {
+    vi.unstubAllEnvs();
+    for (const [name, value] of Object.entries(workerOnlyEnv)) vi.stubEnv(name, value);
+    for (const name of ["BETTER_AUTH_SECRET", "ORIGIN", "PASSKEY_RP_ID", "BODY_SIZE_LIMIT"]) {
+      vi.stubEnv(name, "");
+    }
+    resetConfig();
+    const database = getDatabaseConfig();
+    expect(getDatabaseConfig()).toBe(database);
+    const worker = getWorkerConfig();
+    expect(getWorkerConfig()).toBe(worker);
+    expect(worker.s3.bucket).toBe("bucket");
+    expect(() => getConfig()).toThrow(ConfigError);
+  });
+
+  it("resetConfig clears the narrower caches", () => {
+    stubConfigEnv();
+    expect(getDatabaseConfig().databaseUrl).toBe("postgres://example/db");
+    vi.stubEnv("DATABASE_URL", "postgres://other/db");
+    resetConfig();
+    expect(getDatabaseConfig().databaseUrl).toBe("postgres://other/db");
+    expect(getWorkerConfig().databaseUrl).toBe("postgres://other/db");
   });
 });
