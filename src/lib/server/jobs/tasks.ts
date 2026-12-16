@@ -43,6 +43,19 @@ function itemTask(
   };
 }
 
+function sweepTask(task: string, sweep: () => Promise<Parameters<typeof sweepSummary>[0]>) {
+  return () => trackRun(db, task, async () => sweepSummary(await sweep()));
+}
+
+function purgeTask(task: string, noun: string, purge: () => Promise<number>) {
+  return () =>
+    trackRun(db, task, async () => {
+      const removed = await purge();
+      if (removed > 0) console.log(`Purged ${removed} ${noun}`);
+      return `${removed} removed`;
+    });
+}
+
 export const taskList: TaskList = {
   [THUMBNAIL_TASK]: itemTask(THUMBNAIL_TASK, async ({ itemId, userId }) => {
     try {
@@ -56,15 +69,9 @@ export const taskList: TaskList = {
       console.error(`Giving up on thumbnail for ${itemId}, it will not be retried`, error);
     }
   }),
-  [SWEEP_TASK]: () =>
-    trackRun(db, SWEEP_TASK, async () => {
-      const result = await sweepMissingThumbnails({
-        db,
-        storage: getStorage(),
-        enqueue: repairThumbnail,
-      });
-      return sweepSummary(result);
-    }),
+  [SWEEP_TASK]: sweepTask(SWEEP_TASK, () =>
+    sweepMissingThumbnails({ db, storage: getStorage(), enqueue: repairThumbnail }),
+  ),
   [OCR_TASK]: itemTask(OCR_TASK, async ({ itemId, userId }) => {
     if (!getWorkerConfig().ocrUrl) {
       console.warn(`Dropping ${OCR_TASK} job for ${itemId}: OCR_URL is not set`);
@@ -79,28 +86,15 @@ export const taskList: TaskList = {
   }),
   [OCR_SWEEP_TASK]: async () => {
     if (!getWorkerConfig().ocrUrl) return;
-    await trackRun(db, OCR_SWEEP_TASK, async () =>
-      sweepSummary(await sweepMissingOcr({ db, enqueue: repairOcr })),
-    );
+    await sweepTask(OCR_SWEEP_TASK, () => sweepMissingOcr({ db, enqueue: repairOcr }))();
   },
-  [PURGE_SIGN_IN_EVENTS_TASK]: () =>
-    trackRun(db, PURGE_SIGN_IN_EVENTS_TASK, async () => {
-      const removed = await purgeSignInEvents(db);
-      if (removed > 0) console.log(`Purged ${removed} old sign-in events`);
-      return `${removed} removed`;
-    }),
-  [PURGE_INVITES_TASK]: () =>
-    trackRun(db, PURGE_INVITES_TASK, async () => {
-      const removed = await purgeInvites(db);
-      if (removed > 0) console.log(`Purged ${removed} old invites`);
-      return `${removed} removed`;
-    }),
-  [PURGE_TRASH_TASK]: () =>
-    trackRun(db, PURGE_TRASH_TASK, async () => {
-      const removed = await purgeTrash({ db, storage: getStorage() });
-      if (removed > 0) console.log(`Purged ${removed} expired trashed images`);
-      return `${removed} removed`;
-    }),
+  [PURGE_SIGN_IN_EVENTS_TASK]: purgeTask(PURGE_SIGN_IN_EVENTS_TASK, "old sign-in events", () =>
+    purgeSignInEvents(db),
+  ),
+  [PURGE_INVITES_TASK]: purgeTask(PURGE_INVITES_TASK, "old invites", () => purgeInvites(db)),
+  [PURGE_TRASH_TASK]: purgeTask(PURGE_TRASH_TASK, "expired trashed images", () =>
+    purgeTrash({ db, storage: getStorage() }),
+  ),
   [HASH_TASK]: itemTask(HASH_TASK, async ({ itemId, userId }) => {
     await hashImage(itemId, userId, { db, storage: getStorage() });
   }),
