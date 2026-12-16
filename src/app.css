@@ -15,17 +15,18 @@
   --font-size: 11px;
   --font-size-large: 16px;
 
-  --color-page: light-dark(#d4d7db, #2b2d31);
+  --color-page: light-dark(#c6cad0, #2b2d31);
   --color-surface: light-dark(#eceef0, #383b40);
   --color-surface-raised: light-dark(#f7f8f9, #44484e);
-  --color-border: light-dark(#9ca0a7, #1c1d20);
+  --color-border: light-dark(#878c94, #0f1012);
+  --color-control-border: light-dark(#62676e, #94989f);
   --color-border-light: light-dark(#ffffff, #55595f);
   --color-text: light-dark(#1f2124, #d8dadd);
   --color-text-muted: light-dark(#4f545b, #bcc0c6);
   --color-accent: light-dark(#7a4600, #f2b457);
   --color-accent-contrast: #1c1d20;
   --color-overlay: light-dark(rgb(236 238 240 / 0.88), rgb(28 29 32 / 0.85));
-  --color-error: light-dark(#b3261e, #ffa39d);
+  --color-error: light-dark(#a31f18, #ffa39d);
   --color-scrim: light-dark(rgb(40 44 50 / 0.35), rgb(0 0 0 / 0.5));
 
   --gradient-bar: linear-gradient(light-dark(#f6f7f8, #4d5157), light-dark(#d9dce0, #3a3d42));
@@ -56,7 +57,7 @@ a {
 input {
   background: var(--color-page);
   color: var(--color-text);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-inset);
 }
@@ -64,7 +65,7 @@ input {
 button {
   background: var(--gradient-button);
   color: var(--color-accent-contrast);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius);
   font: inherit;
   font-weight: bold;

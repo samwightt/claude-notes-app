@@ -54,7 +54,7 @@
     color: var(--color-text);
     text-decoration: none;
     background: var(--gradient-bar);
-    border-color: var(--color-border);
+    border-color: var(--color-control-border);
   }
 
   a:hover {
@@ -63,7 +63,7 @@
 
   .current {
     background: var(--gradient-button);
-    border-color: var(--color-border);
+    border-color: var(--color-control-border);
     color: var(--color-accent-contrast);
     font-weight: bold;
   }
