@@ -6,6 +6,7 @@ import { getTheme } from "../../lib/server/settings";
 const testDb = await createTestDb();
 await testDb.insert(user).values({ id: "u", name: "U", email: "u@example.com" });
 vi.mock("../../lib/server/db", () => ({ db: testDb }));
+vi.mock("../../lib/server/auth", () => ({ auth: { api: { listPasskeys: async () => [] } } }));
 
 const { actions, load } = await import("./+page.server");
 
@@ -20,7 +21,10 @@ const post = (theme: string, signedIn = true) =>
 
 describe("settings page server", () => {
   it("loads the form with the current theme", async () => {
-    const result = (await load({ locals: { theme: "dark" } } as never)) as {
+    const result = (await load({
+      locals: { user: { id: "u" }, theme: "dark" },
+      request: new Request("http://x/settings"),
+    } as never)) as {
       themeForm: { data: { theme: string } };
     };
     expect(result.themeForm.data.theme).toBe("dark");

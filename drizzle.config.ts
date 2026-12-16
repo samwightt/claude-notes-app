@@ -1,9 +1,9 @@
 import { defineConfig } from "drizzle-kit";
-import { getConfig } from "./src/lib/server/config";
+import { getDatabaseConfig } from "./src/lib/server/config";
 
 export default defineConfig({
   dialect: "postgresql",
   schema: "./src/lib/server/db/schema.ts",
   out: "./drizzle",
-  dbCredentials: { url: getConfig().databaseUrl },
+  dbCredentials: { url: getDatabaseConfig().databaseUrl },
 });
