@@ -6,6 +6,18 @@ export class QuotaError extends Error {
   readonly status = 413;
 }
 
+export async function onQuotaError<T, R>(
+  run: () => Promise<T>,
+  handle: (error: QuotaError) => R,
+): Promise<T | R> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof QuotaError) return handle(error);
+    throw error;
+  }
+}
+
 export async function assertWithinQuota(db: Executor, userId: string, addedBytes = 0) {
   const { maxItemsPerUser, maxStorageBytesPerUser } = getConfig().limits;
   const owned = library(db, userId);

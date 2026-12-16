@@ -11,7 +11,7 @@ import { sha256Hex } from "./images/hash";
 import type { Database, Executor } from "./db/types";
 import { findExactDuplicates } from "./images/duplicates";
 import type { ObjectStorage } from "./storage";
-import { assertWithinQuota, QuotaError } from "./quota";
+import { assertWithinQuota, onQuotaError } from "./quota";
 
 export function maxUploadBytes() {
   return getConfig().uploadMaxBytes;
@@ -83,12 +83,12 @@ export async function saveImageUpload({
   if (file.size > maxBytes) {
     throw new UploadError(413, `The file is larger than the ${maxBytes} byte limit.`);
   }
-  try {
-    await assertWithinQuota(db, userId, file.size);
-  } catch (error) {
-    if (error instanceof QuotaError) throw new UploadError(413, error.message);
-    throw error;
-  }
+  await onQuotaError(
+    () => assertWithinQuota(db, userId, file.size),
+    (error) => {
+      throw new UploadError(413, error.message);
+    },
+  );
   const bytes = new Uint8Array(await file.arrayBuffer());
   const mimeType = sniffImageType(bytes);
   if (!mimeType) {

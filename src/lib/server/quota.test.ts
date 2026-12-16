@@ -4,7 +4,7 @@ import { resetConfig } from "./config";
 import { items } from "./db/schema";
 import { createTestDb, createTestUser } from "./db/test-helpers";
 import { library } from "./library";
-import { assertCanUseTag, assertWithinQuota, QuotaError } from "./quota";
+import { assertCanUseTag, assertWithinQuota, onQuotaError, QuotaError } from "./quota";
 import { stubConfigEnv } from "./test-env";
 
 afterEach(() => {
@@ -86,5 +86,37 @@ describe("assertCanUseTag", () => {
     const { db } = await setup({ MAX_TAGS_PER_USER: "1" });
     await library(db, "alice").tags.insert({ name: "art" });
     await expect(assertCanUseTag(db, "bob", "music")).resolves.toBeUndefined();
+  });
+});
+
+describe("onQuotaError", () => {
+  it("returns the result when nothing is refused", async () => {
+    await expect(
+      onQuotaError(
+        async () => 7,
+        () => "refused",
+      ),
+    ).resolves.toBe(7);
+  });
+
+  it("hands a quota refusal to the handler", async () => {
+    const result = await onQuotaError(
+      async () => {
+        throw new QuotaError("full");
+      },
+      (error) => `${error.status}: ${error.message}`,
+    );
+    expect(result).toBe("413: full");
+  });
+
+  it("rethrows any other error", async () => {
+    await expect(
+      onQuotaError(
+        async () => {
+          throw new Error("boom");
+        },
+        () => "refused",
+      ),
+    ).rejects.toThrow("boom");
   });
 });
