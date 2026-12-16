@@ -3,9 +3,12 @@ import type { Handle } from "@sveltejs/kit/hooks";
 import { svelteKitHandler } from "better-auth/svelte-kit";
 import { building } from "$app/env";
 import { DEFAULT_THEME, renderThemedHtml } from "./lib/theme";
+import { getConfig } from "./lib/server/config";
 import { auth } from "./lib/server/auth";
 import { db } from "./lib/server/db";
 import { getTheme } from "./lib/server/settings";
+
+getConfig();
 
 const open = ["/login", "/setup", "/api/auth/"];
 

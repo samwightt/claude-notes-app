@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { stubConfigEnv } from "./lib/server/test-env";
+
 const run = vi.fn<(...args: unknown[]) => Promise<{ promise: Promise<void> }>>();
 const enqueueMissingHashes = vi.fn<(...args: unknown[]) => Promise<number>>();
 const enqueueHash = vi.fn<(id: string) => Promise<void>>();
@@ -17,7 +19,7 @@ describe("worker", () => {
     run.mockResolvedValue({ promise: Promise.resolve() });
     enqueueMissingHashes.mockResolvedValue(3);
     vi.spyOn(console, "log").mockImplementation(() => {});
-    vi.stubEnv("DATABASE_URL", "postgres://example/db");
+    stubConfigEnv();
     await import("./worker");
     expect(run).toHaveBeenCalledWith({
       connectionString: "postgres://example/db",

@@ -1,14 +1,17 @@
 import type { DBAdapter } from "better-auth";
 import { sveltekitCookies } from "better-auth/svelte-kit";
 import { getRequestEvent } from "$app/server";
+import { getConfig } from "../config";
 import { db } from "../db";
 import { createAuth } from "./create-auth";
 
+const config = getConfig();
+
 export const auth = createAuth({
   db,
-  baseURL: process.env.ORIGIN,
-  secret: process.env.BETTER_AUTH_SECRET,
-  rpID: process.env.PASSKEY_RP_ID,
+  baseURL: config.auth.origin,
+  secret: config.auth.secret,
+  rpID: config.auth.passkeyRpId,
   plugins: [sveltekitCookies(getRequestEvent)],
 });
 
