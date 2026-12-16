@@ -7,7 +7,7 @@ import { NOTE_MAX_LENGTH } from "../../../lib/notes/excerpt";
 import type { RequestHandler } from "./$types";
 
 const payload = v.object({
-  body: v.optional(v.pipe(v.string(), v.maxLength(NOTE_MAX_LENGTH)), ""),
+  body: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(NOTE_MAX_LENGTH)),
 });
 
 export const POST: RequestHandler = async ({ request, locals }) => {

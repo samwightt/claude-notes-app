@@ -45,9 +45,14 @@ describe("POST /api/notes", () => {
     expect(await library(db as never, "bob").items.find(id)).toBeNull();
   });
 
-  it("creates an empty note when no text is sent", async () => {
-    expect((await post({ id: "alice" }, {})).status).toBe(201);
-    expect((await db.select().from(items))[0]).toMatchObject({ kind: "note", body: "" });
+  it("rejects a blank note", async () => {
+    await expect(post({ id: "alice" }, {})).rejects.toMatchObject({ status: 400 });
+    await expect(post({ id: "alice" }, { body: "  \n " })).rejects.toMatchObject({ status: 400 });
+    expect(await db.select().from(items)).toHaveLength(0);
+  });
+
+  it("accepts a note of exactly the maximum length", async () => {
+    expect((await post({ id: "alice" }, { body: "x".repeat(NOTE_MAX_LENGTH) })).status).toBe(201);
   });
 
   it("denies an unauthenticated request", async () => {

@@ -66,12 +66,19 @@ describe("NoteComposer", () => {
     vi.unstubAllGlobals();
   });
 
+  it("cannot save a blank note", async () => {
+    render(NoteComposer);
+    await page.getByRole("button", { name: "New note" }).click();
+    await expect.element(page.getByRole("button", { name: "Save note" })).toBeDisabled();
+  });
+
   it("opens with n and cancels with Escape from the textbox", async () => {
     render(NoteComposer);
     press("n");
     const box = page.getByRole("textbox", { name: "Note" });
     await expect.element(box).toHaveFocus();
     press("Escape", box.element());
+    await expect.element(page.getByRole("button", { name: "New note" })).toHaveFocus();
     await expect.element(page.getByRole("button", { name: "New note" })).toBeVisible();
     await expect.element(page.getByRole("textbox", { name: "Note" })).not.toBeInTheDocument();
   });

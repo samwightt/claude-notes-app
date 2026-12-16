@@ -9,6 +9,7 @@
   let body = $state("");
   let saving = $state(false);
   let field = $state<HTMLTextAreaElement>();
+  let opener = $state<HTMLButtonElement>();
 
   async function show() {
     open = true;
@@ -16,9 +17,11 @@
     field?.focus();
   }
 
-  function close() {
+  async function close() {
     open = false;
     body = "";
+    await tick();
+    opener?.focus();
   }
 
   async function save(event: SubmitEvent) {
@@ -36,7 +39,7 @@
         return;
       }
       toasts.success("Note saved");
-      close();
+      await close();
       await invalidateAll();
     } catch {
       toasts.error("Could not save the note");
@@ -57,7 +60,7 @@
       id: "note.cancel",
       label: "Cancel the new note",
       keys: ["Escape"],
-      run: close,
+      run: () => void close(),
       enabled: () => open,
       allowInInputs: true,
     },
@@ -77,12 +80,12 @@
       ></textarea>
     </label>
     <div class="buttons">
-      <button type="submit" aria-busy={saving}>Save note</button>
+      <button type="submit" aria-busy={saving} disabled={body.trim() === ""}>Save note</button>
       <button type="button" class="secondary" onclick={close}>Cancel</button>
     </div>
   </form>
 {:else}
-  <button type="button" class="secondary" onclick={show}>New note</button>
+  <button bind:this={opener} type="button" class="secondary" onclick={show}>New note</button>
 {/if}
 
 <style>
@@ -90,7 +93,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    flex: 1 1 100%;
     padding: var(--space-2);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);

@@ -134,7 +134,7 @@ describe("ImageGrid", () => {
       page: 1,
       pages: 1,
     });
-    const tile = page.getByRole("link", { name: "Shopping list" });
+    const tile = page.getByRole("link", { name: "Shopping list milk eggs" });
     await expect.element(tile).toHaveAttribute("href", "/items/n");
     await expect.element(tile).toHaveTextContent("Shopping list milk eggs");
   });

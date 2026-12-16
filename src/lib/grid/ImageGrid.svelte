@@ -161,7 +161,7 @@
       <a
         href={`/items/${item.id}`}
         class:note={item.kind === "note"}
-        aria-label={item.name ?? (item.kind === "note" ? "Note" : "Image")}
+        aria-label={item.kind === "note" ? undefined : (item.name ?? "Image")}
         onfocus={() => (selected = index)}
       >
         {#if item.kind === "note"}
