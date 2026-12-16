@@ -404,4 +404,12 @@ describe("registry find", () => {
     expect(registry.find("x.one")?.label).toBe("One");
     expect(registry.find("x.two")).toBeUndefined();
   });
+
+  it("finds an action with the user's overridden keys", () => {
+    const registry = createRegistry();
+    registry.register({ id: "next", label: "Next", keys: ["l"], run: () => {} });
+    registry.setOverrides({ next: ["n"] });
+    expect(registry.find("next")?.keys).toEqual(["n"]);
+    expect(registry.find("missing")).toBeUndefined();
+  });
 });

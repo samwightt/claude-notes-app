@@ -66,7 +66,7 @@
     if (!recording) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (event.key === "Escape") {
+    if (event.key === "Escape" || event.key === "Tab") {
       recording = undefined;
       return;
     }
@@ -86,11 +86,17 @@
   }
 </script>
 
-<svelte:window onkeydowncapture={onkeydown} />
+<svelte:window
+  onkeydowncapture={onkeydown}
+  onclick={(event) => {
+    if (recording && !(event.target as HTMLElement).closest?.("[data-recording]"))
+      recording = undefined;
+  }}
+/>
 
 <p class="hint">
   Lists the shortcuts of the pages you have opened in this tab. Choose Change, then press the new
-  key. Arrow keys come with their vim partner.
+  key (Escape or Tab cancels). Arrow keys come with their vim partner.
 </p>
 
 {#if problem}<p class="error" role="alert">{problem}</p>{/if}
@@ -110,6 +116,7 @@
         class="secondary"
         aria-label={`Change shortcut for ${action.label}`}
         aria-pressed={recording === action.id}
+        data-recording={recording === action.id ? "" : undefined}
         onclick={() => startRecording(action.id)}
       >
         {recording === action.id ? "Press a key…" : "Change"}

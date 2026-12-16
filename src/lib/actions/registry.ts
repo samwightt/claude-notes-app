@@ -96,7 +96,8 @@ export function createRegistry(options: { onCollision?: (collision: Collision) =
   }
 
   function find(id: string) {
-    return actions.get(id);
+    const action = actions.get(id);
+    return action && withOverride(action);
   }
 
   function active(typing = false) {

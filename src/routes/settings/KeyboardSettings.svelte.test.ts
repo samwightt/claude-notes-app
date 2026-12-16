@@ -86,6 +86,19 @@ describe("keyboard settings", () => {
     expect(submitted).toEqual([]);
   });
 
+  it("cancels recording on Tab and on a click elsewhere", async () => {
+    await renderIt();
+    const change = page.getByRole("button", { name: "Change shortcut for Newer image" });
+    await change.click();
+    press("Tab");
+    await expect.element(change).toHaveAttribute("aria-pressed", "false");
+    await change.click();
+    await expect.element(change).toHaveAttribute("aria-pressed", "true");
+    await page.getByText(/Lists the shortcuts/).click();
+    await expect.element(change).toHaveAttribute("aria-pressed", "false");
+    expect(submitted).toEqual([]);
+  });
+
   it("resets one action, only when it is overridden, and resets all", async () => {
     await renderIt({ "detail.back": ["b"] });
     await expect

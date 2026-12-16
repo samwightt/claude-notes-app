@@ -64,6 +64,7 @@ describe("shortcut overrides", () => {
   it("labels arrow keys", () => {
     expect(keyLabel("ArrowLeft")).toBe("Left arrow");
     expect(keyLabel("h")).toBe("h");
+    expect(keyLabel(" ")).toBe("Space");
   });
 
   it("validates the stored shape", () => {
@@ -72,5 +73,6 @@ describe("shortcut overrides", () => {
     expect(v.is(shortcutSchema, { actionId: "Bad Id", keys: ["n"] })).toBe(false);
     expect(v.is(shortcutSchema, { actionId: "a.b", keys: ["1", "2", "3", "4", "5"] })).toBe(false);
     expect(v.is(shortcutSchema, { actionId: "a.b", keys: [""] })).toBe(false);
+    expect(v.is(shortcutSchema, { actionId: "a.b", keys: ["a", "a"] })).toBe(false);
   });
 });
