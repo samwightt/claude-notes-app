@@ -4,6 +4,24 @@ import { needsDisplayCopy } from "../images/decode";
 import { displayKey, thumbnailKey } from "../storage/keys";
 import type { ObjectStorage } from "../storage";
 
+const IMMUTABLE_CACHE = "private, max-age=31536000, immutable";
+const HOURLY_CACHE = "private, max-age=3600";
+
+function imageResponse(
+  body: ReadableStream<Uint8Array>,
+  contentType: string,
+  cacheControl: string,
+) {
+  return new Response(body, {
+    headers: {
+      "content-type": contentType,
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "sandbox",
+      "cache-control": cacheControl,
+    },
+  });
+}
+
 export type ItemVariant = "original" | "thumbnail" | "display";
 
 export async function serveItemImage(
@@ -13,6 +31,7 @@ export async function serveItemImage(
   variant: ItemVariant,
 ) {
   const item = await library(db, userId).items.find(itemId);
+  // Trashed images stay servable: the trash page shows them. Trashed links are not (see serveLinkImage).
   if (item?.kind !== "image" || !item.storageKey) return null;
   const derived =
     variant === "thumbnail" || (variant === "display" && needsDisplayCopy(item.mimeType));
@@ -24,14 +43,11 @@ export async function serveItemImage(
         : item.storageKey;
   const object = await storage.get(key);
   if (!object) return null;
-  return new Response(object.body, {
-    headers: {
-      "content-type": derived ? "image/webp" : (object.contentType ?? "application/octet-stream"),
-      "x-content-type-options": "nosniff",
-      "content-security-policy": "sandbox",
-      "cache-control": "private, max-age=31536000, immutable",
-    },
-  });
+  return imageResponse(
+    object.body,
+    derived ? "image/webp" : (object.contentType ?? "application/octet-stream"),
+    IMMUTABLE_CACHE,
+  );
 }
 
 export type LinkVariant = "preview" | "favicon";
@@ -48,12 +64,5 @@ export async function serveLinkImage(
   if (!key) return null;
   const object = await storage.get(key);
   if (!object) return null;
-  return new Response(object.body, {
-    headers: {
-      "content-type": "image/webp",
-      "x-content-type-options": "nosniff",
-      "content-security-policy": "sandbox",
-      "cache-control": "private, max-age=3600",
-    },
-  });
+  return imageResponse(object.body, "image/webp", HOURLY_CACHE);
 }
