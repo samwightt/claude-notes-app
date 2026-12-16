@@ -101,6 +101,17 @@ describe("setup page with password sign-up", () => {
     expect(client.signUp).not.toHaveBeenCalled();
   });
 
+  it("re-enables both buttons after a failed or thrown sign-up", async () => {
+    const client = setup();
+    client.signUp.mockRejectedValue(new Error("offline"));
+    await fill("Sam", "sam", "correct horse battery");
+    const password = page.getByRole("button", { name: "Create with password" });
+    await password.click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Could not create the account");
+    await expect.element(password).toBeEnabled();
+    await expect.element(page.getByRole("button", { name: "Create with passkey" })).toBeEnabled();
+  });
+
   it("shows the server's refusal and stays put", async () => {
     const client = setup();
     client.signUp.mockResolvedValue({ error: { message: "That username is taken." } });

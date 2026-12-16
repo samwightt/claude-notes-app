@@ -187,4 +187,58 @@ describe("setup page", () => {
       .element(page.getByRole("link", { name: "Back to log in" }))
       .toHaveAttribute("href", "/login");
   });
+
+  it("explains that the first account owns the install", async () => {
+    render(Page, {
+      props: {
+        data: {
+          signedIn: false,
+          theme: "device" as const,
+          open: true,
+          invite: undefined,
+          passwordAuth: false,
+        },
+      },
+    });
+    await expect.element(page.getByText(/owns the install/)).toBeVisible();
+  });
+
+  it("tells an invited person they were invited", async () => {
+    render(Page, {
+      props: {
+        data: {
+          signedIn: false,
+          theme: "device" as const,
+          open: true,
+          invite: "tok",
+          passwordAuth: false,
+        },
+      },
+    });
+    await expect.element(page.getByText(/You were invited to join/)).toBeVisible();
+  });
+
+  it("shows a busy button while the passkey prompt is open, then recovers from an error", async () => {
+    let finish: (value: unknown) => void = () => {};
+    addPasskey.mockReturnValue(new Promise((r) => (finish = r)));
+    render(Page, {
+      props: {
+        data: {
+          signedIn: false,
+          theme: "device" as const,
+          open: true,
+          invite: undefined,
+          passwordAuth: false,
+        },
+      },
+    });
+    await page.getByRole("textbox", { name: "Name" }).fill("Sam");
+    const button = page.getByRole("button", { name: "Create with passkey" });
+    await button.click();
+    await expect.element(button).toHaveAttribute("aria-busy", "true");
+    await expect.element(button).toBeDisabled();
+    finish({ error: { message: "cancelled" } });
+    await expect.element(page.getByRole("alert")).toHaveTextContent("cancelled");
+    await expect.element(button).toBeEnabled();
+  });
 });

@@ -77,6 +77,37 @@ describe("login page", () => {
   });
 });
 
+describe("login page busy state", () => {
+  it("disables and marks the passkey button busy while the prompt is open", async () => {
+    passkey.mockReset();
+    let finish: (value: unknown) => void = () => {};
+    passkey.mockResolvedValueOnce(null).mockReturnValueOnce(new Promise((r) => (finish = r)));
+    passkey.mockResolvedValue(null);
+    render(Page);
+    const button = page.getByRole("button", { name: "Sign in with passkey" });
+    await button.click();
+    await expect.element(button).toHaveAttribute("aria-busy", "true");
+    await expect.element(button).toBeDisabled();
+    finish({ error: { message: "cancelled" } });
+    await expect.element(page.getByRole("alert")).toHaveTextContent("cancelled");
+    await expect.element(button).toBeEnabled();
+    await expect.element(button).toHaveAttribute("aria-busy", "false");
+  });
+});
+
+describe("login page when the passkey call throws", () => {
+  it("re-enables the button and shows a generic error", async () => {
+    passkey.mockReset();
+    passkey.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("offline"));
+    passkey.mockResolvedValue(null);
+    render(Page);
+    const button = page.getByRole("button", { name: "Sign in with passkey" });
+    await button.click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Sign in failed");
+    await expect.element(button).toBeEnabled();
+  });
+});
+
 describe("login page with password sign-in", () => {
   const client = () => ({
     signIn: vi.fn<SignInClient["signIn"]>().mockResolvedValue({}),
