@@ -17,7 +17,7 @@ export async function saveLinkRequest(url: string): Promise<SaveLinkResult> {
     return {
       ok: false,
       error:
-        response.status === 400 && typeof data?.message === "string"
+        response.status < 500 && typeof data?.message === "string"
           ? data.message
           : LINK_SAVE_FAILED,
     };

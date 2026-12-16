@@ -72,5 +72,6 @@ describe("POST /api/links", () => {
   it("requires a signed-in user", async () => {
     await expect(post(null, { url: "https://a.example" })).rejects.toMatchObject({ status: 401 });
     expect(await db.select().from(items)).toHaveLength(0);
+    expect(enqueueFetchLink).not.toHaveBeenCalled();
   });
 });

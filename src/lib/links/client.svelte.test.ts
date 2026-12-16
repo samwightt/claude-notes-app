@@ -39,7 +39,12 @@ describe("saveLinkRequest", () => {
   });
 
   it("falls back to the generic error for other failures", async () => {
-    fetchMock.mockResolvedValue(reply({ message: "Sign in" }, 401));
+    fetchMock.mockResolvedValue(reply({ message: "Sign in to save links." }, 401));
+    expect(await saveLinkRequest("https://a.example")).toEqual({
+      ok: false,
+      error: "Sign in to save links.",
+    });
+    fetchMock.mockResolvedValue(reply({ message: "Internal Error" }, 500));
     expect(await saveLinkRequest("https://a.example")).toEqual({
       ok: false,
       error: "Could not save the link",
