@@ -58,6 +58,11 @@ export const actionCatalog: CatalogAction[] = [
     label: "Move down a row (older page from the bottom row)",
     keys: arrowAndVim.down,
   },
+  {
+    id: "grid.density.cycle",
+    label: "Cycle tile density (Compact, Comfortable, Large)",
+    keys: ["d"],
+  },
   { id: "grid.first", label: "First item", keys: ["Home"] },
   { id: "grid.last", label: "Last item", keys: ["End"] },
   { id: "grid.open", label: "Open selected item", keys: ["Enter"] },
