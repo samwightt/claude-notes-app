@@ -1,0 +1,141 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "12f6fcf6-adc7-448e-a967-8f62b4b64acb",
+  "prevIds": ["12cb0d7d-8db0-4acf-adb3-a3b5bd38e3c4"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "items", "capturedAt"],
+      "writes": [
+        "s|col|public.items.capturedAt",
+        "n|col|public.items.capturedAt",
+        "e|col|public.items.capturedAt"
+      ],
+      "reads": ["n|tbl|public.items", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "items", "latitude"],
+      "writes": [
+        "s|col|public.items.latitude",
+        "n|col|public.items.latitude",
+        "e|col|public.items.latitude"
+      ],
+      "reads": ["n|tbl|public.items", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "items", "longitude"],
+      "writes": [
+        "s|col|public.items.longitude",
+        "n|col|public.items.longitude",
+        "e|col|public.items.longitude"
+      ],
+      "reads": ["n|tbl|public.items", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "items", "cameraMake"],
+      "writes": [
+        "s|col|public.items.cameraMake",
+        "n|col|public.items.cameraMake",
+        "e|col|public.items.cameraMake"
+      ],
+      "reads": ["n|tbl|public.items", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "items", "cameraModel"],
+      "writes": [
+        "s|col|public.items.cameraModel",
+        "n|col|public.items.cameraModel",
+        "e|col|public.items.cameraModel"
+      ],
+      "reads": ["n|tbl|public.items", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "capturedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "latitude",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "longitude",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "cameraMake",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "cameraModel",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
