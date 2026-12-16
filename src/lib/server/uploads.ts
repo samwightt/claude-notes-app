@@ -1,13 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { getConfig } from "./config";
 import { library } from "./library";
 import { items } from "./db/schema";
 import { appendToGroup, GroupError } from "./groups";
 import { extractImageMetadata } from "./images/exif";
 import { sha256Hex } from "./images/hash";
-import type { Database } from "./db/types";
+import type { Database, Executor } from "./db/types";
 import { findExactDuplicates } from "./images/duplicates";
 import type { ObjectStorage } from "./storage";
 
@@ -123,7 +122,7 @@ export async function saveImageUpload({
 }
 
 export interface UploadIntoGroupInput extends Omit<SaveImageInput, "db"> {
-  db: PgAsyncDatabase<PgQueryResultHKT, any>;
+  db: Executor;
   targetId: string;
   afterItemId?: string | null;
 }
