@@ -11,7 +11,7 @@
   import type { LinkTileItem } from "#lib/links/tile.js";
 
   type GridItem =
-    | { id: string; kind: "image"; name: string | null }
+    | { id: string; kind: "image"; name: string | null; thumbnailFailed?: boolean }
     | { id: string; kind: "note"; name: string; excerpt: string }
     | ({ kind: "link" } & LinkTileItem);
   let { items, page, pages }: { items: GridItem[]; page: number; pages: number } = $props();
@@ -214,7 +214,7 @@
           {#if item.kind === "note"}
             <span class="excerpt">{item.excerpt}</span>
           {:else}
-            <Thumbnail id={item.id} retry={items} />
+            <Thumbnail id={item.id} retry={items} failed={item.thumbnailFailed ?? false} />
           {/if}
         </a>
       {/if}
@@ -311,8 +311,12 @@
     transition: border-color var(--duration-fast) var(--ease);
   }
 
+  a:hover :global(img) {
+    filter: brightness(var(--tile-hover-brightness));
+  }
+
   a:focus-visible {
     outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
+    outline-offset: 2px;
   }
 </style>

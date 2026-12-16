@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onBroken } from "./broken-image.js";
+  import { onBroken } from "#lib/links/broken-image.js";
   import type { LinkTileItem } from "./tile.js";
 
   let { item }: { item: LinkTileItem } = $props();

@@ -16,6 +16,7 @@ const resources: Resource[] = [
   { type: "item", userId: "alice" },
   { type: "tag", userId: "alice" },
   { type: "link", userId: "alice" },
+  { type: "invite", userId: "alice" },
 ];
 
 describe("authz resource rules", () => {

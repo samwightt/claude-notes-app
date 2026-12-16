@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onBroken } from "./broken-image.js";
+  import { formatDate } from "#lib/format-date.js";
+  import { onBroken } from "#lib/links/broken-image.js";
   import { goto, invalidateAll } from "$app/navigation";
   import { onDestroy, untrack } from "svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
@@ -23,8 +24,7 @@
   const link = $derived(data.link);
   const name = $derived(link.title ?? link.host);
   const boardHref = $derived(pageHref(data.boardPage));
-  const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" });
-  const when = (date: Date) => dateFormat.format(new Date(date));
+  const when = (date: Date) => formatDate("long", date);
 
   // svelte-ignore state_referenced_locally
   let title = $state(link.title ?? "");
