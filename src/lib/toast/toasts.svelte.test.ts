@@ -7,7 +7,7 @@ describe("toasts", () => {
   it("adds and dismisses toasts", () => {
     const toasts = createToasts();
     const id = toasts.error("Nope");
-    expect(toasts.items).toEqual([{ id, message: "Nope", kind: "error" }]);
+    expect(toasts.items).toEqual([{ id, message: "Nope", kind: "error", count: 1 }]);
     toasts.dismiss(id);
     expect(toasts.items).toEqual([]);
   });
@@ -41,5 +41,36 @@ describe("toasts", () => {
     expect(toasts.items).toHaveLength(1);
     vi.advanceTimersByTime(1);
     expect(toasts.items).toEqual([]);
+  });
+
+  it("merges identical toasts, counting them and restarting the timer", () => {
+    vi.useFakeTimers();
+    const toasts = createToasts(1000);
+    const id = toasts.success("Note saved");
+    vi.advanceTimersByTime(800);
+    expect(toasts.success("Note saved")).toBe(id);
+    vi.advanceTimersByTime(800);
+    expect(toasts.items).toEqual([{ id, message: "Note saved", kind: "success", count: 2 }]);
+    vi.advanceTimersByTime(200);
+    expect(toasts.items).toEqual([]);
+  });
+
+  it("does not merge different messages, kinds or action toasts", () => {
+    const toasts = createToasts();
+    const action = { label: "Undo", run: () => {} };
+    toasts.success("A");
+    toasts.error("A");
+    toasts.success("B");
+    expect(toasts.items.map((t) => t.count)).toEqual([1, 1, 1]);
+    const toasts2 = createToasts();
+    toasts2.success("Moved", { action });
+    toasts2.success("Moved", { action });
+    expect(toasts2.items).toHaveLength(2);
+  });
+
+  it("caps the visible stack, dropping the oldest", () => {
+    const toasts = createToasts();
+    for (const m of ["1", "2", "3", "4"]) toasts.error(m);
+    expect(toasts.items.map((t) => t.message)).toEqual(["2", "3", "4"]);
   });
 });

@@ -24,11 +24,16 @@
   {#each toasts.items as toast (toast.id)}
     <div class="toast" transition:motionFly data-kind={toast.kind} role={toast.kind === "error" ? "alert" : "status"}>
       <span>{toast.message}</span>
+      {#if toast.count > 1}<span class="count" aria-label="{toast.count} times">×{toast.count}</span>{/if}
       {#if toast.action}
         {@const action = toast.action}
         <button type="button" onclick={() => toasts.runAction(toast.id)}>{action.label}</button>
       {/if}
-      <button type="button" class="secondary" onclick={() => toasts.dismiss(toast.id)}>Dismiss</button>
+      <button type="button" class="close" aria-label="Dismiss" onclick={() => toasts.dismiss(toast.id)}>
+        <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+          <path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" />
+        </svg>
+      </button>
     </div>
   {/each}
 </div>
@@ -50,6 +55,26 @@
     border-radius: var(--radius);
     background: var(--color-surface);
     box-shadow: var(--shadow-popover);
+  }
+
+  .count {
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .close {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    padding: var(--space-1);
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--color-text-muted);
+  }
+
+  .close:hover {
+    color: var(--color-text);
   }
 
   .toast[data-kind="error"] {
