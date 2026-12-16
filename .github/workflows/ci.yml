@@ -59,7 +59,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t magpie-app .
+      - run: docker build --build-arg NODE_IMAGE=public.ecr.aws/docker/library/node:22-bookworm-slim -t magpie-app .
       - run: scripts/smoke-image.sh magpie-app
         env:
           DATABASE_URL: postgres://smoke:smokepassword1@127.0.0.1:5432/smoke

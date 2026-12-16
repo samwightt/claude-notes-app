@@ -1,4 +1,6 @@
-FROM node:22-bookworm-slim AS build
+ARG NODE_IMAGE=node:22-bookworm-slim
+
+FROM ${NODE_IMAGE} AS build
 RUN corepack enable
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -15,7 +17,7 @@ RUN DATABASE_URL=postgres://build:buildplaceholder1@localhost:5432/build \
 RUN pnpm build:runtime
 
 # One image for the web app, the worker and migrations, with production dependencies only.
-FROM node:22-bookworm-slim AS runtime
+FROM ${NODE_IMAGE} AS runtime
 RUN corepack enable
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
