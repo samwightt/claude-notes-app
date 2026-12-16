@@ -2,6 +2,12 @@
 
 Private, self-hosted save-anything app. SvelteKit 3, Drizzle (1.0 RC) on Postgres, Better Auth (passkeys only), graphile-worker, RustFS for storage.
 
+## Ownership
+
+This is the agents' codebase too. You own its quality and are expected to clean up as you go, so drive-by refactors are the norm: small, related improvements in the files you touch, kept easy to review.
+
+Before writing something new, search for existing helpers, components and utilities, and reuse or extend them instead of duplicating.
+
 ## Commands
 
 - `pnpm lint`, `pnpm check`, `pnpm test` (unit), `pnpm test:e2e` (Playwright). Everything goes through Vite+ (`vp`).
