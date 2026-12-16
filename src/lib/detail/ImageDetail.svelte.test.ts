@@ -45,6 +45,7 @@ function press(key: string) {
 
 const data = (overrides: Partial<DetailItem> = {}, nav: Partial<DetailData> = {}): DetailData => ({
   item: { ...base, ...overrides },
+  events: [],
   tags: [],
   knownTags: [],
   addTagForm: defaults({ name: "" }, valibot(addTagSchema)),
@@ -239,5 +240,26 @@ describe("image detail page", () => {
     const header = document.querySelector("header")!;
     (header.parentElement as HTMLElement).style.width = "320px";
     expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
+  });
+
+  it("shows the item history in the details panel", async () => {
+    render(Page, {
+      data: data(
+        {},
+        {
+          events: [
+            {
+              id: "e1",
+              kind: "thumbnail_failed",
+              source: "generate-thumbnail",
+              message: "bad file",
+              createdAt: new Date("2026-12-01T12:00:00Z"),
+            },
+          ],
+        },
+      ),
+    });
+    await expect.element(page.getByRole("heading", { name: "History" })).toBeVisible();
+    await expect.element(page.getByText("bad file")).toBeVisible();
   });
 });
