@@ -1,0 +1,112 @@
+import sharp from "sharp";
+import { describe, expect, it } from "vite-plus/test";
+import { items } from "../db/schema";
+import { createTestDb } from "../db/test-helpers";
+import { serveItemImage } from "../items/serve";
+import { createMemoryStorage } from "../storage/memory";
+import { thumbnailKey } from "./keys";
+import { generateThumbnail, THUMBNAIL_SIZE } from "./thumbnail";
+
+async function fixture(width: number, height: number) {
+  return new Uint8Array(
+    await sharp({
+      create: { width, height, channels: 3, background: { r: 200, g: 80, b: 40 } },
+    })
+      .png()
+      .toBuffer(),
+  );
+}
+
+async function setup(width = 1600, height = 900) {
+  const db = await createTestDb();
+  const storage = createMemoryStorage();
+  const [item] = await db
+    .insert(items)
+    .values({ kind: "image", storageKey: "images/a.png" })
+    .returning();
+  await storage.put("images/a.png", await fixture(width, height), "image/png");
+  return { db, storage, item };
+}
+
+async function bytes(response: Response) {
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+describe("generateThumbnail", () => {
+  it("stores a downscaled webp next to the original", async () => {
+    const { db, storage, item } = await setup();
+    expect(await generateThumbnail(item.id, { db, storage })).toBe(true);
+    expect(storage.keys()).toContain(thumbnailKey("images/a.png"));
+
+    const stored = await storage.get(thumbnailKey("images/a.png"));
+    expect(stored?.contentType).toBe("image/webp");
+    const meta = await sharp(await bytes(new Response(stored!.body))).metadata();
+    expect(meta.format).toBe("webp");
+    expect(meta.width).toBe(THUMBNAIL_SIZE);
+    expect(meta.height).toBe(Math.round((THUMBNAIL_SIZE * 900) / 1600));
+  });
+
+  it("does not enlarge small images", async () => {
+    const { db, storage, item } = await setup(100, 50);
+    await generateThumbnail(item.id, { db, storage });
+    const stored = await storage.get(thumbnailKey("images/a.png"));
+    const meta = await sharp(await bytes(new Response(stored!.body))).metadata();
+    expect([meta.width, meta.height]).toEqual([100, 50]);
+  });
+
+  it("applies EXIF orientation", async () => {
+    const db = await createTestDb();
+    const storage = createMemoryStorage();
+    const rotated = await sharp(await fixture(200, 100))
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+    await storage.put("images/r.jpg", new Uint8Array(rotated), "image/jpeg");
+    const [item] = await db
+      .insert(items)
+      .values({ kind: "image", storageKey: "images/r.jpg" })
+      .returning();
+    await generateThumbnail(item.id, { db, storage });
+    const stored = await storage.get(thumbnailKey("images/r.jpg"));
+    const meta = await sharp(await bytes(new Response(stored!.body))).metadata();
+    expect([meta.width, meta.height]).toEqual([100, 200]);
+  });
+
+  it("throws, so the job is retried, while the original is missing", async () => {
+    const { db, item } = await setup();
+    const empty = createMemoryStorage();
+    await expect(generateThumbnail(item.id, { db, storage: empty })).rejects.toThrow(
+      "not in storage",
+    );
+  });
+
+  it("skips deleted items and notes", async () => {
+    const { db, storage } = await setup();
+    const [note] = await db.insert(items).values({ kind: "note", body: "hi" }).returning();
+    expect(await generateThumbnail(note.id, { db, storage })).toBe(false);
+    expect(await generateThumbnail("00000000-0000-0000-0000-000000000000", { db, storage })).toBe(
+      false,
+    );
+  });
+});
+
+describe("serveItemImage", () => {
+  it("serves the original and the thumbnail", async () => {
+    const { db, storage, item } = await setup();
+    const original = await serveItemImage({ db, storage }, item.id, "original");
+    expect(original?.headers.get("content-type")).toBe("image/png");
+    expect(await bytes(original!)).toEqual(await fixture(1600, 900));
+
+    expect(await serveItemImage({ db, storage }, item.id, "thumbnail")).toBeNull();
+    await generateThumbnail(item.id, { db, storage });
+    const thumb = await serveItemImage({ db, storage }, item.id, "thumbnail");
+    expect(thumb?.headers.get("content-type")).toBe("image/webp");
+  });
+
+  it("returns null for unknown items", async () => {
+    const { db, storage } = await setup();
+    expect(
+      await serveItemImage({ db, storage }, "00000000-0000-0000-0000-000000000000", "original"),
+    ).toBeNull();
+  });
+});
