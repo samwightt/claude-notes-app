@@ -22,9 +22,17 @@ type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
 
 const uuid = v.pipe(v.string(), v.uuid());
-const boardKinds = inArray(items.kind, ["image", "note", "link"]);
-const detailKinds = inArray(items.kind, ["image", "note", "link"]);
-const trashKinds = inArray(items.kind, ["image", "note", "link"]);
+export const trashableKinds = ["image", "note", "link"] as const;
+export const isTrashableKind = (kind: string): kind is (typeof trashableKinds)[number] =>
+  (trashableKinds as readonly string[]).includes(kind);
+
+export const boardItemKinds = ["image", "note", "link"] as const;
+export const isBoardKind = (kind: string): kind is (typeof boardItemKinds)[number] =>
+  (boardItemKinds as readonly string[]).includes(kind);
+
+const boardKinds = inArray(items.kind, boardItemKinds);
+const detailKinds = boardKinds;
+const trashKinds = inArray(items.kind, trashableKinds);
 
 const dateColumns = {
   uploaded: items.createdAt,
@@ -184,7 +192,15 @@ export function library(db: Database, userId: string) {
         const rows = await db
           .update(items)
           .set({ deletedAt: now })
-          .where(and(eq(items.userId, userId), eq(items.id, id), live, isNull(items.groupId)))
+          .where(
+            and(
+              eq(items.userId, userId),
+              eq(items.id, id),
+              trashKinds,
+              live,
+              isNull(items.groupId),
+            ),
+          )
           .returning({ id: items.id });
         return rows.length > 0;
       },
@@ -211,7 +227,9 @@ export function library(db: Database, userId: string) {
         const rows = await db
           .update(items)
           .set({ deletedAt: null })
-          .where(and(eq(items.userId, userId), eq(items.id, id), isNotNull(items.deletedAt)))
+          .where(
+            and(eq(items.userId, userId), eq(items.id, id), trashKinds, isNotNull(items.deletedAt)),
+          )
           .returning({ id: items.id });
         return rows.length > 0;
       },
