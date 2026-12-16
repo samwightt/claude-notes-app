@@ -11,6 +11,7 @@ const arrowAndVim = {
 
 export const actionCatalog: CatalogAction[] = [
   { id: "note.edit", label: "Edit note", keys: ["Enter"] },
+  { id: "tags.add", label: "Add a tag", keys: ["t"] },
   { id: "note.finish-edit", label: "Finish editing", keys: ["Escape"], layer: "form" },
   { id: "note.trash", label: "Move note to trash", keys: ["Delete"] },
   { id: "detail.newer", label: "Newer item", keys: arrowAndVim.left },
