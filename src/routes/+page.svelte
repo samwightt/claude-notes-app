@@ -12,8 +12,8 @@
   let { data } = $props();
   let uploader = $state<ReturnType<typeof Uploader>>();
   let dragging = $state(false);
-  const empty = $derived(data.items.length === 0 && !data.dateQuery);
-  const noMatches = $derived(data.items.length === 0 && !!data.dateQuery);
+  const empty = $derived(data.total === 0 && !data.dateQuery);
+  const noMatches = $derived(data.total === 0 && !!data.dateQuery);
 </script>
 
 {#snippet addLink()}
@@ -34,10 +34,10 @@
     {/if}
   </h2>
   {#if !empty}
-    <DateFilterBar query={data.dateQuery} onchange={(href) => void goto(href)} />
+    <DateFilterBar query={data.dateQuery} onchange={(href) => void goto(href, { reset: false })} />
   {/if}
   {#if noMatches}
-    <p class="none">No items match this date filter.</p>
+    <p class="none" role="status">No items match this date filter.</p>
   {:else if empty}
     <EmptyLibrary {dragging} onchoose={() => uploader?.choose()}>
       {@render addLink()}

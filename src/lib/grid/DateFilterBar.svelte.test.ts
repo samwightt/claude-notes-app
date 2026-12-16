@@ -70,7 +70,7 @@ describe("DateFilterBar", () => {
   it("toggles the sort direction", async () => {
     const onchange = setup();
     await openPanel();
-    await page.getByRole("button", { name: "Sort oldest first" }).click();
+    await page.getByRole("button", { name: "Newest first" }).click();
     expect(onchange).toHaveBeenCalledWith("/?sort=oldest");
   });
 
@@ -79,10 +79,18 @@ describe("DateFilterBar", () => {
     expect(registry.list().map((a) => a.label)).toEqual(
       expect.arrayContaining(["Sort newest first", "Sort oldest first", "Clear date filter"]),
     );
-    press("o");
+    press("]");
     expect(onchange).toHaveBeenLastCalledWith("/?sort=oldest&from=2026-03-01&tz=-300");
     press("x");
-    expect(onchange).toHaveBeenLastCalledWith("/");
+    expect(onchange).toHaveBeenLastCalledWith("/?sort=oldest");
+  });
+
+  it("builds on pending changes made before the page data catches up", async () => {
+    const onchange = setup();
+    await openPanel();
+    await page.getByLabelText("From").fill("2026-02-01");
+    await page.getByLabelText("To").fill("2026-02-05");
+    expect(onchange).toHaveBeenLastCalledWith("/?from=2026-02-01&to=2026-02-05&tz=-300");
   });
 
   it("only offers the clear action while a range is set", async () => {

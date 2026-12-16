@@ -27,7 +27,7 @@ test("filters the board by date, keeps it on reload and clears it", async ({ pag
   await page.getByRole("button", { name: "Clear date filter" }).click();
   await expect(page.getByRole("link", { name: "First note" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sort oldest first" }).click();
+  await page.getByRole("button", { name: "Newest first" }).click();
   await expect(page).toHaveURL(/sort=oldest/);
   const names = await page.locator("a[data-tile]").allInnerTexts();
   expect(names[0]).toContain("First note");

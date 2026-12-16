@@ -16,7 +16,12 @@
     tz?: number;
   } = $props();
 
-  const current = $derived(new URLSearchParams(query));
+  let pending = $state<string | null>(null);
+  $effect.pre(() => {
+    void query;
+    pending = null;
+  });
+  const current = $derived(new URLSearchParams(pending ?? query));
   const field = $derived((current.get("field") ?? "uploaded") as DateField);
   const sort = $derived(current.get("sort") === "oldest" ? "oldest" : "newest");
   const from = $derived(current.get("from"));
@@ -31,7 +36,9 @@
       else next.delete(key);
     }
     if (next.get("from") || next.get("to")) next.set("tz", String(tz));
-    onchange(pageHref(1, dateFilterQuery(next)));
+    const normalized = dateFilterQuery(next);
+    pending = normalized.toString();
+    onchange(pageHref(1, normalized));
   }
 
   const clear = () => apply({ from: null, to: null });
@@ -40,13 +47,13 @@
     {
       id: "board.sort-newest",
       label: "Sort newest first",
-      keys: ["n"],
+      keys: ["["],
       run: () => apply({ sort: null }),
     },
     {
       id: "board.sort-oldest",
       label: "Sort oldest first",
-      keys: ["o"],
+      keys: ["]"],
       run: () => apply({ sort: "oldest" }),
     },
     {
@@ -108,14 +115,13 @@
     <button
       type="button"
       class="secondary"
-      aria-label={sort === "newest" ? "Sort oldest first" : "Sort newest first"}
       onclick={() => apply({ sort: sort === "newest" ? "oldest" : null })}
     >
       {sort === "newest" ? "Newest first" : "Oldest first"}
     </button>
   </div>
   {#if summary}
-    <span class="chip">
+    <span class="chip" role="status">
       {summary}
       <button type="button" class="remove" aria-label="Clear date filter" onclick={clear}>×</button>
     </span>
