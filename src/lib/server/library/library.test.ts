@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
-import { items, tagAliases, tags } from "../db/schema";
+import { itemTags, items, tagAliases, tagParents, tags } from "../db/schema";
 import { eq, sql } from "drizzle-orm";
 import { isLibraryKind, library } from ".";
 
@@ -1278,5 +1278,107 @@ describe("tag name and alias uniqueness in the database", () => {
     await alice.tags.addToItem(item.id, "humor");
     expect(await bob.items.countBoard(undefined, "lol")).toMatchObject({ total: 0 });
     expect(await alice.items.countBoard(undefined, "lol")).toMatchObject({ total: 1 });
+  });
+});
+
+describe("library parent tags", () => {
+  async function withTags(...names: string[]) {
+    const { db, alice, bob } = await setup();
+    const made: Record<string, { id: string; name: string }> = {};
+    for (const name of names) made[name] = await alice.tags.insert({ name });
+    return { db, alice, bob, t: made };
+  }
+  const names = (rows: { name: string }[]) => rows.map((row) => row.name);
+
+  it("lets a tag have two parents and lists direct edges", async () => {
+    const { alice, t } = await withTags("cat", "pet", "animal");
+    expect(await alice.tags.addParent(t.cat.id, t.pet.id)).toEqual({ ok: true });
+    expect(await alice.tags.addParent(t.cat.id, t.animal.id)).toEqual({ ok: true });
+    expect(names(await alice.tags.parentsOf(t.cat.id))).toEqual(["animal", "pet"]);
+    expect(names(await alice.tags.childrenOf(t.pet.id))).toEqual(["cat"]);
+  });
+
+  it("returns each tag once through a diamond", async () => {
+    const { alice, t } = await withTags("A", "B", "C", "D");
+    await alice.tags.addParent(t.A.id, t.B.id);
+    await alice.tags.addParent(t.A.id, t.C.id);
+    await alice.tags.addParent(t.B.id, t.D.id);
+    await alice.tags.addParent(t.C.id, t.D.id);
+    expect(names(await alice.tags.descendants(t.D.id))).toEqual(["A", "B", "C"]);
+    expect(names(await alice.tags.ancestors(t.A.id))).toEqual(["B", "C", "D"]);
+    expect(await alice.tags.ancestors(t.D.id)).toEqual([]);
+  });
+
+  it("follows longer chains", async () => {
+    const { alice, t } = await withTags("a", "b", "c", "d");
+    await alice.tags.addParent(t.b.id, t.a.id);
+    await alice.tags.addParent(t.c.id, t.b.id);
+    await alice.tags.addParent(t.d.id, t.c.id);
+    expect(names(await alice.tags.descendants(t.a.id))).toEqual(["b", "c", "d"]);
+    expect(names(await alice.tags.ancestors(t.d.id))).toEqual(["a", "b", "c"]);
+  });
+
+  it("rejects direct and indirect cycles and changes nothing", async () => {
+    const { alice, t } = await withTags("a", "b", "c");
+    await alice.tags.addParent(t.b.id, t.a.id);
+    await alice.tags.addParent(t.c.id, t.b.id);
+    expect(await alice.tags.addParent(t.a.id, t.b.id)).toEqual({ ok: false, reason: "cycle" });
+    expect(await alice.tags.addParent(t.a.id, t.c.id)).toEqual({ ok: false, reason: "cycle" });
+    expect(await alice.tags.addParent(t.a.id, t.a.id)).toEqual({ ok: false, reason: "same" });
+    expect(await alice.tags.parentsOf(t.a.id)).toEqual([]);
+  });
+
+  it("refuses a duplicate edge and a database self-edge", async () => {
+    const { db, alice, t } = await withTags("a", "b");
+    await alice.tags.addParent(t.a.id, t.b.id);
+    expect(await alice.tags.addParent(t.a.id, t.b.id)).toEqual({ ok: false, reason: "exists" });
+    await expect(
+      db.insert(tagParents).values({ userId: "alice", childId: t.a.id, parentId: t.a.id }),
+    ).rejects.toThrow(/Failed query: insert into "tag_parent"/);
+  });
+
+  it("removes an edge without touching either tag", async () => {
+    const { alice, t } = await withTags("a", "b");
+    await alice.tags.addParent(t.a.id, t.b.id);
+    expect(await alice.tags.removeParent(t.a.id, t.b.id)).toBe(true);
+    expect(await alice.tags.removeParent(t.a.id, t.b.id)).toBe(false);
+    expect(await alice.tags.list()).toHaveLength(2);
+  });
+
+  it("drops a deleted tag's edges but keeps its children and parents", async () => {
+    const { db, alice, t } = await withTags("child", "mid", "top");
+    await alice.tags.addParent(t.child.id, t.mid.id);
+    await alice.tags.addParent(t.mid.id, t.top.id);
+    await db.delete(tags).where(eq(tags.id, t.mid.id));
+    expect(await alice.tags.parentsOf(t.child.id)).toEqual([]);
+    expect(await alice.tags.childrenOf(t.top.id)).toEqual([]);
+    expect(names(await alice.tags.list())).toEqual(["child", "top"]);
+  });
+
+  it("does not store implied tags on items", async () => {
+    const { db, alice, t } = await withTags("cat", "animal");
+    await alice.tags.addParent(t.cat.id, t.animal.id);
+    const item = await alice.items.insert({ kind: "note", body: "x" });
+    await alice.tags.addToItems([item.id], "cat");
+    expect(await db.select().from(itemTags)).toHaveLength(1);
+  });
+
+  it("keeps one user from reading or linking another user's tags", async () => {
+    const { alice, bob, t } = await withTags("a", "b");
+    const theirs = await bob.tags.insert({ name: "x" });
+    await alice.tags.addParent(t.a.id, t.b.id);
+    expect(await bob.tags.parentsOf(t.a.id)).toEqual([]);
+    expect(await bob.tags.descendants(t.b.id)).toEqual([]);
+    expect(await bob.tags.addParent(t.a.id, theirs.id)).toEqual({ ok: false, reason: "not-found" });
+    expect(await bob.tags.addParent(theirs.id, t.b.id)).toEqual({ ok: false, reason: "not-found" });
+    expect(await bob.tags.removeParent(t.a.id, t.b.id)).toBe(false);
+    expect(await alice.tags.parentsOf(t.a.id)).toHaveLength(1);
+  });
+
+  it("ignores ids that are not uuids", async () => {
+    const { alice } = await setup();
+    expect(await alice.tags.descendants("nope")).toEqual([]);
+    expect(await alice.tags.addParent("nope", "nada")).toEqual({ ok: false, reason: "not-found" });
+    expect(await alice.tags.removeParent("nope", "nada")).toBe(false);
   });
 });

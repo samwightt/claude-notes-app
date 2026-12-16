@@ -1,6 +1,5 @@
 import * as v from "valibot";
-
-const uuidSchema = v.pipe(v.string(), v.uuid());
+import { uuidSchema } from "../uuid";
 
 export function isUuid(value: unknown): value is string {
   return v.is(uuidSchema, value);

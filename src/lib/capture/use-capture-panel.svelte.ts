@@ -22,6 +22,7 @@ export function useCapturePanel(options: {
   id: PanelId;
   open: Pick<Action, "id" | "label" | "keys">;
   cancel: Pick<Action, "id" | "label" | "keys" | "layer">;
+  isDirty?: () => boolean;
   onshow?: () => void;
   onclose?: () => void;
 }) {
@@ -31,6 +32,7 @@ export function useCapturePanel(options: {
 
   async function show() {
     options.onshow?.();
+    openPanel.dirty = false;
     openPanel.current = options.id;
     await tick();
     field?.focus();
@@ -38,6 +40,7 @@ export function useCapturePanel(options: {
 
   async function close() {
     openPanel.current = null;
+    openPanel.dirty = false;
     await tick();
     opener?.focus();
   }
@@ -47,6 +50,10 @@ export function useCapturePanel(options: {
     const now = isOpen();
     if (wasOpen && !now) untrack(() => options.onclose?.());
     wasOpen = now;
+  });
+
+  $effect(() => {
+    if (isOpen()) openPanel.dirty = options.isDirty?.() ?? false;
   });
 
   useActions(() => [
@@ -62,6 +69,9 @@ export function useCapturePanel(options: {
   return {
     get open() {
       return isOpen();
+    },
+    get acceptsPaste() {
+      return openPanel.current === null || !openPanel.dirty;
     },
     show,
     close,

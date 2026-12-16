@@ -17,9 +17,9 @@ vi.mock("../../lib/server/auth", () => ({
 
 const { actions, load } = await import("./+page.server");
 
-const create = (userId: string | null) =>
+const create = (userId: string | null, restricted = false) =>
   actions.createDeviceLink({
-    locals: { user: userId ? { id: userId } : null },
+    locals: { user: userId ? { id: userId } : null, restricted },
     url: new URL("https://evil.example/settings"),
   } as never) as Promise<{ deviceLink: { url: string; expiresAt: string } }>;
 
@@ -68,6 +68,18 @@ describe("settings device links", () => {
     expect(await loadLinks("v")).toEqual([]);
     await expect(revoke("v", link.id)).rejects.toMatchObject({ status: 404 });
     expect(await loadLinks("u")).toHaveLength(1);
+  });
+
+  it("does not let a one-time link session create more links or sign everything out", async () => {
+    const before = (await loadLinks("u")).length;
+    await expect(create("u", true)).rejects.toMatchObject({ status: 403 });
+    await expect(
+      actions.signOutEverywhere({
+        locals: { user: { id: "u" }, restricted: true },
+        request: new Request("http://x/settings", { method: "POST", body: new FormData() }),
+      } as never),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(await loadLinks("u")).toHaveLength(before);
   });
 
   it("rejects missing, unknown and signed-out requests", async () => {

@@ -2,12 +2,11 @@
   import { invalidateAll } from "$app/navigation";
   import UploadToast from "./UploadToast.svelte";
   import { createDragTracker } from "./drag-tracker.js";
-  import { useActions } from "#lib/actions/use-actions.svelte.js";
+  import { useActions, usePasteHandlers } from "#lib/actions/use-actions.svelte.js";
   import { isTypingTarget } from "#lib/actions/registry.js";
   import { classifyDrop, classifyPaste, hasUriList } from "#lib/capture/classify.js";
   import { reportSave, type SaveResult } from "#lib/http/save-result.js";
   import { saveLinkRequest } from "#lib/links/client.js";
-  import { createNote } from "#lib/notes/client.js";
   import { toasts as sharedToasts } from "#lib/toast/toasts.svelte.js";
   import {
     createUploadQueue,
@@ -20,7 +19,6 @@
     dragging?: boolean;
     overlay?: boolean;
     save?: (url: string) => Promise<SaveResult>;
-    saveNote?: (body: string) => Promise<SaveResult>;
     toasts?: Pick<typeof sharedToasts, "success" | "error" | "note">;
     upload?: UploadFile;
     captureText?: boolean;
@@ -30,7 +28,6 @@
     dragging = $bindable(false),
     overlay = true,
     save = saveLinkRequest,
-    saveNote = createNote,
     toasts = sharedToasts,
     upload,
     captureText = true,
@@ -86,15 +83,18 @@
     },
   ]);
 
-  function onPaste(event: ClipboardEvent) {
-    if (isTypingTarget(event.target)) return;
-    const captured = classifyPaste(event.clipboardData);
-    if (!captured || (!captureText && captured.kind !== "files")) return;
-    event.preventDefault();
-    if (captured.kind === "files") queue.add(captured.files);
-    else if (captured.kind === "url") void capture(save(captured.url));
-    else void capture(saveNote(captured.text));
-  }
+  usePasteHandlers(() => [
+    {
+      id: "upload.paste",
+      description: "Paste images to upload",
+      run: (data) => {
+        const captured = classifyPaste(data);
+        if (captured?.kind !== "files") return false;
+        queue.add(captured.files);
+        return true;
+      },
+    },
+  ]);
 
   function acceptsUrl(transfer: DataTransfer | null, target: EventTarget | null) {
     return !internalDrag && !isTypingTarget(target) && hasUriList(transfer);
@@ -142,7 +142,6 @@
 </script>
 
 <svelte:window
-  onpaste={onPaste}
   ondragenter={onDragEnter}
   ondragover={onDragOver}
   ondragleave={onDragLeave}
@@ -180,7 +179,8 @@
 <style>
   .drop {
     position: fixed;
-    inset: var(--space-2);
+    inset: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-2), env(safe-area-inset-right))
+      max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-2), env(safe-area-inset-left));
     z-index: 10;
     display: grid;
     place-items: center;

@@ -15,6 +15,8 @@ getConfig();
 export const handle: Handle = async ({ event, resolve }) => {
   const session = await auth.api.getSession({ headers: event.request.headers });
   event.locals.user = session?.user ?? null;
+  event.locals.restricted =
+    (session?.session as { viaDeviceLink?: boolean } | undefined)?.viaDeviceLink === true;
   let theme: Promise<Theme> | undefined;
   event.locals.getTheme = () =>
     (theme ??= session
