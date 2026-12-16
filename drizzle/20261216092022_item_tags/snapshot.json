@@ -2,10 +2,10 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "5490b138-4c07-4378-b645-505f279381cc",
+  "id": "34a4bedf-75b5-4a70-b87c-7362dfcd0f45",
   "prevIds": [
-    "dcca9d08-eb96-4190-bdb3-ba94a6078b40",
-    "f7c1840b-cab7-47d9-8ea6-58e917d5e82f"
+    "b4499d0a-6fb2-41da-b195-7d0507b55494",
+    "5142ea9c-325a-43f3-b2cf-79620f505712"
   ],
   "footprints": [
     {
@@ -45,6 +45,26 @@
         "n|tbl|public.item_tags",
         "n|sch|public",
         "n|col|public.item_tags.tagId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tags",
+        "tags_user_id_lower_name_unique"
+      ],
+      "writes": [
+        "s|idx|public.tags_user_id_lower_name_unique",
+        "n|idx|public.tags_user_id_lower_name_unique",
+        "e|idx|public.tags_user_id_lower_name_unique",
+        "n|rel|public.tags_user_id_lower_name_unique"
+      ],
+      "reads": [
+        "n|tbl|public.tags",
+        "n|sch|public",
+        "n|col|public.tags.userId"
       ]
     },
     {
@@ -169,6 +189,36 @@
           }
         ],
         "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tags",
+        "name": "tags_user_id_lower_name_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "userId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "lower(\"name\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
         "where": null,
         "with": "",
         "method": "btree",

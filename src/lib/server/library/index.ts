@@ -283,24 +283,12 @@ export function library(db: Database, userId: string) {
       async addToItem(itemId: string, rawName: string) {
         const name = rawName.trim();
         if (!name || !(await itemExists(itemId))) return null;
-        const [existing] = await db
+        await db.insert(tags).values({ name, userId }).onConflictDoNothing();
+        const [tag] = await db
           .select()
           .from(tags)
           .where(and(eq(tags.userId, userId), sql`lower(${tags.name}) = lower(${name})`))
           .limit(1);
-        const tag =
-          existing ??
-          (await db
-            .insert(tags)
-            .values({ name, userId })
-            .onConflictDoNothing()
-            .returning()
-            .then((rows) => rows[0])) ??
-          (await db
-            .select()
-            .from(tags)
-            .where(and(eq(tags.userId, userId), eq(tags.name, name)))
-            .then((rows) => rows[0]));
         await db.insert(itemTags).values({ itemId, tagId: tag.id }).onConflictDoNothing();
         return { id: tag.id, name: tag.name };
       },

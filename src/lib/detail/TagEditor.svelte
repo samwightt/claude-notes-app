@@ -41,7 +41,7 @@
   {:else}
     <p class="empty">No tags yet.</p>
   {/if}
-  <form method="POST" action="?/addTag" use:enhance>
+  <form class="add" method="POST" action="?/addTag" use:enhance>
     <input
       name="name"
       aria-label="Add a tag"
@@ -66,7 +66,7 @@
   h3 {
     margin: 0 0 var(--space-1);
     color: var(--color-text-muted);
-    font-size: 10px;
+    font-size: var(--font-size);
     font-weight: normal;
     text-transform: uppercase;
   }
@@ -101,7 +101,7 @@
     background: none;
     border: none;
     color: var(--color-text-muted);
-    font-size: 14px;
+    font-size: var(--font-size-large);
   }
 
   .empty {
@@ -109,7 +109,7 @@
     color: var(--color-text-muted);
   }
 
-  form:last-of-type {
+  .add {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-1);
@@ -122,7 +122,7 @@
     box-sizing: border-box;
   }
 
-  form:last-of-type button {
+  .add button {
     min-height: var(--touch-target);
   }
 

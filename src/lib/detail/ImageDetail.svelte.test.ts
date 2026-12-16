@@ -134,13 +134,7 @@ describe("image detail page", () => {
       progress: 0,
       error: "x",
     } as UploadEntry;
-    render(UploadToast, {
-      entries: [finished],
-      dismiss: vi.fn<() => void>(),
-      clearFinished,
-      retry: vi.fn<() => void>(),
-      retryFailed: vi.fn<() => void>(),
-    });
+    render(UploadToast, { entries: [finished], dismiss: vi.fn<() => void>(), clearFinished });
     render(Page, { data: data() });
     press("Escape");
     expect(clearFinished).toHaveBeenCalledTimes(1);
