@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { addAuthenticator, createAccount, resetUsers, seedImages } from "./helpers";
 
 test.beforeEach(resetUsers);

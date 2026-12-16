@@ -1,5 +1,7 @@
 import { page } from "vite-plus/test/browser";
-import { describe, expect, it, vi } from "vite-plus/test";
+import "../../app.css";
+import { emulatePointer, touchTarget } from "../../test/pointer";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 
 vi.mock("$app/navigation", () => ({
@@ -104,5 +106,87 @@ describe("settings page", () => {
     await expect
       .element(page.getByRole("link", { name: "Background job status" }))
       .toHaveAttribute("href", "/settings/status");
+  });
+
+  describe("section navigation", () => {
+    const view = () =>
+      render(SettingsPage, {
+        data: { themeForm, passkeys, password, activity: [], usage } as never,
+      });
+    const nav = () => page.getByRole("navigation", { name: "Settings sections" });
+
+    afterEach(async () => {
+      history.replaceState(null, "", location.pathname);
+      await emulatePointer("fine");
+    });
+
+    it("marks the first section as current and moves the mark when a link is chosen", async () => {
+      view();
+      await expect
+        .element(nav().getByRole("link", { name: "Appearance" }))
+        .toHaveAttribute("aria-current", "location");
+      await expect
+        .element(nav().getByRole("link", { name: "Passkeys" }))
+        .not.toHaveAttribute("aria-current");
+      await nav().getByRole("link", { name: "Passkeys" }).click();
+      await expect
+        .element(nav().getByRole("link", { name: "Passkeys" }))
+        .toHaveAttribute("aria-current", "location");
+      await expect
+        .element(nav().getByRole("link", { name: "Appearance" }))
+        .not.toHaveAttribute("aria-current");
+    });
+
+    it("follows the address hash", async () => {
+      view();
+      location.hash = "#activity";
+      await expect
+        .element(nav().getByRole("link", { name: "Sign-in activity" }))
+        .toHaveAttribute("aria-current", "location");
+    });
+
+    it("styles links as tabs, not underlined hyperlinks, with a visible current state", async () => {
+      view();
+      const current = nav().getByRole("link", { name: "Appearance" }).element();
+      const other = nav().getByRole("link", { name: "Passkeys" }).element();
+      expect(getComputedStyle(other).textDecorationLine).toBe("none");
+      expect(getComputedStyle(current).fontWeight).toBe("700");
+      expect(getComputedStyle(other).fontWeight).not.toBe("700");
+    });
+
+    it("keeps one scrolling row of touch-sized links on a narrow touch screen", async () => {
+      await page.viewport(390, 844);
+      await emulatePointer("coarse");
+      view();
+      const links = nav().getByRole("link").elements();
+      const tops = new Set(links.map((link) => Math.round(link.getBoundingClientRect().top)));
+      expect(tops.size).toBe(1);
+      for (const link of links) {
+        expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(touchTarget());
+      }
+      expect(getComputedStyle(nav().element()).overflowX).toBe("auto");
+      await page.viewport(414, 896);
+    });
+  });
+
+  describe("theme radio cards", () => {
+    it("centres the dot with the label and gives every card the same height", async () => {
+      render(SettingsPage, {
+        data: { themeForm, passkeys, password, activity: [], usage } as never,
+      });
+      const cards = page
+        .getByRole("region", { name: "Appearance" })
+        .getByRole("radio")
+        .elements()
+        .map((radio) => radio.closest("label")!);
+      expect(cards).toHaveLength(3);
+      const heights = cards.map((card) => Math.round(card.getBoundingClientRect().height));
+      expect(new Set(heights).size).toBe(1);
+      for (const card of cards) {
+        const dot = card.querySelector("input")!.getBoundingClientRect();
+        const box = card.getBoundingClientRect();
+        expect(Math.abs(dot.top + dot.height / 2 - (box.top + box.height / 2))).toBeLessThan(1.5);
+      }
+    });
   });
 });

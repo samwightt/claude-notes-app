@@ -13,7 +13,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("createNote", () => {
   it("posts the body as JSON to /api/notes", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 201 }));
-    expect(await createNote("hello")).toEqual({ ok: true });
+    expect(await createNote("hello")).toEqual({ ok: true, message: "Note saved" });
     expect(fetchMock).toHaveBeenCalledWith("/api/notes", {
       method: "POST",
       headers: { "content-type": "application/json" },

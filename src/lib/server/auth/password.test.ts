@@ -675,3 +675,47 @@ describe("sign-in activity", () => {
     ]);
   });
 });
+
+describe("password sign-up with a setup token", () => {
+  const token = "operator-setup-token";
+  const body = {
+    context: JSON.stringify({ name: "Sam" }),
+    username: "sam",
+    password: goodPassword,
+  };
+  const signUpWith = (env: Awaited<ReturnType<typeof setupAuth>>, provided?: string) =>
+    env.auth.api.passwordSignUp({
+      body: body as never,
+      headers: provided ? new Headers({ "x-magpie-setup-token": provided }) : undefined,
+      asResponse: true,
+    });
+
+  it("refuses the first account without the token or with a wrong one", async () => {
+    const env = await setupAuth({ passwordAuth: true, setupToken: token });
+    for (const provided of [undefined, "wrong-token-value"]) {
+      const res = await signUpWith(env, provided);
+      expect(res.status).toBe(403);
+      expect((await res.json()).message).toBe("The setup token is missing or wrong.");
+    }
+    expect(await env.adapter.count({ model: "user" })).toBe(0);
+  });
+
+  it("creates the first account with the token and then needs only invites", async () => {
+    const env = await setupAuth({ passwordAuth: true, setupToken: token });
+    expect((await signUpWith(env, token)).status).toBe(200);
+    expect(await env.adapter.count({ model: "user" })).toBe(1);
+    const owner = (await env.adapter.findOne<{ id: string }>({ model: "user", where: [] }))!;
+    const { token: invite } = await createInvite(env.adapter, owner.id);
+    const res = await env.auth.api.passwordSignUp({
+      body: { ...body, username: "robin", context: JSON.stringify({ name: "Robin" }) } as never,
+      headers: new Headers({ "x-magpie-invite": invite }),
+      asResponse: true,
+    });
+    expect(res.status).toBe(200);
+  });
+
+  it("is not required when no token is configured", async () => {
+    const env = await setupAuth({ passwordAuth: true });
+    expect((await signUpWith(env)).status).toBe(200);
+  });
+});
