@@ -1,3 +1,9 @@
+<script lang="ts">
+  import Uploader from "#lib/upload/Uploader.svelte";
+</script>
+
+<Uploader />
+
 <section class="panel">
   <h2>Library</h2>
   <p>Nothing saved yet.</p>

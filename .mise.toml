@@ -27,7 +27,12 @@ description = "Apply Drizzle migrations"
 depends = ["up"]
 run = "pnpm db:migrate"
 
-[tasks."dev"]
-description = "Services plus dev server"
+[tasks."worker"]
+description = "Run the background job worker"
 depends = ["up"]
-run = "pnpm dev"
+run = "pnpm worker"
+
+[tasks."dev"]
+description = "Services, job worker and dev server"
+depends = ["up"]
+run = "pnpm dev & pnpm worker & wait"

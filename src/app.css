@@ -1,6 +1,7 @@
 :root {
   --font-sans: "Lucida Grande", "Segoe UI", Tahoma, sans-serif;
   --font-size: 11px;
+  --font-size-large: 16px;
 
   --color-page: #2b2d31;
   --color-surface: #383b40;
@@ -11,6 +12,7 @@
   --color-text-muted: #9a9ea5;
   --color-accent: #e8a33d;
   --color-accent-contrast: #1c1d20;
+  --color-overlay: rgb(28 29 32 / 0.85);
   --color-error: #e5726b;
 
   --gradient-bar: linear-gradient(#4d5157, #3a3d42);

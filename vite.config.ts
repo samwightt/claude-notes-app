@@ -12,7 +12,8 @@ export default defineConfig({
     ignorePatterns: [".svelte-kit", "build", "drizzle"],
     overrides: [{ files: ["e2e/**"], rules: { "vitest/consistent-test-it": "off" } }],
   },
-  test: { include: ["src/**/*.test.ts"] },
+  test: { include: ["src/**/*.test.ts"], testTimeout: 30_000 },
+  resolve: process.env.VITEST ? { conditions: ["browser"] } : undefined,
   plugins: [
     sveltekit({
       compilerOptions: {

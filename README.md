@@ -27,3 +27,7 @@ Needs `BETTER_AUTH_SECRET`, `ORIGIN` and `PASSKEY_RP_ID` (see `.env.example`); f
 `mise run up` also builds and starts a PaddleOCR service (PP-OCRv5 mobile models, CPU) from `ocr/`, on `127.0.0.1:8866`. It is a small FastAPI app: `POST /ocr` with the raw image bytes returns `{ text, lines: [{ text, confidence }] }`, and `GET /health` is used by the compose healthcheck. Models are downloaded during `docker build` and baked into the image, so it starts offline. It runs natively on linux/arm64 (Docker or OrbStack on Apple Silicon); PyPI has no arm64 `paddlepaddle` wheel, so the Dockerfile installs it from Paddle's own index.
 
 `src/lib/server/ocr` exposes `getOcr()` (reads `OCR_URL`) with `recognize(bytes)`. Unit tests use `createMemoryOcr()`. To check the real service, run `mise run ocr:test` for a curl against the fixture, or `OCR_INTEGRATION=1 pnpm test`.
+
+## Uploads
+
+`POST /api/upload` takes multipart `file` (PNG, JPEG, GIF, WebP or AVIF, detected from content) and optional `lastModified` (ms) and returns `{ id }`. Signed-out requests get 401. `UPLOAD_MAX_BYTES` (default 50 MiB) caps the file; set `BODY_SIZE_LIMIT` slightly above it, since adapter-node defaults to 512K and would reject normal photos.
