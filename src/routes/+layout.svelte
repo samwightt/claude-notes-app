@@ -22,7 +22,7 @@
 <AppHeader
   signedIn={data.signedIn}
   account={data.account}
-  query={page.url.pathname === "/" ? (page.url.searchParams.get("q") ?? "") : ""}
+  query={page.url.pathname === "/" ? (page.url.searchParams.get("q") ?? "").trim() : ""}
 />
 <main>
   {@render children()}

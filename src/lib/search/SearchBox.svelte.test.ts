@@ -22,6 +22,16 @@ describe("SearchBox", () => {
     await expect.element(input()).toHaveValue("");
   });
 
+  it("shows the query on first render and follows later changes", async () => {
+    const screen = await render(SearchBox, {
+      query: "cats",
+      navigate: vi.fn<(href: string) => unknown>(),
+    });
+    await expect.element(input()).toHaveValue("cats");
+    await screen.rerender({ query: "dogs" });
+    await expect.element(input()).toHaveValue("dogs");
+  });
+
   it("navigates to the query on submit, and home when blank", async () => {
     const navigate = vi.fn<(href: string) => unknown>();
     await render(SearchBox, { navigate });

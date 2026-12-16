@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
 
   type Props = { query?: string; navigate: (href: string) => unknown };
   let { query = "", navigate }: Props = $props();
 
-  let text = $state("");
+  let text = $state(untrack(() => query));
   let field = $state<HTMLInputElement>();
   let focused = $state(false);
 

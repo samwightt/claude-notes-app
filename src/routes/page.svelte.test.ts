@@ -52,6 +52,19 @@ describe("library page", () => {
     expect(page.getByText("Newest first").elements()).toHaveLength(0);
   });
 
+  it("hides the tag bar while searching", async () => {
+    render(Page, {
+      data: {
+        ...empty,
+        search: "zebra",
+        query: "q=zebra",
+        tags: [{ id: "1", name: "cats", count: 2 }],
+      },
+    } as never);
+    await expect.element(page.getByText("No results for “zebra”.")).toBeVisible();
+    expect(page.getByRole("link", { name: /cats/ }).elements()).toHaveLength(0);
+  });
+
   it("labels search results with their count and the query", async () => {
     render(Page, {
       data: {

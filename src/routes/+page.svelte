@@ -91,7 +91,9 @@
     <AddLink onsaved={invalidateAll} />
     <NoteComposer />
   </div>
-  <TagFilter tags={data.tags} active={data.tag} query={data.query} />
+  {#if !data.search}
+    <TagFilter tags={data.tags} active={data.tag} query={data.query} />
+  {/if}
   {#if !empty && !data.search}
     <DateFilterBar query={data.query} onchange={(href) => void goto(href, { reset: false })} />
   {/if}
