@@ -1,3 +1,4 @@
+import { emulatePointer } from "../../test/pointer.js";
 import { page } from "vite-plus/test/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
@@ -185,23 +186,20 @@ describe("Uploader", () => {
   describe("drop hint", () => {
     const hint = "or paste, or drop files anywhere on the page";
 
-    it("is rendered on the first paint and hidden for coarse pointers by CSS", async () => {
-      render(Uploader);
-      const element = document.querySelector(".hint")!;
-      expect(element.textContent).toBe(hint);
-      const rules = [...document.styleSheets]
-        .flatMap((sheet) => [...sheet.cssRules])
-        .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule)
-        .filter((rule) => rule.conditionText.includes("pointer: coarse"))
-        .flatMap((rule) => [...rule.cssRules].map((inner) => inner.cssText));
-      expect(rules.some((text) => text.includes(".hint") && text.includes("display: none"))).toBe(
-        true,
-      );
-    });
+    afterEach(() => emulatePointer("fine"));
 
     it("is shown on fine pointers", async () => {
+      await emulatePointer("fine");
       render(Uploader);
       await expect.element(page.getByText(hint)).toBeVisible();
+    });
+
+    it("is always rendered but hidden by CSS on touch devices", async () => {
+      await emulatePointer("coarse");
+      render(Uploader);
+      await expect.element(page.getByRole("button", { name: "Upload images" })).toBeVisible();
+      expect(document.body.textContent).toContain(hint);
+      await expect.element(page.getByText(hint)).not.toBeVisible();
     });
   });
 });
