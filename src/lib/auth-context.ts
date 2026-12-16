@@ -1,4 +1,5 @@
 export const inviteHeader = "x-magpie-invite";
+export const setupTokenHeader = "x-magpie-setup-token";
 
 export type RegistrationContext = { name: string };
 
