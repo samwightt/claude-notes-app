@@ -34,6 +34,7 @@ describe("library page", () => {
           { id: "n", kind: "note", name: "Memo", excerpt: "Memo" },
           { id: "i", kind: "image", name: "a.png" },
         ],
+        links: [],
         counts: { images: 1, notes: 1 },
         total: 2,
         page: 1,
