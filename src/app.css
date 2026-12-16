@@ -12,7 +12,9 @@
 
 :root {
   --font-sans: "Lucida Grande", "Segoe UI", Tahoma, sans-serif;
+  --font-size-small: 10px;
   --font-size: 11px;
+  --font-size-title: 12px;
   --font-size-large: 16px;
 
   --color-page: light-dark(#c6cad0, #2b2d31);
@@ -61,6 +63,9 @@
 
 @media (pointer: coarse) {
   :root {
+    --font-size-small: 11px;
+    --font-size: 13px;
+    --font-size-title: 14px;
     --tile-min: 120px;
   }
 }

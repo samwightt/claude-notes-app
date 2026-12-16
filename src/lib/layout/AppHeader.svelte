@@ -55,7 +55,7 @@
     border-bottom: 1px solid var(--color-border);
     box-shadow: 0 1px 0 var(--color-border-light) inset;
     padding: 0 var(--space-3);
-    font-size: 12px;
+    font-size: var(--font-size-title);
     font-weight: bold;
     letter-spacing: 0.04em;
   }
