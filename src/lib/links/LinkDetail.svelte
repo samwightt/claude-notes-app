@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatDate } from "#lib/format-date.js";
+  import { onBroken } from "#lib/links/broken-image.js";
   import { goto, invalidateAll } from "$app/navigation";
   import { onDestroy, untrack } from "svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
@@ -166,6 +167,7 @@
           src={`/items/${link.id}/preview`}
           alt={`Preview of ${name}`}
           onerror={() => (imageFailed = true)}
+          {@attach onBroken(() => (imageFailed = true))}
         />
       {:else if showFavicon}
         <img
@@ -173,6 +175,7 @@
           src={`/items/${link.id}/favicon`}
           alt=""
           onerror={() => (faviconFailed = true)}
+          {@attach onBroken(() => (faviconFailed = true))}
         />
       {:else}
         <span class="initial" aria-hidden="true">{link.host.charAt(0).toUpperCase()}</span>
