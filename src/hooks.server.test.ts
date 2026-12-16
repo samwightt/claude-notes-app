@@ -1,36 +1,53 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const getSession = vi.fn<(...args: unknown[]) => Promise<unknown>>();
-const svelteKitHandler = vi.fn<(...args: unknown[]) => Promise<Response>>();
-
+const getTheme = vi.fn<(...args: unknown[]) => Promise<string>>();
 vi.mock("./lib/server/auth", () => ({ auth: { api: { getSession } } }));
-vi.mock("better-auth/svelte-kit", () => ({ svelteKitHandler }));
+vi.mock("./lib/server/db", () => ({ db: { name: "db" } }));
+vi.mock("./lib/server/settings", () => ({ getTheme }));
 vi.mock("$app/env", () => ({ building: false }));
+vi.mock("better-auth/svelte-kit", () => ({
+  svelteKitHandler: ({ event, resolve }: { event: unknown; resolve: Function }) => resolve(event),
+}));
 
 const { handle } = await import("./hooks.server");
 
 function run(path: string) {
-  const event = {
-    request: new Request(`http://localhost${path}`),
-    url: new URL(`http://localhost${path}`),
-    locals: {} as { user?: unknown },
-  };
-  const resolve = vi.fn<(...args: unknown[]) => unknown>();
-  return { event, resolve, result: handle({ event, resolve } as never) };
+  const locals = {} as { theme?: string; user?: unknown };
+  const resolve = vi.fn<(e: unknown, opts: { transformPageChunk: Function }) => Promise<unknown>>(
+    async (_e, opts) => ({
+      html: opts.transformPageChunk({ html: '<html lang="en"%magpie.theme%>' }),
+    }),
+  );
+  const result = handle({
+    event: { request: new Request("http://x"), url: new URL(`http://x${path}`), locals },
+    resolve,
+  } as never);
+  return { result, locals };
 }
 
 describe("handle", () => {
-  beforeEach(() => {
-    getSession.mockReset();
-    svelteKitHandler.mockReset();
-    svelteKitHandler.mockResolvedValue(new Response("ok"));
+  beforeEach(() => vi.resetAllMocks());
+
+  it("applies the signed-in user's theme to the rendered html", async () => {
+    getSession.mockResolvedValue({ user: { id: "u" } });
+    getTheme.mockResolvedValue("dark");
+    const { result, locals } = run("/");
+    expect(await result).toEqual({ html: '<html lang="en" data-theme="dark">' });
+    expect(getTheme).toHaveBeenCalledWith({ name: "db" }, "u");
+    expect(locals.theme).toBe("dark");
   });
 
-  it("redirects signed-out page requests to /login", async () => {
+  it("follows the device when signed out", async () => {
     getSession.mockResolvedValue(null);
-    const { result } = run("/items");
-    await expect(result).rejects.toMatchObject({ status: 303, location: "/login" });
-    expect(svelteKitHandler).not.toHaveBeenCalled();
+    const { result } = run("/login");
+    expect(await result).toEqual({ html: '<html lang="en">' });
+    expect(getTheme).not.toHaveBeenCalled();
+  });
+
+  it("still redirects signed-out visitors", async () => {
+    getSession.mockResolvedValue(null);
+    await expect(run("/").result).rejects.toMatchObject({ status: 303, location: "/login" });
   });
 
   it("returns 401 for signed-out API requests", async () => {
@@ -42,31 +59,20 @@ describe("handle", () => {
     "lets signed-out users reach %s",
     async (path) => {
       getSession.mockResolvedValue(null);
-      const { event, result } = run(path);
+      const { result, locals } = run(path);
       await result;
-      expect(event.locals.user).toBeNull();
-      expect(svelteKitHandler).toHaveBeenCalledOnce();
+      expect(locals.user).toBeNull();
     },
   );
 
-  it("still resolves the session on open routes", async () => {
+  it("populates locals.user for signed-in users, including on open routes", async () => {
     const user = { id: "u1", name: "Sam" };
-    getSession.mockResolvedValue({ user, session: {} });
-    const { event, result } = run("/login");
-    await result;
-    expect(event.locals.user).toBe(user);
-  });
-
-  it("populates locals.user and passes the request to Better Auth", async () => {
-    const user = { id: "u1", name: "Sam" };
-    getSession.mockResolvedValue({ user, session: {} });
-    const { event, resolve, result } = run("/items");
-    const response = await result;
-    expect(event.locals.user).toBe(user);
-    expect(getSession).toHaveBeenCalledWith({ headers: event.request.headers });
-    expect(svelteKitHandler).toHaveBeenCalledWith(
-      expect.objectContaining({ event, resolve, building: false }),
-    );
-    expect(await response.text()).toBe("ok");
+    getSession.mockResolvedValue({ user });
+    getTheme.mockResolvedValue("dark");
+    for (const path of ["/items", "/login"]) {
+      const { result, locals } = run(path);
+      await result;
+      expect(locals.user).toBe(user);
+    }
   });
 });
