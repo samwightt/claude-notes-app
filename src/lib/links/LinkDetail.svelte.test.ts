@@ -1,6 +1,9 @@
 import { page } from "vite-plus/test/browser";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
+import { defaults } from "sveltekit-superforms";
+import { valibot } from "sveltekit-superforms/adapters";
+import { addTagSchema } from "#lib/detail/tag-schemas.js";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
 import "../../app.css";
 import type { LinkDetailData } from "./detail.js";
@@ -13,7 +16,12 @@ const mocks = vi.hoisted(() => ({
   saveLinkText: vi.fn<(id: string, text: unknown) => Promise<boolean>>(),
   requestLinkRefetch: vi.fn<(id: string) => Promise<boolean>>(),
 }));
-vi.mock("$app/navigation", () => ({ goto: mocks.goto, invalidateAll: mocks.invalidateAll }));
+vi.mock("$app/navigation", () => ({
+  goto: mocks.goto,
+  invalidateAll: mocks.invalidateAll,
+  beforeNavigate: vi.fn<() => void>(),
+  afterNavigate: vi.fn<() => void>(),
+}));
 vi.mock("#lib/trash/client.js", () => ({ setTrashed: mocks.setTrashed }));
 vi.mock("./detail.js", () => ({
   saveLinkText: mocks.saveLinkText,
@@ -39,6 +47,9 @@ const data = (
     fetchedAt: new Date("2026-12-02T12:00:00Z"),
     ...link,
   },
+  tags: [],
+  knownTags: [],
+  addTagForm: defaults({ name: "" }, valibot(addTagSchema)),
   newerId: "newer",
   olderId: "older",
   boardPage: 2,
@@ -51,6 +62,14 @@ function press(key: string) {
 }
 
 describe("LinkDetail", () => {
+  it("shows the link's tags and a field to add one", async () => {
+    render(LinkDetail, { data: data({}, { tags: [{ id: "t1", name: "read later" }] }) });
+    await expect
+      .element(page.getByRole("link", { name: "read later" }))
+      .toHaveAttribute("href", "/?tag=read+later");
+    await expect.element(page.getByRole("combobox", { name: "Add a tag" })).toBeVisible();
+  });
+
   beforeEach(() => {
     for (const mock of Object.values(mocks)) mock.mockReset();
     mocks.setTrashed.mockResolvedValue(true);

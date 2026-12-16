@@ -2,8 +2,7 @@ import { page } from "vite-plus/test/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { registry } from "#lib/actions/registry.js";
-import type { SaveNoteResult } from "#lib/notes/client.js";
-import type { SaveLinkResult } from "#lib/links/client.js";
+import type { SaveResult } from "#lib/http/save-result.js";
 import { UploadError } from "./upload-errors.js";
 import Uploader from "./Uploader.svelte";
 import { createToasts } from "#lib/toast/toasts.svelte.js";
@@ -249,8 +248,8 @@ describe("Uploader", () => {
   });
 
   describe("pasting and dropping a URL", () => {
-    const save = vi.fn<(url: string) => Promise<SaveLinkResult>>();
-    const saveNote = vi.fn<(body: string) => Promise<SaveNoteResult>>();
+    const save = vi.fn<(url: string) => Promise<SaveResult>>();
+    const saveNote = vi.fn<(body: string) => Promise<SaveResult>>();
     const toasts = {
       success: vi.fn<(message: string) => number>(),
       error: vi.fn<(message: string) => number>(),
@@ -264,7 +263,7 @@ describe("Uploader", () => {
     }
 
     beforeEach(() => {
-      saveNote.mockReset().mockResolvedValue({ ok: true });
+      saveNote.mockReset().mockResolvedValue({ ok: true, message: "Note saved" });
       save.mockReset().mockResolvedValue({ ok: true, message: "Link saved" });
       toasts.success.mockReset();
       toasts.error.mockReset();
@@ -379,6 +378,30 @@ describe("Uploader", () => {
       const data = text("text/uri-list", "https://example.com/field");
       expect(fire(typing, "dragover", data).defaultPrevented).toBe(false);
       expect(fire(typing, "drop", data).defaultPrevented).toBe(false);
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it("does not explain a bad link list dropped on a text field or dragged from the page", async () => {
+      render(Uploader, { save, saveNote, toasts });
+      const typing = document.createElement("input");
+      typing.className = "typing";
+      document.body.append(typing);
+      const bad = text("text/uri-list", "https://a.example\r\nhttps://b.example");
+      fire(typing, "drop", bad);
+      fire(document.body, "dragstart", bad);
+      fire(document.body, "drop", bad);
+      expect(toasts.error).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it("uploads dropped files instead of saving a link carried with them", async () => {
+      render(Uploader, { save, saveNote, toasts });
+      fire(
+        document.body,
+        "drop",
+        text("text/uri-list", "https://example.com/both", [image("both.png")]),
+      );
+      await expect.poll(() => mocks.upload.mock.calls.length).toBe(1);
       expect(save).not.toHaveBeenCalled();
     });
 

@@ -8,10 +8,15 @@
 
 {#if data.kind === "note"}
   {#key data.note.id}
-    <NoteDetail note={data.note} boardPage={data.boardPage}
+    <NoteDetail
+      note={data.note}
+      boardPage={data.boardPage}
       position={data.position}
       newerId={data.newerId}
       olderId={data.olderId}
+      tags={data.tags}
+      knownTags={data.knownTags}
+      addTagForm={data.addTagForm}
     />
   {/key}
 {:else if data.kind === "link"}

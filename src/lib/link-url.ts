@@ -16,22 +16,31 @@ export const linkUrlSchema = v.pipe(
   }, "Enter an http or https URL"),
 );
 
-export function normalizeLinkUrl(input: string) {
-  const parsed = v.safeParse(linkUrlSchema, input);
-  if (!parsed.success) throw new Error(parsed.issues[0].message);
-  const url = new URL(parsed.output);
-  url.hash = "";
-  url.username = "";
-  url.password = "";
+function normalized(url: URL) {
+  const clean = new URL(url);
+  clean.hash = "";
   const kept = new URLSearchParams();
-  for (const [key, value] of url.searchParams) {
+  for (const [key, value] of clean.searchParams) {
     if (!TRACKING_PARAMS.test(key)) kept.append(key, value);
   }
   kept.sort();
-  url.search = kept.toString();
-  if (url.pathname === "/" && !url.search) return `${url.origin}/`;
-  const normalized = url.toString();
-  return normalized.endsWith("?") ? normalized.slice(0, -1) : normalized;
+  clean.search = kept.toString();
+  if (clean.pathname === "/" && !clean.search) return `${clean.origin}/`;
+  const result = clean.toString();
+  return result.endsWith("?") ? result.slice(0, -1) : result;
+}
+
+export function parseLinkUrl(input: string) {
+  const parsed = v.safeParse(linkUrlSchema, input);
+  if (!parsed.success) throw new Error(parsed.issues[0].message);
+  const url = new URL(parsed.output);
+  url.username = "";
+  url.password = "";
+  return { url: url.href, normalizedUrl: normalized(url), host: linkHost(url.href) };
+}
+
+export function normalizeLinkUrl(input: string) {
+  return parseLinkUrl(input).normalizedUrl;
 }
 
 export function withScheme(input: string) {

@@ -14,7 +14,12 @@ import { passkeyOptions } from "../passkey-config";
 import { passwordAuth as passwordPlugin } from "./password";
 import { passkeySignInActivity } from "./sign-in-activity";
 import { mapLastMethodErrors, signInMethodGuard } from "./sign-in-methods";
-import { completeRegistration, inviteFromHeaders, resolveNewUser } from "./registration";
+import {
+  completeRegistration,
+  inviteFromHeaders,
+  resolveNewUser,
+  setupGateFrom,
+} from "./registration";
 
 const authModels = {
   id: "magpie-models",
@@ -49,6 +54,7 @@ export async function afterRegistration(
   ctx: RegistrationCtx,
   user: { id: string; name: string },
   context: string | null | undefined,
+  setupToken?: string,
 ) {
   const adapter = await getCurrentAdapter(ctx.context.adapter as never);
   const existing = await (adapter as DBAdapter).findOne({
@@ -59,7 +65,14 @@ export async function afterRegistration(
   if (!ctx.body.createSession) {
     throw new APIError("BAD_REQUEST", { message: "Registration must create a session" });
   }
-  await completeRegistration(adapter as never, user, context, inviteFromHeaders(ctx.headers));
+  await completeRegistration(
+    adapter as never,
+    user,
+    context,
+    inviteFromHeaders(ctx.headers),
+    {},
+    setupGateFrom(setupToken, ctx.headers),
+  );
 }
 
 type Options = {
@@ -69,6 +82,7 @@ type Options = {
   rpID?: string;
   passwordAuth?: boolean;
   clientIpHeader?: string;
+  setupToken?: string;
   plugins?: BetterAuthPlugin[];
 };
 
@@ -79,6 +93,7 @@ export function createAuth({
   rpID = "localhost",
   passwordAuth = false,
   clientIpHeader = DEFAULT_CLIENT_IP_HEADER,
+  setupToken,
   plugins = [],
 }: Options) {
   return betterAuth({
@@ -97,12 +112,18 @@ export function createAuth({
         registration: {
           requireSession: false,
           resolveUser: ({ ctx, context }) =>
-            resolveNewUser(ctx.context.adapter, context, inviteFromHeaders(ctx.headers)),
-          afterVerification: ({ ctx, user, context }) => afterRegistration(ctx, user, context),
+            resolveNewUser(
+              ctx.context.adapter,
+              context,
+              inviteFromHeaders(ctx.headers),
+              setupGateFrom(setupToken, ctx.headers),
+            ),
+          afterVerification: ({ ctx, user, context }) =>
+            afterRegistration(ctx, user, context, setupToken),
         },
       }),
       authModels,
-      passwordPlugin({ enabled: passwordAuth, db: db as unknown as Database }),
+      passwordPlugin({ enabled: passwordAuth, db: db as unknown as Database, setupToken }),
       signInMethodGuard({ passwordEnabled: passwordAuth }),
       passkeySignInActivity({ db: db as unknown as Database }),
       ...plugins,

@@ -3,14 +3,15 @@
   import { defaults, superForm } from "sveltekit-superforms";
   import { valibot } from "sveltekit-superforms/adapters";
   import InlinePanel from "#lib/capture/InlinePanel.svelte";
+  import { reportSave, type SaveResult } from "#lib/http/save-result.js";
   import { openPanel } from "#lib/capture/open-panel.svelte.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { addLinkSchema } from "#lib/link-url.js";
   import { toasts as sharedToasts } from "#lib/toast/toasts.svelte.js";
-  import { saveLinkRequest, type SaveLinkResult } from "./client.js";
+  import { saveLinkRequest } from "./client.js";
 
   type Props = {
-    save?: (url: string) => Promise<SaveLinkResult>;
+    save?: (url: string) => Promise<SaveResult>;
     onsaved?: () => unknown;
     toasts?: Pick<typeof sharedToasts, "success" | "error">;
   };
@@ -33,12 +34,11 @@
       serverError = null;
       const result = await save(form.data.url);
       busy = false;
+      reportSave(result, toasts);
       if (!result.ok) {
         serverError = result.error;
-        toasts.error(result.error);
         return;
       }
-      toasts.success(result.message);
       await close();
       await onsaved?.();
     },

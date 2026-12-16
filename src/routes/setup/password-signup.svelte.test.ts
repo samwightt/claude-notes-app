@@ -10,6 +10,7 @@ vi.mock("../../lib/auth-client", () => ({
   authClient: { passkey: { addPasskey } },
   passwordClients: { access: {} },
   setInviteToken: () => {},
+  setSetupToken: () => {},
 }));
 vi.mock("$app/navigation", () => ({
   goto,

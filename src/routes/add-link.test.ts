@@ -26,7 +26,10 @@ const post = (url: string, userId: string | null = "alice") =>
     { status?: number; data?: { form: { valid: boolean } } } | { form: unknown }
   >;
 
-const linksOf = (userId: string) => library(db as never, userId).items.listLinks();
+const linksOf = async (userId: string) =>
+  (await library(db as never, userId).items.listBoard({ limit: 100, offset: 0 })).filter(
+    (row) => row.kind === "link",
+  );
 
 describe("/?/addLink", () => {
   beforeEach(() => {
@@ -87,7 +90,7 @@ describe("/?/addLink", () => {
       kind: "link",
       host: "pending.example",
       status: "pending",
-      title: "www.pending.example",
+      title: "pending.example",
       hasImage: false,
       hasFavicon: false,
     });

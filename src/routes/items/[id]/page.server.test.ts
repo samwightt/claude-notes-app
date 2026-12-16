@@ -214,9 +214,60 @@ describe("/items/[id] tag actions", () => {
     });
   });
 
-  it("404s for notes", async () => {
-    await expect(act("addTag", "alice", note, { name: "x" })).rejects.toMatchObject({
+  it("tags a note and a link with the same tag as an image", async () => {
+    const [{ id: link }] = await db
+      .insert(items)
+      .values({
+        userId: "alice",
+        kind: "link",
+        url: "https://example.com/a",
+        normalizedUrl: "https://example.com/a",
+        fetchStatus: "pending",
+      })
+      .returning({ id: items.id });
+    await act("addTag", "alice", ids[5], { name: "shared" });
+    await act("addTag", "alice", note, { name: "Shared" });
+    await act("addTag", "alice", link, { name: "shared" });
+    const [onImage] = await tagsOf("alice", ids[5]);
+    const noteData = (await run("alice", note)) as unknown as { kind: string; tags: unknown[] };
+    const linkData = (await run("alice", link)) as unknown as { kind: string; tags: unknown[] };
+    expect(noteData.kind).toBe("note");
+    expect(noteData.tags).toEqual([onImage]);
+    expect(linkData.kind).toBe("link");
+    expect(linkData.tags).toEqual([onImage]);
+    await act("removeTag", "alice", note, { tagId: onImage.id });
+    expect((await run("alice", note)) as unknown as { tags: unknown[] }).toMatchObject({
+      tags: [],
+    });
+    expect(await tagsOf("alice", ids[5])).toEqual([onImage]);
+  });
+
+  it("404s for a trashed note instead of claiming the tag was added", async () => {
+    const [{ id: gone }] = await db
+      .insert(items)
+      .values({ userId: "alice", kind: "note", body: "bin", deletedAt: new Date() })
+      .returning({ id: items.id });
+    await expect(act("addTag", "alice", gone, { name: "x" })).rejects.toMatchObject({
       status: 404,
     });
+  });
+
+  it("leaves another user's tags alone when tagging a note", async () => {
+    await act("addTag", "alice", note, { name: "mine-only" });
+    const bobData = (await run("bob", bobImage)) as unknown as {
+      tags: unknown[];
+      knownTags: string[];
+    };
+    expect(bobData.tags).toEqual([]);
+    expect(bobData.knownTags).not.toContain("mine-only");
+  });
+
+  it("denies another user's note and a missing item", async () => {
+    await expect(act("addTag", "bob", note, { name: "x" })).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(
+      act("addTag", "alice", "00000000-0000-4000-8000-000000000000", { name: "x" }),
+    ).rejects.toMatchObject({ status: 404 });
   });
 });

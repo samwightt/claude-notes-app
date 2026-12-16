@@ -4,6 +4,8 @@
   import { onDestroy, tick, untrack } from "svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import DetailHeader from "./DetailHeader.svelte";
+  import TagEditor from "./TagEditor.svelte";
+  import type { TagData } from "./types.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
   import { createAutosave } from "#lib/notes/autosave.svelte.js";
@@ -20,7 +22,10 @@
     position,
     newerId,
     olderId,
-  }: {
+    tags,
+    knownTags,
+    addTagForm,
+  }: TagData & {
     note: DetailNote;
     boardPage: number;
     position?: { current: number; total: number };
@@ -200,6 +205,9 @@
       </button>
     {/if}
   </article>
+  <div class="tags">
+    <TagEditor {tags} {knownTags} form={addTagForm} />
+  </div>
 </section>
 
 <style>
@@ -213,6 +221,11 @@
     max-width: 72ch;
     min-height: 40vh;
     padding: var(--space-3);
+  }
+
+  .tags {
+    max-width: 72ch;
+    padding: 0 var(--space-3) var(--space-3);
   }
 
   time {
@@ -261,30 +274,39 @@
   }
 
   .text {
-    display: block;
-    min-height: 6em;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    min-height: 12em;
     padding: var(--space-1);
-    border: 1px solid transparent;
-    background: none;
-    color: inherit;
+    border: 1px solid var(--color-control-border);
+    border-radius: var(--radius);
+    background: var(--color-field);
+    box-shadow: var(--shadow-inset);
+    color: var(--color-text);
     font-weight: normal;
     text-align: left;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     cursor: text;
-    transition: border-color var(--duration-fast) var(--ease);
   }
 
-  .text:hover {
-    border-color: var(--color-border);
+  .text:hover:not(:disabled) {
+    border-color: var(--color-accent);
     filter: none;
+  }
+
+  .text:active:not(:disabled) {
+    filter: none;
+    box-shadow: var(--shadow-inset);
   }
 
   textarea {
     display: block;
     padding: var(--space-1);
     resize: vertical;
-    min-height: 6em;
+    min-height: 12em;
   }
 
   .placeholder {
