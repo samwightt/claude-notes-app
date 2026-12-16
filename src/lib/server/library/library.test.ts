@@ -71,6 +71,19 @@ describe("library", () => {
   });
 });
 
+describe("library findLive", () => {
+  it("returns only the owner's live items among the ids and ignores invalid ids", async () => {
+    const { alice, bob } = await setup();
+    const mine = await alice.items.insert({ kind: "note", body: "a" });
+    const trashed = await alice.items.insert({ kind: "note", body: "b" });
+    await alice.items.trash(trashed.id);
+    const theirs = await bob.items.insert({ kind: "note", body: "c" });
+    const found = await alice.items.findLive([mine.id, trashed.id, theirs.id, "not-a-uuid"]);
+    expect(found.map((row) => row.id)).toEqual([mine.id]);
+    expect(await alice.items.findLive([])).toEqual([]);
+  });
+});
+
 describe("library settings", () => {
   it("defaults to the device theme", async () => {
     const { alice } = await setup();
