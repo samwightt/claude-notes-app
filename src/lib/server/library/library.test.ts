@@ -1051,3 +1051,39 @@ describe("library tag aliases", () => {
     expect(await bob.items.countBoard(undefined, "humor")).toMatchObject({ total: 0 });
   });
 });
+
+describe("tag name and alias uniqueness in the database", () => {
+  it("refuses a tag whose name is already an alias, even bypassing the library", async () => {
+    const { db, alice } = await setup();
+    const humor = await alice.tags.insert({ name: "humor" });
+    await alice.tags.addAlias(humor.id, "lol");
+    await expect(db.insert(tags).values({ userId: "alice", name: "LOL" })).rejects.toThrow();
+  });
+
+  it("refuses an alias that is already a tag name, even bypassing the library", async () => {
+    const { db, alice } = await setup();
+    const humor = await alice.tags.insert({ name: "humor" });
+    await alice.tags.insert({ name: "Cats" });
+    await expect(
+      db.insert(tagAliases).values({ userId: "alice", tagId: humor.id, alias: "cats" }),
+    ).rejects.toThrow();
+  });
+
+  it("keeps the rule per user, so another user can use the same name", async () => {
+    const { alice, bob } = await setup();
+    const humor = await alice.tags.insert({ name: "humor" });
+    await alice.tags.addAlias(humor.id, "lol");
+    const theirs = await bob.tags.insert({ name: "lol" });
+    expect(theirs.userId).toBe("bob");
+  });
+
+  it("does not let another user's alias filter or tag their items", async () => {
+    const { alice, bob } = await setup();
+    const humor = await alice.tags.insert({ name: "humor" });
+    await alice.tags.addAlias(humor.id, "lol");
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.tags.addToItem(item.id, "humor");
+    expect(await bob.items.countBoard(undefined, "lol")).toMatchObject({ total: 0 });
+    expect(await alice.items.countBoard(undefined, "lol")).toMatchObject({ total: 1 });
+  });
+});

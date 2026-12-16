@@ -524,7 +524,11 @@ export function library(db: Executor, userId: string) {
           .insert(tagAliases)
           .values({ userId, tagId, alias })
           .onConflictDoNothing()
-          .returning();
+          .returning()
+          .catch((error: unknown) => {
+            if ((error as { cause?: { code?: string } }).cause?.code === "23505") return [];
+            throw error;
+          });
         if (!row) return { ok: false as const, reason: "taken" as const };
         return { ok: true as const, alias: { id: row.id, alias: row.alias } };
       },
@@ -565,8 +569,9 @@ export function library(db: Executor, userId: string) {
         let tag = await findTag(name);
         if (!tag) {
           await db.insert(tags).values({ name, userId }).onConflictDoNothing();
-          tag = (await findTag(name))!;
+          tag = await findTag(name);
         }
+        if (!tag) return null;
         const linked = await db
           .insert(itemTags)
           .values({ itemId, tagId: tag.id })
