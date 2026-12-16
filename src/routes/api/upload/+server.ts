@@ -1,5 +1,6 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
 import { enqueueHash, enqueueThumbnail } from "../../../lib/server/jobs/queue";
 import { getStorage } from "../../../lib/server/storage";
@@ -27,7 +28,7 @@ function parseLastModified(value: FormDataEntryValue | null | undefined) {
 }
 
 export const POST: RequestHandler = async ({ request, locals }) => {
-  if (!locals.user) error(401, "Sign in to upload.");
+  const user = requireUser(locals.user, "Sign in to upload.");
 
   const declared = declaredLength(request);
   if (declared === null)
@@ -40,7 +41,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   try {
     const common = {
-      userId: locals.user.id,
+      userId: user.id,
       storage: getStorage(),
       file,
       lastModified: parseLastModified(form?.get("lastModified")),
@@ -69,10 +70,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     } else {
       ({ id, exactDuplicates } = await saveImageUpload({ ...common, db }));
     }
-    await enqueueThumbnail(id, locals.user.id).catch((e: unknown) => {
+    await enqueueThumbnail(id, user.id).catch((e: unknown) => {
       console.error(`Could not enqueue thumbnail for ${id}`, e);
     });
-    await enqueueHash(id, locals.user.id).catch((e: unknown) => {
+    await enqueueHash(id, user.id).catch((e: unknown) => {
       console.error(`Could not enqueue hashing for ${id}`, e);
     });
     return json(
