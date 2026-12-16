@@ -1,29 +1,19 @@
 <script lang="ts">
-  import { formatDate } from "#lib/format-date.js";
   import { goto } from "$app/navigation";
   import DetailHeader from "./DetailHeader.svelte";
   import TagEditor from "./TagEditor.svelte";
   import type { DetailData } from "./types.js";
   import Filmstrip from "./Filmstrip.svelte";
+  import ImageMetadata from "./ImageMetadata.svelte";
   import ItemHistory from "./ItemHistory.svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
   import { setTrashed } from "#lib/trash/client.js";
-  import {
-    dateSourceLabel,
-    formatBytes,
-    formatCamera,
-    formatLocation,
-    resolveDate,
-  } from "./metadata.js";
 
   let { data }: { data: DetailData } = $props();
 
   const item = $derived(data.item);
-  const when = $derived(resolveDate(item));
-  const camera = $derived(formatCamera(item.cameraMake, item.cameraModel));
-  const location = $derived(formatLocation(item.latitude, item.longitude));
   const name = $derived(item.title ?? item.originalName ?? "Image");
   const boardHref = $derived(pageHref(data.boardPage));
 
@@ -70,6 +60,7 @@
     newerId={data.newerId}
     olderId={data.olderId}
     {boardHref}
+    position={data.position}
     ontrash={moveToTrash}
   />
   <div class="body">
@@ -79,33 +70,8 @@
       </div>
       <Filmstrip ids={data.strip} currentId={item.id} />
     </div>
-    <aside aria-label="Image details"><dl>
-      <dt>Date</dt>
-      <dd>
-        <time datetime={when.date.toISOString()}>{formatDate("long", when.date)}</time>
-        <span class="source">{dateSourceLabel[when.source]}</span>
-      </dd>
-      {#if location}
-        <dt>Location</dt>
-        <dd>{location}</dd>
-      {/if}
-      {#if camera}
-        <dt>Camera</dt>
-        <dd>{camera}</dd>
-      {/if}
-      {#if item.originalName}
-        <dt>File name</dt>
-        <dd class="file">{item.originalName}</dd>
-      {/if}
-      {#if item.mimeType}
-        <dt>Type</dt>
-        <dd>{item.mimeType}</dd>
-      {/if}
-      {#if item.sizeBytes !== null}
-        <dt>Size</dt>
-        <dd>{formatBytes(item.sizeBytes)}</dd>
-      {/if}
-    </dl>
+    <aside aria-label="Image details">
+      <ImageMetadata {item} />
       <ItemHistory events={data.events} />
       <TagEditor tags={data.tags} knownTags={data.knownTags} form={data.addTagForm} />
     </aside>
@@ -141,41 +107,13 @@
   img {
     display: block;
     max-width: 100%;
-    max-height: calc(100vh - 120px);
+    max-height: calc(100dvh - 160px);
     object-fit: contain;
   }
 
   aside {
     padding: var(--space-2);
     border-left: 1px solid var(--color-border);
-  }
-
-  dl {
-    margin: 0;
-  }
-
-  dt {
-    margin-top: var(--space-2);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-    text-transform: uppercase;
-  }
-
-  dt:first-child {
-    margin-top: 0;
-  }
-
-  dd {
-    margin: 0;
-  }
-
-  .source {
-    display: block;
-    color: var(--color-text-muted);
-  }
-
-  .file {
-    overflow-wrap: anywhere;
   }
 
   @media (max-width: 640px) {

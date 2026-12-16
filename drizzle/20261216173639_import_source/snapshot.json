@@ -1,0 +1,84 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "50fc8169-3228-47d4-b960-db7ce46bc80b",
+  "prevIds": [
+    "61ccb317-69cb-4a15-b507-55b8055bb3cb",
+    "2199cae7-3f4e-428e-aa2d-ce40f76eb2b3"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "importSource"
+      ],
+      "writes": [
+        "s|col|public.items.importSource",
+        "n|col|public.items.importSource",
+        "e|col|public.items.importSource"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "items"
+      ],
+      "writes": [
+        "s|uq|public.items.items_user_import_source_unique",
+        "n|uq|public.items.items_user_import_source_unique",
+        "e|uq|public.items.items_user_import_source_unique",
+        "n|con|public.items.items_user_import_source_unique",
+        "n|rel|public.items_user_import_source_unique"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.userId",
+        "n|col|public.items.importSource"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "importSource",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_user_import_source_unique",
+        "nameExplicit": true,
+        "columns": [
+          "userId",
+          "importSource"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

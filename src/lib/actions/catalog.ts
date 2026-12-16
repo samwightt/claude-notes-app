@@ -1,13 +1,6 @@
-import type { Layer } from "./registry.js";
+import { arrowAndVim, type Layer } from "./keys.js";
 
 export type CatalogAction = { id: string; label: string; keys: string[]; layer?: Layer };
-
-const arrowAndVim = {
-  left: ["ArrowLeft", "h"],
-  right: ["ArrowRight", "l"],
-  up: ["ArrowUp", "k"],
-  down: ["ArrowDown", "j"],
-};
 
 export const actionCatalog: CatalogAction[] = [
   { id: "note.edit", label: "Edit note", keys: ["Enter"] },
@@ -25,9 +18,14 @@ export const actionCatalog: CatalogAction[] = [
     layer: "form",
   },
   { id: "filmstrip.next", label: "Next in filmstrip", keys: arrowAndVim.right, layer: "form" },
+  { id: "group.previous", label: "Previous image in group", keys: arrowAndVim.left },
+  { id: "group.next", label: "Next image in group", keys: arrowAndVim.right },
   { id: "shortcuts.toggle", label: "Show keyboard shortcuts", keys: ["?"] },
   { id: "shortcuts.close", label: "Close keyboard shortcuts", keys: ["Escape"], layer: "dialog" },
   { id: "note.new", label: "New note", keys: ["n"] },
+  { id: "board.sort-newest", label: "Sort newest first", keys: ["<"] },
+  { id: "board.sort-oldest", label: "Sort oldest first", keys: [">"] },
+  { id: "board.clear-date-filter", label: "Clear date filter", keys: ["X"] },
   { id: "note.cancel", label: "Cancel the new note", keys: ["Escape"], layer: "form" },
   { id: "upload.dismiss", label: "Dismiss upload notifications", keys: ["Escape"], layer: "toast" },
   { id: "upload.retry", label: "Retry failed uploads", keys: ["r"] },
@@ -67,6 +65,10 @@ export const actionCatalog: CatalogAction[] = [
   { id: "grid.last", label: "Last item", keys: ["End"] },
   { id: "grid.open", label: "Open selected item", keys: ["Enter"] },
   { id: "grid.trash", label: "Move selected item to trash", keys: ["Delete"] },
+  { id: "grid.select", label: "Select or unselect the current item", keys: ["x"] },
+  { id: "grid.tag", label: "Tag the selection (or the current item)", keys: ["t"] },
+  { id: "grid.group", label: "Group the selected images", keys: ["g"] },
+  { id: "grid.clear-selection", label: "Clear the selection", keys: ["Escape"] },
   { id: "grid.open-original", label: "Open selected link in a new tab", keys: ["o"] },
   { id: "grid.newer", label: "Newer page", keys: ["PageUp"] },
   { id: "grid.older", label: "Older page", keys: ["PageDown"] },

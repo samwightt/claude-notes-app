@@ -19,6 +19,7 @@ const run = (userId: string, search = "") =>
     pages: number;
     total: number;
     counts: { images: number; notes: number };
+    query: string;
     items: Array<{
       id: string;
       kind: string;
@@ -94,6 +95,7 @@ describe("/ load", () => {
   it("filters and sorts by date from the URL, keeping the filter on redirects", async () => {
     const data = await run("alice", "?from=2025-01-01&to=2025-01-01&sort=oldest");
     expect(data).toMatchObject({ total: 1, items: [{ name: "hi there" }] });
+    expect(data.query).toBe("from=2025-01-01&to=2025-01-01&sort=oldest");
     await expect(run("alice", "?from=2025-01-01&to=2025-01-01&page=4")).rejects.toMatchObject({
       status: 303,
       location: "/?from=2025-01-01&to=2025-01-01",
@@ -133,6 +135,38 @@ describe("/ load", () => {
     const byName = Object.fromEntries(data.items.map((item) => [item.name, item.excerpt]));
     expect(byName["Custom"]).toBe("first\nsecond");
     expect(Object.values(byName)).toContain(`${longLine}\nrest`);
+  });
+
+  it("shows a group as one cell with cover and count, and counts cells for pages", async () => {
+    await createTestUser(db as never, "gina");
+    const [set] = await db
+      .insert(items)
+      .values({ userId: "gina", kind: "set" as const, title: "Trip" })
+      .returning();
+    const members = await db
+      .insert(items)
+      .values(
+        [0, 1, 2].map((position) => ({
+          userId: "gina",
+          kind: "image" as const,
+          ...imageFile(),
+          groupId: set.id,
+          position,
+        })),
+      )
+      .returning();
+    const data = await run("gina");
+    expect(data.total).toBe(1);
+    expect(data.items).toEqual([
+      {
+        id: set.id,
+        kind: "set",
+        name: "Trip",
+        count: 3,
+        coverId: members.find((m) => m.position === 0)!.id,
+        thumbnailFailed: false,
+      },
+    ]);
   });
 
   it("only shows the signed-in user's images", async () => {

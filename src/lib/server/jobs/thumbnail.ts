@@ -1,3 +1,4 @@
+import { UNREADABLE_IMAGE } from "./public-error";
 import {
   loadOriginal,
   readAll,
@@ -44,9 +45,9 @@ export async function generateThumbnail(
       .webp({ quality: 80 })
       .toBuffer();
   } catch (cause) {
-    const reason = cause instanceof Error ? cause.message : String(cause);
-    await recordFailure(db, "thumbnail", item, reason);
-    throw new UnprocessableImageError(item.id, reason);
+    console.error(`Could not generate a thumbnail for ${item.id}`, cause);
+    await recordFailure(db, "thumbnail", item, UNREADABLE_IMAGE);
+    throw new UnprocessableImageError(item.id, UNREADABLE_IMAGE);
   }
 
   if (display) await storage.put(displayKey(storageKey), display, "image/webp");

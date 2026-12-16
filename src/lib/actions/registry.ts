@@ -1,7 +1,8 @@
 import { actionCatalog, type CatalogAction } from "./catalog.js";
 
-export const layers = ["dialog", "form", "toast", "page"] as const;
-export type Layer = (typeof layers)[number];
+import { arrowAndVim, layers, type Layer } from "./keys.js";
+
+export { arrowAndVim, layers, type Layer };
 
 export type Action = {
   id: string;
@@ -22,13 +23,6 @@ function layerRank(action: Action) {
 }
 
 export type Registry = ReturnType<typeof createRegistry>;
-
-export const arrowAndVim = {
-  left: ["ArrowLeft", "h"],
-  right: ["ArrowRight", "l"],
-  up: ["ArrowUp", "k"],
-  down: ["ArrowDown", "j"],
-};
 
 export function createRegistry(
   options: { onCollision?: (collision: Collision) => void; catalog?: CatalogAction[] } = {},

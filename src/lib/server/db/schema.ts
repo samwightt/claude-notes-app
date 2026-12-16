@@ -71,6 +71,7 @@ export const items = pgTable(
     fetchStatus: linkFetchStatus(),
     fetchError: text(),
     fetchedAt: timestamp({ withTimezone: true }),
+    importSource: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp({ withTimezone: true }),
@@ -99,6 +100,7 @@ export const items = pgTable(
     index("items_user_id_created_at_idx").on(t.userId, t.createdAt),
     index("items_search_vector_idx").using("gin", sql`to_tsvector('simple', ${itemSearchText})`),
     index("items_search_trgm_idx").using("gin", sql`${itemSearchText} gin_trgm_ops`),
+    unique("items_user_import_source_unique").on(t.userId, t.importSource),
   ],
 );
 

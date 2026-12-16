@@ -67,6 +67,18 @@ describe("NoteDetail", () => {
       .toHaveAttribute("href", "/?page=3");
   });
 
+  it("shows the position next to the title when given", async () => {
+    render(NoteDetail, {
+      ...tagProps,
+      note,
+      boardPage: 1,
+      newerId: null,
+      olderId: null,
+      position: { current: 2, total: 9 },
+    });
+    await expect.element(page.getByText("2 of 9")).toBeVisible();
+  });
+
   it("shows the first line only in the header", async () => {
     render(NoteDetail, {
       ...tagProps,

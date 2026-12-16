@@ -7,6 +7,7 @@
 <svelte:head><title>Job status · Magpie</title></svelte:head>
 
 <JobStatus
+  workerStarted={data.workerStarted}
   counts={data.counts}
   runs={data.runs}
   failures={data.failures}

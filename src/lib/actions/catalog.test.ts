@@ -2,7 +2,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { actionCatalog } from "./catalog";
-import { layers } from "./registry";
+import { arrowAndVim, layers } from "./keys";
+import * as registryModule from "./registry";
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -82,5 +83,13 @@ describe("action catalog", () => {
         .map(([arrow]) => `${action.id}: ${arrow} without its vim key`),
     ]);
     expect(problems).toEqual([]);
+  });
+
+  it("shares one owner for the key pairs and layers, without importing the registry", () => {
+    expect(registryModule.arrowAndVim).toBe(arrowAndVim);
+    expect(registryModule.layers).toBe(layers);
+    for (const file of ["src/lib/actions/catalog.ts", "src/lib/actions/keys.ts"]) {
+      expect(readFileSync(file, "utf8")).not.toMatch(/from "\.\/registry/);
+    }
   });
 });

@@ -11,7 +11,7 @@ await new PGLiteSocketServer({ db, port: 5433, host: "127.0.0.1", maxConnections
 
 function reply(res: ServerResponse, work: Promise<unknown>) {
   work.then(
-    () => res.end("ok"),
+    (result) => res.end(typeof result === "string" ? result : "ok"),
     () => {
       res.statusCode = 500;
       res.end();
@@ -39,6 +39,29 @@ createServer((req, res) => {
          FROM generate_series(1, $1::int) AS n`,
         [count],
       ),
+    );
+  } else if (url.pathname === "/seed-group") {
+    const count = Number(url.searchParams.get("count"));
+    reply(
+      res,
+      db
+        .query(
+          `WITH g AS (
+           INSERT INTO items ("userId", kind, title, body)
+           VALUES ((SELECT id FROM "user" LIMIT 1), 'set', 'Road trip', 'Photos from the drive')
+           RETURNING id, "userId"
+         )
+         INSERT INTO items ("userId", kind, "storageKey", "mimeType", "originalName", "groupId", position)
+         SELECT g."userId", 'image', 'seed/grp-' || n, 'image/png', 'grp-' || n || '.png', g.id, n - 1
+         FROM g, generate_series(1, $1::int) AS n`,
+          [count],
+        )
+        .then(async () => {
+          const { rows } = await db.query<{ id: string }>(
+            "SELECT id FROM items WHERE kind = 'set' ORDER BY \"createdAt\" DESC LIMIT 1",
+          );
+          return rows[0].id;
+        }),
     );
   } else {
     res.statusCode = 404;

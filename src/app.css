@@ -49,6 +49,7 @@
   --space-4: 16px;
   --space-5: 24px;
   --touch-target: 44px;
+  --chip-height: 24px;
 
   --duration-fast: 100ms;
   --duration-base: 160ms;
@@ -84,6 +85,7 @@
     --font-size: 13px;
     --font-size-title: 14px;
     --tile-min: 120px;
+    --chip-height: 32px;
   }
 }
 
@@ -156,6 +158,18 @@ input::placeholder,
 textarea::placeholder {
   font: inherit;
   color: var(--color-text-muted);
+}
+
+.panel-body {
+  padding: var(--space-3);
+}
+
+.panel-body > :first-child {
+  margin-top: 0;
+}
+
+.panel-body > :last-child {
+  margin-bottom: 0;
 }
 
 .visually-hidden {
