@@ -1,10 +1,15 @@
-import { redirect } from "@sveltejs/kit";
+import { fail, redirect } from "@sveltejs/kit";
+import { message, superValidate } from "sveltekit-superforms";
+import { valibot } from "sveltekit-superforms/adapters";
 import { requireUser } from "../lib/server/authz";
 import { db } from "../lib/server/db";
 import { library } from "../lib/server/library";
 import { noteExcerpt, noteName } from "../lib/notes/excerpt";
+import { enqueueFetchLink } from "../lib/server/jobs/queue";
+import { saveLink } from "../lib/server/link-items";
+import { addLinkSchema } from "../lib/link-url";
 import { PAGE_SIZE, pageCount, pageHref, parsePage } from "../lib/grid/pagination";
-import type { PageServerLoad } from "./$types";
+import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const { items } = library(db, requireUser(locals.user).id);
@@ -13,6 +18,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const pages = pageCount(total);
   if (requested > pages) redirect(303, pageHref(pages));
   const rows = await items.listBoard({ limit: PAGE_SIZE, offset: (requested - 1) * PAGE_SIZE });
+  const links = await items.listLinks();
   return {
     page: requested,
     pages,
@@ -28,5 +34,29 @@ export const load: PageServerLoad = async ({ locals, url }) => {
           }
         : { id: row.id, kind: "image" as const, name: row.title ?? row.originalName },
     ),
+    links: links.map((row) => ({
+      id: row.id,
+      url: row.url ?? "",
+      title: row.title ?? row.url ?? "",
+      status: row.fetchStatus ?? "pending",
+    })),
+    addLinkForm: await superValidate(valibot(addLinkSchema)),
   };
+};
+
+export const actions: Actions = {
+  addLink: async ({ request, locals }) => {
+    const user = requireUser(locals.user);
+    const form = await superValidate(request, valibot(addLinkSchema));
+    if (!form.valid) return fail(400, { form });
+    const { id } = await saveLink(db, user.id, form.data.url);
+    const queued = await enqueueFetchLink(id, user.id).then(
+      () => true,
+      (error: unknown) => {
+        console.error(`Could not queue the fetch for link ${id}`, error);
+        return false;
+      },
+    );
+    return message(form, queued ? "Link saved" : "Saved, but the preview could not be queued");
+  },
 };

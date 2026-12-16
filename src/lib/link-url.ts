@@ -33,3 +33,20 @@ export function normalizeLinkUrl(input: string) {
   const normalized = url.toString();
   return normalized.endsWith("?") ? normalized.slice(0, -1) : normalized;
 }
+
+export function withScheme(input: string) {
+  const trimmed = input.trim();
+  if (!trimmed || /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return trimmed;
+  if (/^(mailto|javascript|data|tel|file):/i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+export const addLinkSchema = v.object({
+  url: v.pipe(
+    v.string(),
+    v.trim(),
+    v.minLength(1, "Enter a URL"),
+    v.transform(withScheme),
+    linkUrlSchema,
+  ),
+});

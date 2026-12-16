@@ -49,7 +49,7 @@ export function library(db: Database, userId: string) {
         db
           .select()
           .from(items)
-          .where(and(eq(items.userId, userId), eq(items.kind, "link")))
+          .where(and(eq(items.userId, userId), eq(items.kind, "link"), live))
           .orderBy(desc(items.createdAt), desc(items.id)),
       findLinksByUrl: (normalizedUrl: string) =>
         db
