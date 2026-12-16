@@ -45,6 +45,7 @@ export async function startRealPostgres() {
     { stdio: "ignore", detached: true },
   );
   const pool = new pg.Pool({ host: dir, user: "postgres", database: "postgres", max: 8 });
+  pool.on("error", () => {});
   const stop = async () => {
     await pool.end().catch(() => {});
     try {
