@@ -262,7 +262,10 @@ describe("fetchLink", () => {
     expect(await fetchLink(item.id, userId, { db, storage, fetch, finalAttempt: true })).toBe(
       "failed",
     );
-    expect(await reload()).toMatchObject({ fetchStatus: "failed", fetchError: "boom" });
+    expect(await reload()).toMatchObject({
+      fetchStatus: "failed",
+      fetchError: "Unexpected error. See the server log.",
+    });
   });
 
   it("is idempotent", async () => {

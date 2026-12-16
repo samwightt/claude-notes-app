@@ -71,6 +71,26 @@ describe("library", () => {
   });
 });
 
+describe("library importedSources", () => {
+  it("lists only the caller's imported sources", async () => {
+    const { alice, bob } = await setup();
+    await alice.items.insert({ kind: "note", body: "a", importSource: "mymind:card:1" });
+    await alice.items.insert({ kind: "note", body: "plain" });
+    await bob.items.insert({ kind: "note", body: "b", importSource: "mymind:card:2" });
+    expect([...(await alice.items.importedSources())]).toEqual(["mymind:card:1"]);
+    expect([...(await bob.items.importedSources())]).toEqual(["mymind:card:2"]);
+  });
+
+  it("lets two users import the same source but not one user twice", async () => {
+    const { alice, bob } = await setup();
+    await alice.items.insert({ kind: "note", body: "a", importSource: "s" });
+    await bob.items.insert({ kind: "note", body: "b", importSource: "s" });
+    await expect(
+      alice.items.insert({ kind: "note", body: "again", importSource: "s" }),
+    ).rejects.toThrow(/items_user_import_source_unique|duplicate|Failed query/);
+  });
+});
+
 describe("library findLive", () => {
   it("returns only the owner's live items among the ids and ignores invalid ids", async () => {
     const { alice, bob } = await setup();
@@ -178,6 +198,27 @@ describe("library board with notes", () => {
     const image = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
     const note = await alice.items.insert({ kind: "note", body: "newer", createdAt: at(2) });
     expect(await alice.items.neighbours(image.id)).toMatchObject({ newerId: note.id, index: 1 });
+  });
+
+  it("steps in upload order whatever order or filter the board uses", async () => {
+    const { alice } = await setup();
+    const first = await alice.items.insert({ kind: "note", body: "a", createdAt: at(1) });
+    const second = await alice.items.insert({ kind: "note", body: "b", createdAt: at(2) });
+    const third = await alice.items.insert({ kind: "note", body: "c", createdAt: at(3) });
+    const oldestFirst = {
+      field: "uploaded" as const,
+      sort: "oldest" as const,
+      from: at(2),
+      to: null,
+    };
+    const board = await alice.items.listBoard({ limit: 10, offset: 0, filter: oldestFirst });
+    expect(board.map((row) => row.id)).toEqual([second.id, third.id]);
+    expect(await alice.items.countBoard(oldestFirst)).toMatchObject({ total: 2 });
+    expect(await alice.items.neighbours(second.id)).toEqual({
+      newerId: third.id,
+      olderId: first.id,
+      index: 1,
+    });
   });
 
   it("steps between every board kind and ignores trashed items and other users", async () => {
@@ -815,5 +856,17 @@ describe("library tag filter", () => {
     await alice.items.trash(a.id);
     expect(names(await alice.tags.listWithCounts())).toEqual(["Cats:1", "dogs:1", "empty:0"]);
     expect(await bob.tags.listWithCounts()).toEqual([]);
+  });
+});
+
+describe("library bulk tagging", () => {
+  it("tags many items at once and counts only the ones that are tagged", async () => {
+    const { alice, bob } = await setup();
+    const a = await alice.items.insert({ kind: "note", body: "a" });
+    const b = await alice.items.insert({ kind: "image", ...imageFile() });
+    const other = await bob.items.insert({ kind: "note", body: "b" });
+    expect(await alice.tags.addToItems([a.id, b.id, a.id, other.id, "nope"], "Bulk")).toBe(2);
+    expect(await alice.tags.listWithCounts()).toMatchObject([{ name: "Bulk", count: 2 }]);
+    expect(await bob.tags.forItem(other.id)).toEqual([]);
   });
 });
