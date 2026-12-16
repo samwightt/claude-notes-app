@@ -8,6 +8,7 @@ vi.mock("../db", () => ({ db }));
 vi.mock("../storage", () => ({ getStorage: () => storage }));
 const hashImage = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const sweepMissingThumbnails = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const purgeInvites = vi.fn<(...args: unknown[]) => Promise<number>>();
 const repairThumbnail = vi.fn<(id: string, userId: string) => Promise<boolean>>();
 
 vi.mock("./thumbnail", async (importOriginal) => ({
@@ -15,6 +16,7 @@ vi.mock("./thumbnail", async (importOriginal) => ({
   generateThumbnail,
 }));
 vi.mock("./hash-image", () => ({ hashImage }));
+vi.mock("../auth/purge-invites", () => ({ purgeInvites }));
 vi.mock("./sweep", () => ({ sweepMissingThumbnails }));
 vi.mock("./queue", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./queue")>()),
@@ -22,7 +24,7 @@ vi.mock("./queue", async (importOriginal) => ({
 }));
 
 const { taskList } = await import("./tasks");
-const { THUMBNAIL_TASK, SWEEP_TASK } = await import("./queue");
+const { THUMBNAIL_TASK, SWEEP_TASK, PURGE_INVITES_TASK } = await import("./queue");
 const { UnprocessableImageError } = await import("./thumbnail");
 const task = taskList[THUMBNAIL_TASK] as (payload: unknown, helpers: unknown) => Promise<void>;
 
@@ -106,5 +108,14 @@ describe("sweep task", () => {
       storage,
       enqueue: repairThumbnail,
     });
+  });
+});
+
+describe("purge invites task", () => {
+  it("purges old invites from the database", async () => {
+    purgeInvites.mockResolvedValue(2);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    await (taskList[PURGE_INVITES_TASK] as (p: unknown, h: unknown) => Promise<void>)({}, {});
+    expect(purgeInvites).toHaveBeenCalledWith(db);
   });
 });

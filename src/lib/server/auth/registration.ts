@@ -68,14 +68,15 @@ export async function resolveNewUser(adapter: DBAdapter, rawContext: string | nu
   return { id: randomUUID(), name };
 }
 
-const firstUserClaim = "first-user";
-
 export async function completeRegistration(
   adapter: DBAdapter,
   user: { id: string; name: string },
   rawContext: string | null | undefined,
 ) {
-  const existing = await adapter.findOne({ model: "user", where: [{ field: "id", value: user.id }] });
+  const existing = await adapter.findOne({
+    model: "user",
+    where: [{ field: "id", value: user.id }],
+  });
   if (existing) return;
 
   const { invite } = parseContext(rawContext);
@@ -96,19 +97,9 @@ export async function completeRegistration(
   });
 
   if (first) {
-    // The fixed token hash is unique, so two concurrent first registrations cannot both commit.
-    const now = new Date();
     await adapter.create({
-      model: "invite",
-      data: {
-        id: randomUUID(),
-        tokenHash: firstUserClaim,
-        createdBy: user.id,
-        createdAt: now,
-        expiresAt: now,
-        usedAt: now,
-        usedBy: user.id,
-      },
+      model: "appSetup",
+      data: { id: 1, firstUserId: user.id, claimedAt: new Date() },
       forceAllowId: true,
     });
     return;

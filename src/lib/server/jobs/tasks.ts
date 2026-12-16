@@ -4,7 +4,14 @@ import { db } from "../db";
 import { getStorage } from "../storage";
 import { generateThumbnail, UnprocessableImageError } from "./thumbnail";
 import { hashImage } from "./hash-image";
-import { HASH_TASK, repairThumbnail, SWEEP_TASK, THUMBNAIL_TASK } from "./queue";
+import { purgeInvites } from "../auth/purge-invites";
+import {
+  HASH_TASK,
+  PURGE_INVITES_TASK,
+  repairThumbnail,
+  SWEEP_TASK,
+  THUMBNAIL_TASK,
+} from "./queue";
 import { sweepMissingThumbnails } from "./sweep";
 
 const thumbnailPayload = v.object({ itemId: v.string(), userId: v.string() });
@@ -30,6 +37,10 @@ export const taskList: TaskList = {
   },
   [SWEEP_TASK]: async () => {
     await sweepMissingThumbnails({ db, storage: getStorage(), enqueue: repairThumbnail });
+  },
+  [PURGE_INVITES_TASK]: async () => {
+    const removed = await purgeInvites(db);
+    if (removed > 0) console.log(`Purged ${removed} old invites`);
   },
   [HASH_TASK]: async (payload) => {
     const parsed = v.safeParse(thumbnailPayload, payload);

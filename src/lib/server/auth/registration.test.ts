@@ -174,26 +174,36 @@ describe("abandoned registrations", () => {
 });
 
 describe("concurrent first registrations", () => {
-  it("records a single-use claim so a second first-user insert violates uniqueness", async () => {
+  it("records the first user in app_setup, not as an invite", async () => {
     const { adapter } = await setup();
     const a = await register(adapter, "A");
-    const claims = await adapter.findMany<{ tokenHash: string; createdBy: string }>({
-      model: "invite",
-    });
-    expect(claims).toEqual([expect.objectContaining({ tokenHash: "first-user", createdBy: a.id })]);
+    expect(await adapter.findMany({ model: "invite" })).toEqual([]);
+    expect(await adapter.findMany({ model: "appSetup" })).toEqual([
+      expect.objectContaining({ id: "1", firstUserId: a.id }),
+    ]);
+  });
+
+  it("rejects a second first-user claim", async () => {
+    const { adapter } = await setup();
+    const a = await register(adapter, "A");
     await expect(
       adapter.create({
-        model: "invite",
-        data: {
-          id: crypto.randomUUID(),
-          tokenHash: "first-user",
-          createdBy: a.id,
-          createdAt: new Date(),
-          expiresAt: new Date(),
-        },
+        model: "appSetup",
+        data: { id: 1, firstUserId: a.id, claimedAt: new Date() },
         forceAllowId: true,
       }),
     ).rejects.toBeInstanceOf(Error);
+  });
+
+  it("rolls back a second first registration that loses the race", async () => {
+    const { adapter } = await setup();
+    const a = await register(adapter, "A");
+    await adapter.delete({ model: "user", where: [{ field: "id", value: a.id }] });
+    const b = await resolveNewUser(adapter, ctx("B"));
+    await expect(
+      adapter.transaction((tx) => completeRegistration(tx as never, b, ctx("B"))),
+    ).rejects.toBeInstanceOf(Error);
+    expect(await userCount(adapter)).toBe(0);
   });
 });
 
@@ -219,7 +229,11 @@ describe("afterRegistration", () => {
   it("creates the first user when a session is requested", async () => {
     const { adapter } = await setup();
     const user = await resolveNewUser(adapter, ctx("Sam"));
-    await afterRegistration({ context: { adapter }, body: { createSession: true } }, user, ctx("Sam"));
+    await afterRegistration(
+      { context: { adapter }, body: { createSession: true } },
+      user,
+      ctx("Sam"),
+    );
     expect(await userCount(adapter)).toBe(1);
   });
 });

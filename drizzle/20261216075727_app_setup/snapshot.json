@@ -1,0 +1,137 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f549a269-d076-4827-8caf-e0098d6d7d96",
+  "prevIds": ["0b82a0d5-b196-433c-a79b-7aeb39b9c4f0"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "app_setup"],
+      "writes": [
+        "s|tbl|public.app_setup",
+        "n|tbl|public.app_setup",
+        "e|tbl|public.app_setup",
+        "n|rel|public.app_setup",
+        "n|type|public.app_setup",
+        "n|rel|public.app_setup_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "app_setup"],
+      "writes": [
+        "s|fk|public.app_setup.app_setup_firstUserId_user_id_fkey",
+        "n|fk|public.app_setup.app_setup_firstUserId_user_id_fkey",
+        "e|fk|public.app_setup.app_setup_firstUserId_user_id_fkey",
+        "n|con|public.app_setup.app_setup_firstUserId_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.app_setup",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.app_setup.firstUserId",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "app_setup",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "app_setup",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "app_setup",
+        "name": "firstUserId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "app_setup",
+        "name": "claimedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "app_setup",
+        "name": "app_setup_firstUserId_user_id_fkey",
+        "nameExplicit": false,
+        "columns": ["firstUserId"],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "app_setup",
+        "name": "app_setup_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "app_setup",
+        "name": "app_setup_singleton",
+        "value": "\"id\" = 1",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
