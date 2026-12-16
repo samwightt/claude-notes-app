@@ -7,7 +7,7 @@
   const copy = $derived(errorCopy(status));
 </script>
 
-<section class="panel" aria-labelledby="error-title">
+<section class="panel" data-centered aria-labelledby="error-title">
   <h1 id="error-title"><span class="status">{status}</span> {copy.title}</h1>
   <div class="body">
     <p class="message">{copy.message}</p>

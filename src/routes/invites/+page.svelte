@@ -20,7 +20,6 @@
 
 <style>
   .panel {
-    max-width: 480px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-surface);

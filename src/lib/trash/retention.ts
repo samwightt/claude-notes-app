@@ -1,4 +1,5 @@
 export const TRASH_RETENTION_DAYS = 14;
+export const LOW_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function trashCutoff(now: Date) {

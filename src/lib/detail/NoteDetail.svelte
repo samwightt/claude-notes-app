@@ -236,7 +236,7 @@
 
   .status {
     color: var(--color-text-muted);
-    font-size: 10px;
+    font-size: var(--font-size-small);
     text-transform: uppercase;
   }
 
