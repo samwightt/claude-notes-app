@@ -32,7 +32,15 @@
   <label>
     {label}
     <!-- svelte-ignore a11y_autofocus -->
-    <input name="name" autocomplete="off" autofocus bind:value={$form.name} />
+    <input
+      name="name"
+      onkeydown={(event) => {
+        if (event.key === "Escape") oncancel();
+      }}
+      autocomplete="off"
+      autofocus
+      bind:value={$form.name}
+    />
   </label>
   <button disabled={busy}>{submitLabel}</button>
   <button type="button" class="plain" onclick={oncancel}>Cancel</button>

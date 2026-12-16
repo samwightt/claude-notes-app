@@ -1,4 +1,4 @@
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { registry } from "#lib/actions/registry.js";
@@ -80,6 +80,23 @@ describe("PasskeySettings add", () => {
     setup([row("p1", "1Password")]);
     registry.dispatch("a");
     await expect.element(page.getByLabelText("Name for the new passkey")).toBeVisible();
+  });
+});
+
+describe("PasskeySettings escape from a form", () => {
+  it("closes the add form with Escape while typing in it", async () => {
+    setup([row("p1", "1Password")]);
+    await page.getByRole("button", { name: "Add passkey" }).click();
+    await page.getByLabelText("Name for the new passkey").fill("Ph");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByLabelText("Name for the new passkey")).not.toBeInTheDocument();
+  });
+
+  it("ignores the a shortcut while another edit is open", async () => {
+    setup([row("p1", "Old"), row("p2", "Other")]);
+    await page.getByRole("button", { name: "Remove Old" }).click();
+    registry.dispatch("a");
+    await expect.element(page.getByLabelText("Name for the new passkey")).not.toBeInTheDocument();
   });
 });
 

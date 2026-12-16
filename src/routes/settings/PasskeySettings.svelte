@@ -58,7 +58,7 @@
       id: "settings.passkey.add",
       label: "Add a passkey",
       keys: ["a"],
-      enabled: () => !adding,
+      enabled: () => !adding && renaming === null && removing === null,
       run: () => (adding = true),
     },
     {
