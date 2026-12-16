@@ -9,13 +9,14 @@
   let { tags, active, query = "" }: Props = $props();
   const params = $derived(new URLSearchParams(query));
   const isActive = (name: string) => active?.toLowerCase() === name.toLowerCase();
+  const shown = $derived(tags.filter((tag) => tag.count > 0 || isActive(tag.name)));
 </script>
 
-{#if tags.length || active}
+{#if shown.length || active}
   <nav aria-label="Filter by tag">
     <span class="label">Tags</span>
     <ul>
-      {#each tags as tag (tag.id)}
+      {#each shown as tag (tag.id)}
         <li>
           <a
             href={isActive(tag.name) ? tagHref(null, params) : tagHref(tag.name, params)}
@@ -76,7 +77,12 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-page);
+    color: var(--color-text);
     text-decoration: none;
+  }
+
+  li a:hover:not(.active) {
+    border-color: var(--color-control-border);
   }
 
   li a .name {
@@ -87,6 +93,8 @@
 
   li a.active {
     border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-page));
+    color: var(--color-accent);
     font-weight: bold;
   }
 
