@@ -4,6 +4,7 @@
   import DetailHeader from "./DetailHeader.svelte";
   import type { DetailData } from "./types.js";
   import Filmstrip from "./Filmstrip.svelte";
+  import ItemHistory from "./ItemHistory.svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
@@ -103,7 +104,9 @@
         <dt>Size</dt>
         <dd>{formatBytes(item.sizeBytes)}</dd>
       {/if}
-    </dl></aside>
+    </dl>
+      <ItemHistory events={data.events} />
+    </aside>
   </div>
 </section>
 

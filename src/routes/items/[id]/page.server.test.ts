@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { createTestUser, imageFile } from "../../../lib/server/db/test-helpers";
 import { items } from "../../../lib/server/db/schema";
+import { library } from "../../../lib/server/library";
 
 vi.mock("../../../lib/server/db", async () => {
   const { createTestDb } = await import("../../../lib/server/db/test-helpers");
@@ -99,6 +100,28 @@ describe("/items/[id] load", () => {
       olderId: null,
       boardPage: 2,
     });
+  });
+
+  it("loads an image's history, oldest first, and only for its owner", async () => {
+    const events = library(db as never, "alice").events;
+    await events.record(
+      ids[5],
+      { kind: "uploaded", source: "user" },
+      new Date(Date.UTC(2026, 0, 1)),
+    );
+    await events.record(
+      ids[5],
+      { kind: "thumbnail_failed", source: "generate-thumbnail", message: "bad" },
+      new Date(Date.UTC(2026, 0, 2)),
+    );
+    const result = (await run("alice", ids[5])) as unknown as {
+      events: { kind: string; message: string | null }[];
+    };
+    expect(result.events.map((e) => [e.kind, e.message])).toEqual([
+      ["uploaded", null],
+      ["thumbnail_failed", "bad"],
+    ]);
+    await expect(run("bob", ids[5])).rejects.toMatchObject({ status: 404 });
   });
 
   it("404s for another user's note", async () => {

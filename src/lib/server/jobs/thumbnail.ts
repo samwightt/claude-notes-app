@@ -5,7 +5,8 @@ import {
   type ImageJobDeps,
 } from "../images/loader";
 import { needsDisplayCopy, prepareImage } from "../images/decode";
-import { clearFailure, ORIGINAL_MISSING, recordFailure } from "./failures";
+import { library } from "../library";
+import { clearFailure, eventSources, ORIGINAL_MISSING, recordFailure } from "./failures";
 import { displayKey, thumbnailKey } from "../storage/keys";
 
 export const THUMBNAIL_SIZE = 480;
@@ -49,5 +50,9 @@ export async function generateThumbnail(
   if (display) await storage.put(displayKey(storageKey), display, "image/webp");
   await storage.put(thumbnailKey(storageKey), thumbnail, "image/webp");
   if (item.thumbnailError || item.thumbnailRepairs > 0) await clearFailure(db, "thumbnail", item);
+  await library(db, userId).events.record(item.id, {
+    kind: "thumbnail_made",
+    source: eventSources.thumbnail,
+  });
   return true;
 }

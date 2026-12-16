@@ -13,8 +13,11 @@ export type DetailItem = {
   cameraModel: string | null;
 };
 
+import type { HistoryEvent } from "../item-events";
+
 export type DetailData = {
   item: DetailItem;
+  events: HistoryEvent[];
   newerId: string | null;
   olderId: string | null;
   strip: string[];

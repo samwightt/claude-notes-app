@@ -3,7 +3,7 @@ import { items } from "../db/schema";
 import { library } from "../library";
 import { prepareImage } from "../images/decode";
 import type { OcrClient } from "../ocr";
-import { ORIGINAL_MISSING, recordFailure } from "./failures";
+import { eventSources, ORIGINAL_MISSING, recordFailure } from "./failures";
 import {
   loadOriginal,
   readAll,
@@ -52,5 +52,6 @@ export async function recognizeItemText(
     .update(items)
     .set({ ocrText: text, ocrAt: new Date(), ocrError: null, ocrErrorAt: null, ocrRepairs: 0 })
     .where(owned.items.owned(eq(items.id, itemId)));
+  await owned.events.record(itemId, { kind: "ocr_done", source: eventSources.ocr });
   return true;
 }

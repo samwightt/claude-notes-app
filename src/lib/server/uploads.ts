@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { getConfig } from "./config";
+import { USER_SOURCE } from "../item-events";
 import { library } from "./library";
 import { items } from "./db/schema";
 import { appendToGroup, GroupError } from "./groups";
@@ -110,6 +111,7 @@ export async function saveImageUpload({
       fileLastModified,
       ...metadata,
     });
+    await owned.events.record(row.id, { kind: "uploaded", source: USER_SOURCE }).catch(() => {});
     const exactDuplicates = await findExactDuplicates(db, contentSha256, {
       excludeId: row.id,
       scope: owned.items.owned(owned.items.live),

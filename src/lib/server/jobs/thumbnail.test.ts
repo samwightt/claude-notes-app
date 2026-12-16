@@ -8,6 +8,7 @@ import { serveItemImage } from "../items/serve";
 import { createMemoryStorage } from "../storage/test-helpers";
 import { displayKey, thumbnailKey } from "../storage/keys";
 import { UnprocessableImageError } from "../images/loader";
+import { library } from "../library";
 import { generateThumbnail, THUMBNAIL_SIZE } from "./thumbnail";
 
 async function fixture(width: number, height: number) {
@@ -35,6 +36,29 @@ async function setup(width = 1600, height = 900) {
 async function bytes(response: Response) {
   return new Uint8Array(await response.arrayBuffer());
 }
+
+describe("generateThumbnail history", () => {
+  it("records a thumbnail event for the task", async () => {
+    const { db, storage, item, userId } = await setup();
+    await generateThumbnail(item.id, userId, { db, storage });
+    const events = await library(db, userId).events.list(item.id);
+    expect(events.map((e) => [e.kind, e.source])).toEqual([
+      ["thumbnail_made", "generate-thumbnail"],
+    ]);
+  });
+
+  it("records a failure with its reason when the image cannot be decoded", async () => {
+    const { db, storage, item, userId } = await setup();
+    await storage.put("images/a.png", new Uint8Array([1, 2, 3]), "image/png");
+    await expect(generateThumbnail(item.id, userId, { db, storage })).rejects.toBeInstanceOf(
+      UnprocessableImageError,
+    );
+    const events = await library(db, userId).events.list(item.id);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ kind: "thumbnail_failed", source: "generate-thumbnail" });
+    expect(events[0].message).toBeTruthy();
+  });
+});
 
 describe("generateThumbnail", () => {
   it("stores a downscaled webp next to the original", async () => {

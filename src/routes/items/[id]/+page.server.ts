@@ -8,7 +8,7 @@ import { PAGE_SIZE } from "../../../lib/grid/pagination";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, params }) => {
-  const { items } = library(db, requireUser(locals.user).id);
+  const { items, events } = library(db, requireUser(locals.user).id);
   const item = await items.find(params.id);
   if (
     (item?.kind !== "image" && item?.kind !== "note" && item?.kind !== "link") ||
@@ -55,6 +55,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     };
   }
   const strip = await items.imageStrip(item.id);
+  const history = await events.list(item.id);
   return {
     kind: "image" as const,
     item: {
@@ -71,6 +72,13 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       cameraMake: item.cameraMake,
       cameraModel: item.cameraModel,
     },
+    events: history.map(({ id, kind, source, message, createdAt }) => ({
+      id,
+      kind,
+      source,
+      message,
+      createdAt,
+    })),
     newerId,
     olderId,
     strip,

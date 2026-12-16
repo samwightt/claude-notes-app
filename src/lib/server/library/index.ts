@@ -13,12 +13,14 @@ import {
   type SQL,
 } from "drizzle-orm";
 import * as v from "valibot";
-import type { Database } from "../db/types";
+import type { Executor } from "../db/types";
 import { DEFAULT_THEME, type Theme } from "../../theme";
-import { items, tags, userSettings } from "../db/schema";
+import { itemEvents, items, tags, userSettings } from "../db/schema";
+import type { ItemEventKind } from "../../item-events";
 import type { DateFilter } from "../../grid/date-filter";
 
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
+type NewEvent = { kind: ItemEventKind; source: string; message?: string | null };
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
 
 const uuid = v.pipe(v.string(), v.uuid());
@@ -50,7 +52,7 @@ function dateOrder({ field, sort }: DateFilter) {
   ];
 }
 
-export function library(db: Database, userId: string) {
+export function library(db: Executor, userId: string) {
   if (!userId) throw new Error("A library needs a user id");
   const live = isNull(items.deletedAt);
   return {
@@ -232,6 +234,29 @@ export function library(db: Database, userId: string) {
           .values({ ...values, userId })
           .returning();
         return row;
+      },
+    },
+    events: {
+      async record(itemId: string, event: NewEvent, at?: Date) {
+        if (!v.is(uuid, itemId)) return false;
+        const [item] = await db
+          .select({ id: items.id })
+          .from(items)
+          .where(and(eq(items.userId, userId), eq(items.id, itemId)))
+          .limit(1);
+        if (!item) return false;
+        await db
+          .insert(itemEvents)
+          .values({ message: null, ...event, createdAt: at, userId, itemId });
+        return true;
+      },
+      list(itemId: string) {
+        if (!v.is(uuid, itemId)) return Promise.resolve([]);
+        return db
+          .select()
+          .from(itemEvents)
+          .where(and(eq(itemEvents.userId, userId), eq(itemEvents.itemId, itemId)))
+          .orderBy(asc(itemEvents.createdAt), asc(itemEvents.id));
       },
     },
     settings: {
