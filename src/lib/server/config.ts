@@ -47,8 +47,11 @@ const bodySizeLimit = v.pipe(
   ),
 );
 
-const envSchema = v.object({
+const databaseEntries = {
   DATABASE_URL: url("DATABASE_URL", ["postgres:", "postgresql:"]),
+};
+
+const workerEntries = {
   S3_ENDPOINT: url("S3_ENDPOINT", ["http:", "https:"]),
   S3_ACCESS_KEY: required("S3_ACCESS_KEY"),
   S3_SECRET_KEY: required("S3_SECRET_KEY"),
@@ -63,12 +66,19 @@ const envSchema = v.object({
     ),
     String(DEFAULT_DUPLICATE_DISTANCE),
   ),
+};
+
+const webEntries = {
   BETTER_AUTH_SECRET: required("BETTER_AUTH_SECRET"),
   ORIGIN: url("ORIGIN", ["http:", "https:"]),
   PASSKEY_RP_ID: required("PASSKEY_RP_ID"),
   UPLOAD_MAX_BYTES: v.optional(positiveInt("UPLOAD_MAX_BYTES"), String(DEFAULT_UPLOAD_MAX_BYTES)),
   BODY_SIZE_LIMIT: bodySizeLimit,
-});
+};
+
+const databaseSchema = v.object(databaseEntries);
+const workerSchema = v.object({ ...databaseEntries, ...workerEntries });
+const envSchema = v.object({ ...databaseEntries, ...workerEntries, ...webEntries });
 
 export interface S3Config {
   endpoint: string;
@@ -77,11 +87,17 @@ export interface S3Config {
   bucket: string;
 }
 
-export interface Config {
+export interface DatabaseConfig {
   databaseUrl: string;
+}
+
+export interface WorkerConfig extends DatabaseConfig {
   s3: S3Config;
   ocrUrl: string | undefined;
   duplicateMaxDistance: number;
+}
+
+export interface Config extends WorkerConfig {
   auth: { secret: string; origin: string; passkeyRpId: string };
   uploadMaxBytes: number;
   bodySizeLimit: number;
@@ -96,6 +112,37 @@ export class ConfigError extends Error {
 
 export interface ParseOptions {
   allowInsecureSecret?: boolean;
+}
+
+function safeParse<TSchema extends v.GenericSchema>(
+  schema: TSchema,
+  env: Record<string, string | undefined>,
+) {
+  const result = v.safeParse(schema, env, { abortPipeEarly: true });
+  if (!result.success) throw new ConfigError(result.issues.map((issue) => issue.message));
+  return result.output;
+}
+
+export function parseDatabaseConfig(env: Record<string, string | undefined>): DatabaseConfig {
+  return { databaseUrl: safeParse(databaseSchema, env).DATABASE_URL };
+}
+
+function toWorkerConfig(e: v.InferOutput<typeof workerSchema>): WorkerConfig {
+  return {
+    databaseUrl: e.DATABASE_URL,
+    s3: {
+      endpoint: e.S3_ENDPOINT,
+      accessKey: e.S3_ACCESS_KEY,
+      secretKey: e.S3_SECRET_KEY,
+      bucket: e.S3_BUCKET,
+    },
+    ocrUrl: e.OCR_URL,
+    duplicateMaxDistance: e.DUPLICATE_MAX_DISTANCE,
+  };
+}
+
+export function parseWorkerConfig(env: Record<string, string | undefined>): WorkerConfig {
+  return toWorkerConfig(safeParse(workerSchema, env));
 }
 
 export function parseConfig(
@@ -128,15 +175,7 @@ export function parseConfig(
   if (problems.length > 0 || !result.success) throw new ConfigError(problems);
   const e = result.output;
   return {
-    databaseUrl: e.DATABASE_URL,
-    s3: {
-      endpoint: e.S3_ENDPOINT,
-      accessKey: e.S3_ACCESS_KEY,
-      secretKey: e.S3_SECRET_KEY,
-      bucket: e.S3_BUCKET,
-    },
-    ocrUrl: e.OCR_URL,
-    duplicateMaxDistance: e.DUPLICATE_MAX_DISTANCE,
+    ...toWorkerConfig(e),
     auth: { secret: e.BETTER_AUTH_SECRET, origin: e.ORIGIN, passkeyRpId: e.PASSKEY_RP_ID },
     uploadMaxBytes: e.UPLOAD_MAX_BYTES,
     bodySizeLimit: e.BODY_SIZE_LIMIT,
@@ -144,12 +183,26 @@ export function parseConfig(
 }
 
 let cached: Config | undefined;
+let cachedWorker: WorkerConfig | undefined;
+let cachedDatabase: DatabaseConfig | undefined;
 
 export function getConfig(): Config {
   cached ??= parseConfig(process.env, { allowInsecureSecret: process.env.NODE_ENV === "test" });
   return cached;
 }
 
+export function getWorkerConfig(): WorkerConfig {
+  cachedWorker ??= parseWorkerConfig(process.env);
+  return cachedWorker;
+}
+
+export function getDatabaseConfig(): DatabaseConfig {
+  cachedDatabase ??= parseDatabaseConfig(process.env);
+  return cachedDatabase;
+}
+
 export function resetConfig() {
   cached = undefined;
+  cachedWorker = undefined;
+  cachedDatabase = undefined;
 }

@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, ne, type SQL } from "drizzle-orm";
-import { DEFAULT_DUPLICATE_DISTANCE, getConfig } from "../config";
+import { DEFAULT_DUPLICATE_DISTANCE, getWorkerConfig } from "../config";
 import { items } from "../db/schema";
 import type { Database } from "../db/types";
 import { hammingDistance } from "./hash";
@@ -8,7 +8,7 @@ export { DEFAULT_DUPLICATE_DISTANCE };
 export const MAX_DUPLICATE_DISTANCE = 64;
 
 export function duplicateDistance() {
-  return getConfig().duplicateMaxDistance;
+  return getWorkerConfig().duplicateMaxDistance;
 }
 
 export interface DuplicateMatch {
