@@ -390,3 +390,18 @@ describe("typing guard", () => {
     ]);
   });
 });
+
+describe("registry find", () => {
+  it("returns a registered action by id even when it is disabled", () => {
+    const registry = createRegistry();
+    registry.register({
+      id: "x.one",
+      label: "One",
+      keys: ["1"],
+      run: () => {},
+      enabled: () => false,
+    });
+    expect(registry.find("x.one")?.label).toBe("One");
+    expect(registry.find("x.two")).toBeUndefined();
+  });
+});

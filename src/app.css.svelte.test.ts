@@ -81,7 +81,7 @@ describe("shared button states", () => {
     expect(getComputedStyle(button).filter).toBe("none");
     button.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
     await userEvent.hover(button);
-    expect(getComputedStyle(button).filter).toContain("brightness(1.12)");
+    await expect.poll(() => getComputedStyle(button).filter).toContain("brightness(1.12)");
   });
 
   it("styles links with the button class like buttons", () => {

@@ -9,7 +9,10 @@ import {
   hashToken,
   inviteTtlMs,
   inviteFromHeaders,
+  inviteStatus,
   isSignupOpen,
+  listInvites,
+  revokeInvite,
   parseContext,
   resolveNewUser,
 } from "./registration";
@@ -288,5 +291,104 @@ describe("afterRegistration for existing users", () => {
       afterRegistration({ context: { adapter }, body: {} }, alice, undefined),
     ).resolves.toBeUndefined();
     expect(await userCount(adapter)).toBe(1);
+  });
+});
+
+describe("invite management", () => {
+  async function withOwner() {
+    const { adapter } = await setup();
+    const owner = await register(adapter, "Owner");
+    return { adapter, owner };
+  }
+
+  it("moves an invite through pending, used, expired and revoked", async () => {
+    const { adapter, owner } = await withOwner();
+    const used = await createInvite(adapter, owner.id);
+    const expiring = await createInvite(
+      adapter,
+      owner.id,
+      new Date(Date.now() - inviteTtlMs - 1000),
+    );
+    const revoked = await createInvite(adapter, owner.id);
+    const pending = await createInvite(adapter, owner.id);
+    const invitee = await register(adapter, "Robin", used.token);
+
+    const [usedRow, expiredRow, revokedRow, pendingRow] = await Promise.all(
+      [used, expiring, revoked, pending].map(
+        async (invite) =>
+          (await adapter.findOne<{ id: string }>({
+            model: "invite",
+            where: [{ field: "tokenHash", value: hashToken(invite.token) }],
+          }))!,
+      ),
+    );
+    await revokeInvite(adapter, owner.id, revokedRow.id);
+
+    const byId = new Map((await listInvites(adapter, owner.id)).map((row) => [row.id, row]));
+    expect(byId.get(pendingRow.id)?.status).toBe("pending");
+    expect(byId.get(usedRow.id)).toMatchObject({ status: "used", usedByName: "Robin" });
+    expect(byId.get(expiredRow.id)?.status).toBe("expired");
+    expect(byId.get(revokedRow.id)?.status).toBe("revoked");
+    expect(invitee.name).toBe("Robin");
+  });
+
+  it("stops a revoked link from working with the closed-signup message", async () => {
+    const { adapter, owner } = await withOwner();
+    const { token } = await createInvite(adapter, owner.id);
+    const [row] = await listInvites(adapter, owner.id);
+    expect(await isSignupOpen(adapter, token)).toBe(true);
+    await revokeInvite(adapter, owner.id, row.id);
+    expect(await isSignupOpen(adapter, token)).toBe(false);
+    await expect(resolveNewUser(adapter, ctx("Late"), token)).rejects.toMatchObject({
+      body: { message: "Signup is closed. Ask an existing user for an invite link." },
+    });
+  });
+
+  it("revokes idempotently and never touches a used invite", async () => {
+    const { adapter, owner } = await withOwner();
+    const { token } = await createInvite(adapter, owner.id);
+    await register(adapter, "Robin", token);
+    const [row] = await listInvites(adapter, owner.id);
+    expect(await revokeInvite(adapter, owner.id, row.id)).toBe("ok");
+    expect((await listInvites(adapter, owner.id))[0].status).toBe("used");
+
+    await createInvite(adapter, owner.id);
+    const pending = (await listInvites(adapter, owner.id)).find((r) => r.status === "pending")!;
+    await revokeInvite(adapter, owner.id, pending.id);
+    const first = await adapter.findOne<{ revokedAt: Date }>({
+      model: "invite",
+      where: [{ field: "id", value: pending.id }],
+    });
+    expect(await revokeInvite(adapter, owner.id, pending.id)).toBe("ok");
+    const second = await adapter.findOne<{ revokedAt: Date }>({
+      model: "invite",
+      where: [{ field: "id", value: pending.id }],
+    });
+    expect(second!.revokedAt).toEqual(first!.revokedAt);
+  });
+
+  it("does not let another user list or revoke someone else's invite", async () => {
+    const { adapter, owner } = await withOwner();
+    const { token } = await createInvite(adapter, owner.id);
+    const other = await register(adapter, "Other", (await createInvite(adapter, owner.id)).token);
+    const [row] = (await listInvites(adapter, owner.id)).filter((r) => r.status === "pending");
+    expect(await listInvites(adapter, other.id)).toEqual([]);
+    expect(await revokeInvite(adapter, other.id, row.id)).toBe("missing");
+    expect(await isSignupOpen(adapter, token)).toBe(true);
+  });
+
+  it("reports status from timestamps", () => {
+    const base = {
+      id: "i",
+      createdAt: new Date(0),
+      expiresAt: new Date(1000),
+      usedAt: null,
+      usedBy: null,
+      revokedAt: null,
+    };
+    expect(inviteStatus(base, new Date(500))).toBe("pending");
+    expect(inviteStatus(base, new Date(2000))).toBe("expired");
+    expect(inviteStatus({ ...base, revokedAt: new Date(1) }, new Date(500))).toBe("revoked");
+    expect(inviteStatus({ ...base, usedAt: new Date(1), revokedAt: new Date(2) })).toBe("used");
   });
 });

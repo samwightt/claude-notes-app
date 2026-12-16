@@ -4,6 +4,7 @@ import {
   count,
   desc,
   eq,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -15,6 +16,7 @@ import * as v from "valibot";
 import type { Database } from "../db/types";
 import { DEFAULT_THEME, type Theme } from "../../theme";
 import { items, shortcutOverrides, tags, userSettings } from "../db/schema";
+import type { DateFilter } from "../../grid/date-filter";
 
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
@@ -23,6 +25,30 @@ const uuid = v.pipe(v.string(), v.uuid());
 const boardKinds = inArray(items.kind, ["image", "note", "link"]);
 const detailKinds = inArray(items.kind, ["image", "note"]);
 const trashKinds = inArray(items.kind, ["image", "note"]);
+
+const dateColumns = {
+  uploaded: items.createdAt,
+  changed: items.updatedAt,
+  taken: items.capturedAt,
+} as const;
+
+function dateConditions({ field, from, to }: DateFilter) {
+  const column = dateColumns[field];
+  const range = [from && gte(column, from), to && lt(column, to)].filter((c) => !!c);
+  if (field !== "taken" || range.length === 0) return range;
+  return [...range, eq(items.kind, "image"), isNotNull(column)];
+}
+
+function dateOrder({ field, sort }: DateFilter) {
+  const column = dateColumns[field];
+  const direction = sort === "oldest" ? asc : desc;
+  return [
+    field === "taken"
+      ? sql`${column} ${sql.raw(direction === asc ? "asc" : "desc")} nulls last`
+      : direction(column),
+    direction(items.id),
+  ];
+}
 
 export function library(db: Database, userId: string) {
   if (!userId) throw new Error("A library needs a user id");
@@ -65,11 +91,18 @@ export function library(db: Database, userId: string) {
             ),
           )
           .orderBy(desc(items.createdAt), desc(items.id)),
-      async countBoard() {
+      async countBoard(filter?: DateFilter) {
         const rows = await db
           .select({ kind: items.kind, total: count() })
           .from(items)
-          .where(and(eq(items.userId, userId), boardKinds, live))
+          .where(
+            and(
+              eq(items.userId, userId),
+              boardKinds,
+              live,
+              ...(filter ? dateConditions(filter) : []),
+            ),
+          )
           .groupBy(items.kind);
         const totalOf = (kind: string) => rows.find((row) => row.kind === kind)?.total ?? 0;
         const images = totalOf("image");
@@ -77,12 +110,27 @@ export function library(db: Database, userId: string) {
         const links = totalOf("link");
         return { images, notes, links, total: images + notes + links };
       },
-      listBoard: ({ limit, offset }: { limit: number; offset: number }) =>
+      listBoard: ({
+        limit,
+        offset,
+        filter,
+      }: {
+        limit: number;
+        offset: number;
+        filter?: DateFilter;
+      }) =>
         db
           .select()
           .from(items)
-          .where(and(eq(items.userId, userId), boardKinds, live))
-          .orderBy(desc(items.createdAt), desc(items.id))
+          .where(
+            and(
+              eq(items.userId, userId),
+              boardKinds,
+              live,
+              ...(filter ? dateConditions(filter) : []),
+            ),
+          )
+          .orderBy(...(filter ? dateOrder(filter) : [desc(items.createdAt), desc(items.id)]))
           .limit(limit)
           .offset(offset),
       async neighbours(id: string) {

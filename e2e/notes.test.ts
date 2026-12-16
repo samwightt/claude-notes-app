@@ -81,3 +81,17 @@ test("steps between notes with the toolbar and arrow keys", async ({ page }) => 
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("heading", { name: "Second note" })).toBeVisible();
 });
+
+test("pasting text on the board creates a note", async ({ page }) => {
+  await addAuthenticator(page);
+  await createAccount(page, "Sam");
+
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "Pasted idea\nsecond line");
+    document.body.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  });
+  await expect(page.getByRole("link", { name: "Pasted idea" })).toBeVisible();
+});

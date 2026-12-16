@@ -41,3 +41,39 @@ describe("motion tokens", () => {
     expect(motionFly(el).duration).toBe(0);
   });
 });
+
+describe("control transitions", () => {
+  const durationsMs = (el: Element) =>
+    getComputedStyle(el)
+      .transitionDuration.split(",")
+      .map((d) => parseFloat(d) * 1000);
+
+  const mount = (html: string) => {
+    const host = document.createElement("div");
+    host.innerHTML = html;
+    document.body.append(host);
+    return host;
+  };
+
+  it("ease buttons, links styled as buttons and inputs through the duration token", () => {
+    const host = mount(
+      `<button>Go</button><a class="button" href="/">Go</a><input /><textarea></textarea><select></select>`,
+    );
+    for (const el of host.children) {
+      for (const d of durationsMs(el)) expect(d).toBe(100);
+      expect(getComputedStyle(el).transitionTimingFunction).toContain("cubic-bezier(0.2, 0, 0, 1)");
+    }
+    expect(getComputedStyle(host.querySelector("button")!).transitionProperty).toContain("filter");
+    expect(getComputedStyle(host.querySelector("button")!).transitionProperty).toContain(
+      "box-shadow",
+    );
+    host.remove();
+  });
+
+  it("collapse to 0 under prefers-reduced-motion", async () => {
+    const host = mount(`<button>Go</button><input />`);
+    await emulateReducedMotion("reduce");
+    for (const el of host.children) for (const d of durationsMs(el)) expect(d).toBe(0);
+    host.remove();
+  });
+});

@@ -81,6 +81,19 @@ describe("/ load", () => {
     expect(await run("carol")).toMatchObject({ page: 1, pages: 1, total: 0, items: [] });
   });
 
+  it("filters and sorts by date from the URL, keeping the filter on redirects", async () => {
+    const data = await run("alice", "?from=2025-01-01&to=2025-01-01&sort=oldest");
+    expect(data).toMatchObject({ total: 1, items: [{ name: "hi there" }] });
+    await expect(run("alice", "?from=2025-01-01&to=2025-01-01&page=4")).rejects.toMatchObject({
+      status: 303,
+      location: "/?from=2025-01-01&to=2025-01-01",
+    });
+  });
+
+  it("ignores invalid date params instead of failing", async () => {
+    expect((await run("alice", "?field=x&from=2026-02-31&to=nope&tz=abc")).total).toBe(62);
+  });
+
   it("only shows the signed-in user's images", async () => {
     const data = await run("bob");
     expect(data.items.map((item) => item.name)).toEqual(["bob.png"]);

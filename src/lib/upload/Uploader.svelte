@@ -6,6 +6,7 @@
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { isTypingTarget } from "#lib/actions/registry.js";
   import { saveLinkRequest, type SaveLinkResult } from "#lib/links/client.js";
+  import { saveNoteRequest, type SaveNoteResult } from "#lib/notes/client.js";
   import { urlFromTransfer } from "#lib/link-url.js";
   import { toasts as sharedToasts } from "#lib/toast/toasts.svelte.js";
   import {
@@ -26,6 +27,7 @@
     toolbar?: boolean;
     children?: Snippet;
     save?: (url: string) => Promise<SaveLinkResult>;
+    saveNote?: (body: string) => Promise<SaveNoteResult>;
     toasts?: Pick<typeof sharedToasts, "success" | "error">;
   };
   let {
@@ -34,10 +36,18 @@
     toolbar = true,
     children,
     save = saveLinkRequest,
+    saveNote = saveNoteRequest,
     toasts = sharedToasts,
   }: Props = $props();
 
   let internalDrag = false;
+
+  async function saveText(body: string) {
+    const result = await saveNote(body);
+    if (!result.ok) return toasts.error(result.error);
+    toasts.success("Note saved");
+    await invalidateAll().catch(() => undefined);
+  }
 
   async function saveUrl(url: string) {
     const result = await save(url);
@@ -67,9 +77,15 @@
       return;
     }
     const url = urlFromTransfer(event.clipboardData);
-    if (!url) return;
+    if (url) {
+      event.preventDefault();
+      void saveUrl(url);
+      return;
+    }
+    const text = event.clipboardData?.getData("text/plain") ?? "";
+    if (text.trim() === "") return;
     event.preventDefault();
-    void saveUrl(url);
+    void saveText(text);
   }
 
   function hasUrl(transfer: DataTransfer | null, target: EventTarget | null) {
