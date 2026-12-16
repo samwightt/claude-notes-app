@@ -1,8 +1,9 @@
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import "../../app.css";
 import { emulatePointer, touchTarget } from "../../test/pointer";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
+import { handleKeydown, registry } from "#lib/actions/registry.js";
 
 vi.mock("$app/navigation", () => ({
   invalidateAll: vi.fn<() => Promise<void>>(),
@@ -31,149 +32,187 @@ const usage = {
 };
 const themeForm = { id: "t", valid: true, posted: false, errors: {}, data: { theme: "device" } };
 
+const defaults = { themeForm, passkeys, password, activity: [], usage };
+const view = (overrides: Record<string, unknown> = {}) =>
+  render(SettingsPage, { data: { ...defaults, ...overrides } as never });
+const nav = () => page.getByRole("navigation", { name: "Settings sections" });
+const tab = (name: string) => nav().getByRole("tab", { name });
+const choose = (name: string) => tab(name).click();
+
 describe("settings page", () => {
-  it("has a heading and one labelled region per section", async () => {
-    render(SettingsPage, { data: { themeForm, passkeys, password, activity: [], usage } as never });
+  const onKeydown = (event: KeyboardEvent) => handleKeydown(registry, event);
+  beforeAll(() => window.addEventListener("keydown", onKeydown));
+  afterAll(() => window.removeEventListener("keydown", onKeydown));
+
+  afterEach(async () => {
+    history.replaceState(null, "", location.pathname);
+    await emulatePointer("fine");
+  });
+
+  it("has a heading and shows only the Appearance section first", async () => {
+    view();
     await expect.element(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
     await expect.element(page.getByRole("region", { name: "Appearance" })).toBeVisible();
-    await expect.element(page.getByRole("region", { name: "Passkeys" })).toBeVisible();
+    await expect.element(page.getByRole("region", { name: "Passkeys" })).not.toBeInTheDocument();
   });
 
   it("puts the theme control in the Appearance section", async () => {
-    render(SettingsPage, { data: { themeForm, passkeys, password, activity: [], usage } as never });
+    view();
     const appearance = page.getByRole("region", { name: "Appearance" });
     await expect.element(appearance.getByRole("radio", { name: "Device" })).toBeChecked();
   });
 
-  it("links the section navigation to each section", async () => {
-    render(SettingsPage, { data: { themeForm, passkeys, password, activity: [], usage } as never });
-    const nav = page.getByRole("navigation", { name: "Settings sections" });
-    await expect
-      .element(nav.getByRole("link", { name: "Appearance" }))
-      .toHaveAttribute("href", "#appearance");
-    await expect
-      .element(nav.getByRole("link", { name: "Passkeys" }))
-      .toHaveAttribute("href", "#passkeys");
-  });
-
   it("lists the passkeys inside the Passkeys section", async () => {
-    render(SettingsPage, { data: { themeForm, passkeys, password, activity: [], usage } as never });
+    view();
+    await choose("Passkeys");
     await expect
       .element(page.getByRole("region", { name: "Passkeys" }).getByText("1Password").first())
       .toBeVisible();
   });
 
   it("shows a Password section when password sign-in is on", async () => {
-    render(SettingsPage, { data: { themeForm, passkeys, password, activity: [], usage } as never });
+    view();
+    await choose("Password");
     await expect.element(page.getByRole("region", { name: "Password" })).toBeVisible();
-    await expect
-      .element(
-        page
-          .getByRole("navigation", { name: "Settings sections" })
-          .getByRole("link", { name: "Password" }),
-      )
-      .toHaveAttribute("href", "#password");
   });
 
-  it("hides the Password section when password sign-in is off", async () => {
-    render(SettingsPage, {
-      data: {
-        themeForm,
-        passkeys,
-        password: { ...password, enabled: false },
-        activity: [],
-        usage,
-      } as never,
-    });
-    await expect.element(page.getByRole("region", { name: "Password" })).not.toBeInTheDocument();
+  it("hides the Password tab when password sign-in is off", async () => {
+    view({ password: { ...password, enabled: false } });
+    await expect.element(tab("Password")).not.toBeInTheDocument();
   });
 
   it("allows removing the last passkey once a password exists", async () => {
-    render(SettingsPage, {
-      data: {
-        themeForm,
-        passkeys,
-        password: { enabled: true, username: "sam", hasPassword: true },
-        activity: [],
-        usage,
-      } as never,
-    });
+    view({ password: { enabled: true, username: "sam", hasPassword: true } });
+    await choose("Passkeys");
     await expect.element(page.getByRole("button", { name: "Remove 1Password" })).toBeEnabled();
   });
 
-  it("links to the background job status page", async () => {
-    render(SettingsPage, { data: { themeForm, passkeys, password, activity: [], usage } as never });
+  it("links to the background job status page from Storage", async () => {
+    view();
+    await choose("Storage");
     await expect
       .element(page.getByRole("link", { name: "Background job status" }))
       .toHaveAttribute("href", "/settings/status");
   });
 
-  describe("section navigation", () => {
-    const view = () =>
-      render(SettingsPage, {
-        data: { themeForm, passkeys, password, activity: [], usage } as never,
-      });
-    const nav = () => page.getByRole("navigation", { name: "Settings sections" });
+  it("opens the Other devices tab when a sign-in link was just created", async () => {
+    render(SettingsPage, {
+      data: { ...defaults, deviceLinks: [] } as never,
+      form: {
+        deviceLink: { url: "https://example.test/link", expiresAt: "2026-12-17T00:00:00Z" },
+      } as never,
+    });
+    await expect.element(page.getByRole("region", { name: "Other devices" }).last()).toBeVisible();
+  });
 
-    afterEach(async () => {
-      history.replaceState(null, "", location.pathname);
-      await emulatePointer("fine");
+  describe("tabs", () => {
+    it("shows exactly the selected section and keeps tab and content in agreement", async () => {
+      view();
+      await expect.element(tab("Appearance")).toHaveAttribute("aria-selected", "true");
+      await choose("Passkeys");
+      await expect.element(tab("Passkeys")).toHaveAttribute("aria-selected", "true");
+      await expect.element(tab("Appearance")).toHaveAttribute("aria-selected", "false");
+      await expect.element(page.getByRole("region", { name: "Passkeys" })).toBeVisible();
+      await expect
+        .element(page.getByRole("region", { name: "Appearance" }))
+        .not.toBeInTheDocument();
+      expect(location.hash).toBe("#passkeys");
     });
 
-    it("marks the first section as current and moves the mark when a link is chosen", async () => {
+    it("opens the tab named in the address", async () => {
+      history.replaceState(null, "", "#activity");
       view();
-      await expect
-        .element(nav().getByRole("link", { name: "Appearance" }))
-        .toHaveAttribute("aria-current", "location");
-      await expect
-        .element(nav().getByRole("link", { name: "Passkeys" }))
-        .not.toHaveAttribute("aria-current");
-      await nav().getByRole("link", { name: "Passkeys" }).click();
-      await expect
-        .element(nav().getByRole("link", { name: "Passkeys" }))
-        .toHaveAttribute("aria-current", "location");
-      await expect
-        .element(nav().getByRole("link", { name: "Appearance" }))
-        .not.toHaveAttribute("aria-current");
+      await expect.element(tab("Sign-in activity")).toHaveAttribute("aria-selected", "true");
+      await expect.element(page.getByRole("region", { name: "Sign-in activity" })).toBeVisible();
     });
 
-    it("follows the address hash", async () => {
+    it("follows the address hash when it changes", async () => {
       view();
-      location.hash = "#activity";
-      await expect
-        .element(nav().getByRole("link", { name: "Sign-in activity" }))
-        .toHaveAttribute("aria-current", "location");
+      location.hash = "#storage";
+      await expect.element(tab("Storage")).toHaveAttribute("aria-selected", "true");
     });
 
-    it("styles links as tabs, not underlined hyperlinks, with a visible current state", async () => {
+    it("moves between tabs with the arrow and vim keys, wrapping at the ends", async () => {
       view();
-      const current = nav().getByRole("link", { name: "Appearance" }).element();
-      const other = nav().getByRole("link", { name: "Passkeys" }).element();
-      expect(getComputedStyle(other).textDecorationLine).toBe("none");
-      expect(getComputedStyle(current).fontWeight).toBe("700");
+      await userEvent.keyboard("{ArrowRight}");
+      await expect.element(tab("Keyboard")).toHaveAttribute("aria-selected", "true");
+      await expect.element(tab("Keyboard")).toHaveFocus();
+      await userEvent.keyboard("l");
+      await expect.element(tab("Passkeys")).toHaveAttribute("aria-selected", "true");
+      await userEvent.keyboard("h");
+      await expect.element(tab("Keyboard")).toHaveAttribute("aria-selected", "true");
+      await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+      await expect.element(tab("Sign-in activity")).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("registers the tab actions with clear labels and arrow plus vim keys", async () => {
+      view();
+      const actions = registry.list();
+      const next = actions.find((a) => a.id === "settings.tab.next");
+      const previous = actions.find((a) => a.id === "settings.tab.previous");
+      expect(next?.label).toBe("Next settings tab");
+      expect(next?.keys).toEqual(expect.arrayContaining(["ArrowRight", "l"]));
+      expect(previous?.keys).toEqual(expect.arrayContaining(["ArrowLeft", "h"]));
+    });
+
+    it("gives only the selected tab a tab stop", async () => {
+      view();
+      await expect.element(tab("Appearance")).toHaveAttribute("tabindex", "0");
+      await expect.element(tab("Passkeys")).toHaveAttribute("tabindex", "-1");
+    });
+
+    it("styles tabs as tabs with a visible selected state", async () => {
+      view();
+      const selected = tab("Appearance").element();
+      const other = tab("Passkeys").element();
+      expect(getComputedStyle(selected).fontWeight).toBe("700");
       expect(getComputedStyle(other).fontWeight).not.toBe("700");
     });
 
-    it("keeps one scrolling row of touch-sized links on a narrow touch screen", async () => {
+    it("keeps the strip under the header while the page scrolls", async () => {
+      view();
+      expect(getComputedStyle(nav().element()).position).toBe("sticky");
+    });
+
+    it("is one scrolling row of touch-sized tabs on a narrow touch screen", async () => {
       await page.viewport(390, 844);
       await emulatePointer("coarse");
       view();
-      const links = nav().getByRole("link").elements();
-      const tops = new Set(links.map((link) => Math.round(link.getBoundingClientRect().top)));
+      const tabs = nav().getByRole("tab").elements();
+      const tops = new Set(tabs.map((el) => Math.round(el.getBoundingClientRect().top)));
       expect(tops.size).toBe(1);
-      for (const link of links) {
-        expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(touchTarget());
+      for (const el of tabs) {
+        expect(el.getBoundingClientRect().height).toBeGreaterThanOrEqual(touchTarget());
       }
       expect(getComputedStyle(nav().element()).overflowX).toBe("auto");
+      await page.viewport(414, 896);
+    });
+
+    it("shows a fade cue while tabs are hidden past the edge and reaches them by scrolling", async () => {
+      await page.viewport(390, 844);
+      view();
+      const strip = nav().element() as HTMLElement;
+      await expect.poll(() => strip.classList.contains("more")).toBe(true);
+      strip.scrollLeft = strip.scrollWidth;
+      strip.dispatchEvent(new Event("scroll"));
+      await expect.poll(() => strip.classList.contains("more")).toBe(false);
+      await page.viewport(414, 896);
+    });
+
+    it("brings a tab chosen with the keyboard into view", async () => {
+      await page.viewport(390, 844);
+      view();
+      for (let i = 0; i < 6; i++) await userEvent.keyboard("{ArrowRight}");
+      const strip = nav().element().getBoundingClientRect();
+      const selected = tab("Sign-in activity").element().getBoundingClientRect();
+      expect(selected.right).toBeLessThanOrEqual(strip.right + 1);
       await page.viewport(414, 896);
     });
   });
 
   describe("theme radio cards", () => {
     it("centres the dot with the label and gives every card the same height", async () => {
-      render(SettingsPage, {
-        data: { themeForm, passkeys, password, activity: [], usage } as never,
-      });
+      view();
       const cards = page
         .getByRole("region", { name: "Appearance" })
         .getByRole("radio")

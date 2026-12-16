@@ -116,6 +116,8 @@ export const actionCatalog: CatalogAction[] = [
   { id: "notifications.run", label: "Run notification action", keys: ["Enter"], layer: "dialog" },
   { id: "toast.undo", label: "Undo", keys: ["z"], layer: "toast" },
   { id: "name-form.cancel", label: "Cancel the name form", keys: ["Escape"], layer: "form" },
+  { id: "settings.tab.previous", label: "Previous settings tab", keys: arrowAndVim.left },
+  { id: "settings.tab.next", label: "Next settings tab", keys: arrowAndVim.right },
   { id: "settings.theme.cycle", label: "Cycle theme (Device, Light, Dark)", keys: ["t"] },
   {
     id: "settings.device-link.create",
