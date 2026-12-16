@@ -18,6 +18,8 @@ function press(key: string) {
   handleKeydown(registry, new KeyboardEvent("keydown", { key, cancelable: true }));
 }
 
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 const many = Array.from({ length: 60 }, (_, index) => ({ id: `i${index}`, name: `i${index}.png` }));
 
 function columnCount(list: Element) {
@@ -143,6 +145,7 @@ describe("ImageGrid", () => {
     render(ImageGrid, { images, page: 2, pages: 3 });
     press("PageUp");
     expect(mocks.goto).toHaveBeenLastCalledWith("/");
+    await settle();
     press("PageDown");
     expect(mocks.goto).toHaveBeenLastCalledWith("/?page=3");
   });
@@ -153,9 +156,63 @@ describe("ImageGrid", () => {
     press("End");
     press("ArrowRight");
     expect(mocks.goto).toHaveBeenLastCalledWith("/?page=3");
+    await settle();
     press("Home");
     press("h");
     expect(mocks.goto).toHaveBeenLastCalledWith("/");
+  });
+
+  it("lands on the last image of the newer page when moving left off the first", async () => {
+    mocks.goto.mockResolvedValue();
+    const view = await render(ImageGrid, { images: many, page: 2, pages: 2 });
+    press("Home");
+    press("h");
+    await view.rerender({ images: many, page: 1, pages: 2 });
+    await expect.element(page.getByRole("link", { name: "i59.png" })).toHaveFocus();
+  });
+
+  it("lands on the first image of the older page when moving right off the last", async () => {
+    mocks.goto.mockResolvedValue();
+    const view = await render(ImageGrid, { images: many, page: 1, pages: 2 });
+    press("End");
+    press("l");
+    await view.rerender({ images: many.slice(0, 5), page: 2, pages: 2 });
+    await expect.element(page.getByRole("link", { name: "i0.png" })).toHaveFocus();
+  });
+
+  it("keeps the column when moving up off the top row or down off the bottom row", async () => {
+    await page.viewport(375, 700);
+    mocks.goto.mockResolvedValue();
+    const view = await render(ImageGrid, { images: many, page: 2, pages: 3 });
+    const columns = columnCount(document.querySelector("ul")!);
+    press("l");
+    press("l");
+    press("k");
+    expect(mocks.goto).toHaveBeenLastCalledWith("/");
+    await view.rerender({ images: many, page: 1, pages: 3 });
+    const lastRowStart = Math.floor(59 / columns) * columns;
+    await expect
+      .element(page.getByRole("link", { name: `i${Math.min(lastRowStart + 1, 59)}.png` }))
+      .toHaveFocus();
+    press("End");
+    press("j");
+    expect(mocks.goto).toHaveBeenLastCalledWith("/?page=2");
+  });
+
+  it("turns one page at a time while a navigation is pending", async () => {
+    let finish!: () => void;
+    mocks.goto.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    render(ImageGrid, { images, page: 2, pages: 4 });
+    press("End");
+    press("l");
+    press("l");
+    press("l");
+    expect(mocks.goto).toHaveBeenCalledTimes(1);
+    finish();
+    await vi.waitFor(() => {
+      press("l");
+      expect(mocks.goto).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("ignores movement keys on an empty grid", async () => {
@@ -189,10 +246,10 @@ describe("ImageGrid", () => {
     const labels = registry.list().map((action) => action.label);
     expect(labels).toEqual(
       expect.arrayContaining([
-        "Move left (previous page at the first image)",
-        "Move right (next page at the last image)",
-        "Move up a row",
-        "Move down a row",
+        "Move left (newer page at the first image)",
+        "Move right (older page at the last image)",
+        "Move up a row (newer page from the top row)",
+        "Move down a row (older page from the bottom row)",
         "First image",
         "Last image",
         "Newer page",

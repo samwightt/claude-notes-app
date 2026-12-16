@@ -34,6 +34,14 @@ export async function assertCanRemovePasskey(
   throw new APIError("BAD_REQUEST", { message: lastMethodMessage });
 }
 
+export function asLastMethodError(error: unknown) {
+  const code = (error as { cause?: { code?: string }; code?: string } | null) ?? {};
+  if (code.cause?.code === "23514" || code.code === "23514") {
+    return new APIError("BAD_REQUEST", { message: lastMethodMessage });
+  }
+  return error;
+}
+
 export async function assertCanRemovePassword(adapter: DBAdapter, userId: string) {
   if ((await listPasskeyIds(adapter, userId)).length === 0) {
     throw new APIError("BAD_REQUEST", { message: lastMethodMessage });

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { PGlite } from "@electric-sql/pglite";
+import type { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vite-plus/test";
+import { openTestClient } from "./test-helpers";
 
 const folders = readdirSync("./drizzle").sort();
 const target = folders.findIndex((f) => f.endsWith("_app_setup"));
@@ -11,7 +12,7 @@ async function run(client: PGlite, folder: string) {
 }
 
 async function legacyDb() {
-  const client = new PGlite();
+  const client = openTestClient();
   for (const folder of folders.slice(0, target)) await run(client, folder);
   await client.exec(
     `INSERT INTO "user" (id, name, email, created_at, updated_at) VALUES ('first', 'First', 'a@x', '2020-01-01', '2020-01-01')`,
@@ -37,7 +38,7 @@ describe("app_setup migration", () => {
   });
 
   it("leaves app_setup empty when no one has registered", async () => {
-    const client = new PGlite();
+    const client = openTestClient();
     for (const folder of folders.slice(0, target + 1)) await run(client, folder);
     expect((await client.query(`SELECT 1 FROM app_setup`)).rows).toHaveLength(0);
   });
