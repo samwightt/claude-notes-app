@@ -40,7 +40,7 @@ describe("keyboard settings", () => {
   it("lists every known action with its effective keys", async () => {
     await renderIt({ "detail.back": ["b"] });
     await expect.element(page.getByText("Newer image")).toBeVisible();
-    await expect.element(page.getByText("Left arrow")).toBeVisible();
+    await expect.element(page.getByText("←")).toBeVisible();
     await expect.element(page.getByText("Escape")).not.toBeInTheDocument();
     await expect.element(page.getByText("b", { exact: true })).toBeVisible();
   });
@@ -74,7 +74,7 @@ describe("keyboard settings", () => {
     await expect
       .element(page.getByRole("alert"))
       .toHaveTextContent(
-        'h / Left arrow is already used by "Newer image". Choose another key or rebind that action first.',
+        'h / ← is already used by "Newer image". Choose another key or rebind that action first.',
       );
     expect(submitted).toEqual([]);
   });
