@@ -134,8 +134,7 @@
       keys: ["Enter"],
       run: () => {
         const item = items[selected];
-        if (item?.kind === "link") tiles()[selected]?.click();
-        else if (item) void goto(`/items/${item.id}`);
+        if (item) void goto(`/items/${item.id}`);
       },
       enabled: () =>
         selected >= 0 &&
@@ -151,7 +150,18 @@
       },
       enabled: () =>
         selected >= 0 &&
-        items[selected]?.kind !== "link" &&
+        (document.activeElement === document.body || !!list?.contains(document.activeElement)),
+    },
+    {
+      id: "grid.open-original",
+      label: "Open selected link in a new tab",
+      keys: ["o"],
+      run: () => {
+        const item = items[selected];
+        if (item?.kind === "link") window.open(item.url, "_blank", "noopener,noreferrer");
+      },
+      enabled: () =>
+        items[selected]?.kind === "link" &&
         (document.activeElement === document.body || !!list?.contains(document.activeElement)),
     },
     {
@@ -177,9 +187,7 @@
       {#if item.kind === "link"}
         <a
           data-tile
-          href={item.url}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={`/items/${item.id}`}
           class="link"
           data-status={item.status}
           aria-label={linkLabel(item)}
@@ -187,6 +195,14 @@
         >
           <LinkTile {item} />
         </a>
+        <a
+          class="open-original"
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open ${item.title ?? item.host} in a new tab`}
+          title="Open the original page">↗</a
+        >
       {:else}
         <a
           data-tile
@@ -216,7 +232,11 @@
     list-style: none;
   }
 
-  a {
+  li {
+    position: relative;
+  }
+
+  a:not(.open-original) {
     display: block;
     aspect-ratio: 1;
     overflow: hidden;
@@ -224,6 +244,33 @@
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     box-shadow: var(--shadow-inset);
+  }
+
+  .open-original {
+    position: absolute;
+    top: var(--space-1);
+    right: var(--space-1);
+    display: grid;
+    min-width: var(--space-4);
+    height: var(--space-4);
+    place-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    text-decoration: none;
+    opacity: 0;
+  }
+
+  li:hover .open-original,
+  .open-original:focus-visible {
+    opacity: 1;
+  }
+
+  @media (pointer: coarse) {
+    .open-original {
+      opacity: 1;
+    }
   }
 
   a.note {

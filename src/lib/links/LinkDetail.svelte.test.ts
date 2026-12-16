@@ -1,0 +1,182 @@
+import { page } from "vite-plus/test/browser";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { render } from "vitest-browser-svelte";
+import { handleKeydown, registry } from "#lib/actions/registry.js";
+import "../../app.css";
+import type { LinkDetailData } from "./detail.js";
+import LinkDetail from "./LinkDetail.svelte";
+
+const mocks = vi.hoisted(() => ({
+  goto: vi.fn<(href: string) => Promise<void>>(),
+  invalidateAll: vi.fn<() => Promise<void>>(),
+  setTrashed: vi.fn<(id: string, trashed: boolean) => Promise<boolean>>(),
+  saveLinkText: vi.fn<(id: string, text: unknown) => Promise<boolean>>(),
+  requestLinkRefetch: vi.fn<(id: string) => Promise<boolean>>(),
+}));
+vi.mock("$app/navigation", () => ({ goto: mocks.goto, invalidateAll: mocks.invalidateAll }));
+vi.mock("#lib/trash/client.js", () => ({ setTrashed: mocks.setTrashed }));
+vi.mock("./detail.js", () => ({
+  saveLinkText: mocks.saveLinkText,
+  requestLinkRefetch: mocks.requestLinkRefetch,
+}));
+
+const data = (
+  link: Partial<LinkDetailData["link"]> = {},
+  nav: Partial<LinkDetailData> = {},
+): LinkDetailData => ({
+  link: {
+    id: "l1",
+    url: "https://example.com/post",
+    host: "example.com",
+    title: "A fine post",
+    description: "About things",
+    siteName: "Example",
+    status: "ready",
+    fetchError: null,
+    hasImage: true,
+    hasFavicon: true,
+    createdAt: new Date("2026-12-01T12:00:00Z"),
+    fetchedAt: new Date("2026-12-02T12:00:00Z"),
+    ...link,
+  },
+  newerId: "newer",
+  olderId: "older",
+  boardPage: 2,
+  ...nav,
+});
+
+function press(key: string) {
+  handleKeydown(registry, new KeyboardEvent("keydown", { key, cancelable: true }));
+}
+
+describe("LinkDetail", () => {
+  beforeEach(() => {
+    for (const mock of Object.values(mocks)) mock.mockReset();
+    mocks.setTrashed.mockResolvedValue(true);
+    mocks.saveLinkText.mockResolvedValue(true);
+    mocks.requestLinkRefetch.mockResolvedValue(true);
+    mocks.invalidateAll.mockResolvedValue();
+  });
+
+  it("shows the preview, details and an original link that opens in a new tab", async () => {
+    render(LinkDetail, { data: data() });
+    await expect
+      .element(page.getByRole("img", { name: "Preview of A fine post" }))
+      .toHaveAttribute("src", "/items/l1/preview");
+    await expect.element(page.getByRole("heading", { name: "A fine post" })).toBeVisible();
+    await expect.element(page.getByRole("textbox", { name: "Title" })).toHaveValue("A fine post");
+    await expect
+      .element(page.getByRole("textbox", { name: "Description" }))
+      .toHaveValue("About things");
+    const address = page.getByRole("link", { name: "https://example.com/post" });
+    await expect.element(address).toHaveAttribute("target", "_blank");
+    await expect.element(address).toHaveAttribute("rel", "noopener noreferrer");
+    await expect.element(page.getByText("Last fetched")).toBeVisible();
+  });
+
+  it("shows the error and offers Refetch when the fetch failed", async () => {
+    render(LinkDetail, {
+      data: data({ status: "failed", fetchError: "HTTP 404", hasImage: false }),
+    });
+    await expect.element(page.getByText("Could not fetch this page.")).toBeVisible();
+    await expect.element(page.getByText("HTTP 404")).toBeVisible();
+    await page.getByRole("button", { name: "Refetch" }).click();
+    expect(mocks.requestLinkRefetch).toHaveBeenCalledWith("l1");
+    expect(mocks.invalidateAll).toHaveBeenCalled();
+  });
+
+  it("shows a pending state and disables Refetch while fetching", async () => {
+    render(LinkDetail, { data: data({ status: "pending", fetchedAt: null }) });
+    await expect.element(page.getByText("Fetching the page…")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Refetch" })).toBeDisabled();
+    press("f");
+    expect(mocks.requestLinkRefetch).not.toHaveBeenCalled();
+  });
+
+  it("fills the form from a finished fetch unless the user has typed", async () => {
+    const screen = await render(LinkDetail, {
+      data: data({ status: "pending", title: null, description: null }),
+    });
+    await expect.element(page.getByRole("textbox", { name: "Title" })).toHaveValue("");
+    await screen.rerender({ data: data({ title: "Fetched", description: "Desc" }) });
+    await expect.element(page.getByRole("textbox", { name: "Title" })).toHaveValue("Fetched");
+    await expect.element(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    await page.getByRole("textbox", { name: "Title" }).fill("Mine");
+    await screen.rerender({ data: data({ title: "Fetched again" }) });
+    await expect.element(page.getByRole("textbox", { name: "Title" })).toHaveValue("Mine");
+  });
+
+  it("polls while pending and gives up after a while", async () => {
+    vi.useFakeTimers();
+    try {
+      render(LinkDetail, { data: data({ status: "pending", fetchedAt: null }) });
+      await vi.advanceTimersByTimeAsync(2000 * 3);
+      expect(mocks.invalidateAll).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(2000 * 100);
+      expect(mocks.invalidateAll).toHaveBeenCalledTimes(60);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("saves edited title and description", async () => {
+    render(LinkDetail, { data: data() });
+    const save = page.getByRole("button", { name: "Save changes" });
+    await expect.element(save).toBeDisabled();
+    await page.getByRole("textbox", { name: "Title" }).fill("Mine");
+    await save.click();
+    expect(mocks.saveLinkText).toHaveBeenCalledWith("l1", {
+      title: "Mine",
+      description: "About things",
+    });
+  });
+
+  it("moves to the trash and returns to the board page", async () => {
+    render(LinkDetail, { data: data() });
+    await page.getByRole("button", { name: "Move to trash" }).click();
+    expect(mocks.setTrashed).toHaveBeenCalledWith("l1", true);
+    expect(mocks.goto).toHaveBeenCalledWith("/?page=2");
+  });
+
+  it("registers its actions, with arrow and vim navigation", async () => {
+    render(LinkDetail, { data: data() });
+    const labels = registry.list().map((action) => action.label);
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        "Open link in a new tab",
+        "Copy link address",
+        "Refetch link details",
+        "Move link to trash",
+        "Newer item",
+        "Older item",
+        "Back to the board",
+      ]),
+    );
+    press("h");
+    expect(mocks.goto).toHaveBeenLastCalledWith("/items/newer");
+    press("ArrowRight");
+    expect(mocks.goto).toHaveBeenLastCalledWith("/items/older");
+    press("Escape");
+    expect(mocks.goto).toHaveBeenLastCalledWith("/?page=2");
+    press("Delete");
+    expect(mocks.setTrashed).toHaveBeenCalledWith("l1", true);
+  });
+
+  it("opens the original in a new tab and copies the address from the keyboard", async () => {
+    render(LinkDetail, { data: data() });
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    press("o");
+    expect(open).toHaveBeenCalledWith("https://example.com/post", "_blank", "noopener,noreferrer");
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    press("c");
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith("https://example.com/post"));
+    open.mockRestore();
+    writeText.mockRestore();
+  });
+
+  it("disables Newer and Older at the ends", async () => {
+    render(LinkDetail, { data: data({}, { newerId: null, olderId: null }) });
+    await expect.element(page.getByRole("button", { name: "← Newer" })).toBeDisabled();
+    await expect.element(page.getByRole("button", { name: "Older →" })).toBeDisabled();
+  });
+});

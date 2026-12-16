@@ -51,6 +51,7 @@ describe("theme tokens", () => {
     }
     for (const stop of stops(t["--gradient-bar"])) {
       ratios.push(contrast(t["--color-text"], stop));
+      ratios.push(contrast(t["--color-text-muted"], stop));
     }
     return Math.min(...ratios);
   };

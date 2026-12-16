@@ -4,7 +4,12 @@ import { render } from "vitest-browser-svelte";
 import { registry } from "#lib/actions/registry.js";
 import Page from "./+page.svelte";
 
-const data = (invites: InviteRow[]) => ({ theme: "device" as const, signedIn: true, invites });
+const data = (invites: InviteRow[]) => ({
+  theme: "device" as const,
+  signedIn: true,
+  account: null,
+  invites,
+});
 
 type InviteRow = {
   id: string;
