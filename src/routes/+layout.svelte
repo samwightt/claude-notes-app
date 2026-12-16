@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import "../app.css";
   import ShortcutHelp from "#lib/actions/ShortcutHelp.svelte";
-  import { handleKeydown, registry } from "#lib/actions/registry.js";
+  import { handleKeydown, handlePaste, registry } from "#lib/actions/registry.js";
   import Toaster from "#lib/toast/Toaster.svelte";
   import ToastStack from "#lib/toast/ToastStack.svelte";
   import AppHeader from "#lib/layout/AppHeader.svelte";
@@ -16,7 +16,10 @@
   });
 </script>
 
-<svelte:window onkeydown={(event) => handleKeydown(registry, event)} />
+<svelte:window
+  onkeydown={(event) => handleKeydown(registry, event)}
+  onpaste={(event) => handlePaste(registry, event)}
+/>
 
 <AppHeader signedIn={data.signedIn} account={data.account} />
 <main>

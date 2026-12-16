@@ -1,6 +1,8 @@
 <script lang="ts">
   import { defaults, superForm } from "sveltekit-superforms";
   import { valibot } from "sveltekit-superforms/adapters";
+  import { usePasteHandlers } from "#lib/actions/use-actions.svelte.js";
+  import { classifyPaste } from "#lib/capture/classify.js";
   import { attachAction } from "#lib/capture/attach-action.js";
   import InlinePanel from "#lib/capture/InlinePanel.svelte";
   import PanelOpener from "#lib/capture/PanelOpener.svelte";
@@ -27,6 +29,20 @@
       reset();
     },
   });
+  usePasteHandlers(() => [
+    {
+      id: "link.paste",
+      description: "Paste a URL to add a link",
+      run: (data) => {
+        const captured = classifyPaste(data);
+        if (captured?.kind !== "url") return false;
+        $form.url = captured.url;
+        void panel.show();
+        return true;
+      },
+    },
+  ]);
+
   let busy = $state(false);
   let serverError = $state<string | null>(null);
 
