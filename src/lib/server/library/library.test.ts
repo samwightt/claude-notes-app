@@ -198,6 +198,7 @@ describe("library board with notes", () => {
       newerId: third.id,
       olderId: first.id,
       index: 1,
+      total: 3,
     });
   });
 
