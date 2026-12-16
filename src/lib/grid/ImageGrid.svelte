@@ -88,10 +88,6 @@
     return name;
   }
 
-  function hrefFor(item: BoardItem) {
-    return `/items/${item.kind === "set" ? (item.coverId ?? item.id) : item.id}`;
-  }
-
   function groupLabel(item: Extract<BoardItem, { kind: "set" }>) {
     return `${item.name}, ${item.count} ${item.count === 1 ? "image" : "images"}`;
   }
@@ -208,7 +204,7 @@
       keys: ["Enter"],
       run: () => {
         const item = items[selected];
-        if (item) void goto(hrefFor(item));
+        if (item) void goto(`/items/${item.id}`);
       },
       enabled: () =>
         selected >= 0 &&
@@ -343,7 +339,7 @@
       {:else}
         <a
           data-tile
-          href={hrefFor(item)}
+          href={`/items/${item.id}`}
           class:note={item.kind === "note"}
           class:set={item.kind === "set"}
           aria-label={item.kind === "note"
@@ -367,15 +363,17 @@
           {/if}
         </a>
       {/if}
-      <TileActions
-        name={tileName(item)}
-        selected={selection.has(item.id)}
-        groupable={item.kind === "image"}
-        ontoggle={() => selection.toggle(item.id)}
-        ontrash={() => void trash(targets(item.id))}
-        ontag={() => startTagging(item.id)}
-        ongroup={() => groupWith(item.id)}
-      />
+      {#if item.kind !== "set"}
+        <TileActions
+          name={tileName(item)}
+          selected={selection.has(item.id)}
+          groupable={item.kind === "image"}
+          ontoggle={() => selection.toggle(item.id)}
+          ontrash={() => void trash(targets(item.id))}
+          ontag={() => startTagging(item.id)}
+          ongroup={() => groupWith(item.id)}
+        />
+      {/if}
     </li>
   {/each}
 </ul>
