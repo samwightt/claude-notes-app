@@ -80,6 +80,17 @@ describe("AppHeader", () => {
     screen.unmount();
   });
 
+  it("links to On this day and registers a Go to On this day action", async () => {
+    const navigate = vi.fn<(path: string) => unknown>();
+    const screen = await render(AppHeader, { signedIn: true, navigate });
+    await expect
+      .element(page.getByRole("link", { name: "On this day" }))
+      .toHaveAttribute("href", "/on-this-day");
+    expect(registry.dispatch("y")).toBe(true);
+    expect(navigate).toHaveBeenCalledWith("/on-this-day");
+    screen.unmount();
+  });
+
   it("hides the trash when signed out", async () => {
     render(AppHeader, { signedIn: false });
     await expect.element(page.getByRole("link", { name: "Trash" })).not.toBeInTheDocument();

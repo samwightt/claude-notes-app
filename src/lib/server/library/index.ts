@@ -253,6 +253,38 @@ export function library(db: Executor, userId: string) {
           .limit(1);
         return row ?? null;
       },
+      async onThisDay({
+        field,
+        tz,
+        year,
+        monthDays,
+        limit = 500,
+      }: {
+        field: "uploaded" | "taken";
+        tz: number;
+        year: number;
+        monthDays: string[];
+        limit?: number;
+      }) {
+        const column = dateColumns[field];
+        const local = sql`((${column} at time zone 'UTC') + make_interval(mins => ${tz}::int))`;
+        return db
+          .select()
+          .from(items)
+          .where(
+            and(
+              eq(items.userId, userId),
+              libraryKind,
+              live,
+              isNotNull(column),
+              ...(field === "taken" ? [eq(items.kind, "image")] : []),
+              inArray(sql`to_char(${local}, 'MM-DD')`, monthDays),
+              sql`extract(year from ${local}) < ${year}`,
+            ),
+          )
+          .orderBy(desc(column), desc(items.id))
+          .limit(limit);
+      },
       async importedSources() {
         const rows = await db
           .select({ source: items.importSource })
