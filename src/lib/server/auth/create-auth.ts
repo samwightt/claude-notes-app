@@ -12,7 +12,7 @@ import type { Database } from "../db/types";
 import { DEFAULT_CLIENT_IP_HEADER } from "../config";
 import { passkeyOptions } from "../passkey-config";
 import { passwordAuth as passwordPlugin } from "./password";
-import { signInMethodGuard } from "./sign-in-methods";
+import { mapLastMethodErrors, signInMethodGuard } from "./sign-in-methods";
 import { completeRegistration, inviteFromHeaders, resolveNewUser } from "./registration";
 
 const authModels = {
@@ -82,7 +82,9 @@ export function createAuth({
   return betterAuth({
     baseURL,
     secret,
-    database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
+    database: mapLastMethodErrors(
+      drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
+    ),
     rateLimit: { enabled: true, storage: "database" },
     advanced: {
       ipAddress: { ipAddressHeaders: clientIpHeader === "none" ? [] : [clientIpHeader] },
