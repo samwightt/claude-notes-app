@@ -3,6 +3,7 @@ import { page } from "vite-plus/test/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { registry } from "#lib/actions/registry.js";
+import type { SaveLinkResult } from "#lib/links/client.js";
 import { UploadError } from "./upload-errors.js";
 import Uploader from "./Uploader.svelte";
 
@@ -200,6 +201,92 @@ describe("Uploader", () => {
       await expect.element(page.getByRole("button", { name: "Upload images" })).toBeVisible();
       expect(document.body.textContent).toContain(hint);
       await expect.element(page.getByText(hint)).not.toBeVisible();
+    });
+  });
+
+  describe("pasting and dropping a URL", () => {
+    const save = vi.fn<(url: string) => Promise<SaveLinkResult>>();
+    const toasts = {
+      success: vi.fn<(message: string) => number>(),
+      error: vi.fn<(message: string) => number>(),
+    };
+
+    function text(type: string, value: string, files: File[] = []) {
+      const data = transfer(files);
+      data.setData(type, value);
+      return data;
+    }
+
+    beforeEach(() => {
+      save.mockReset().mockResolvedValue({ ok: true, message: "Link saved" });
+      toasts.success.mockReset();
+      toasts.error.mockReset();
+    });
+
+    it("saves a pasted URL as a link and refreshes the board", async () => {
+      render(Uploader, { save, toasts });
+      const event = fire(document.body, "paste", text("text/plain", " https://example.com/a \n"));
+      expect(event.defaultPrevented).toBe(true);
+      await expect.poll(() => save.mock.calls).toEqual([["https://example.com/a"]]);
+      await expect.poll(() => toasts.success.mock.calls).toEqual([["Link saved"]]);
+      await expect.poll(() => mocks.invalidateAll.mock.calls.length).toBe(1);
+      expect(mocks.upload).not.toHaveBeenCalled();
+    });
+
+    it("leaves pasted prose alone", async () => {
+      render(Uploader, { save, toasts });
+      const event = fire(
+        document.body,
+        "paste",
+        text("text/plain", "read https://example.com later"),
+      );
+      expect(event.defaultPrevented).toBe(false);
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it("keeps image behavior when a URL arrives with a file", async () => {
+      render(Uploader, { save, toasts });
+      fire(document.body, "paste", text("text/plain", "https://example.com", [image("both.png")]));
+      await expect.poll(() => mocks.upload.mock.calls.length).toBe(1);
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it("does not save a URL pasted into an input", async () => {
+      render(Uploader, { save, toasts });
+      const typing = document.createElement("input");
+      typing.className = "typing";
+      document.body.append(typing);
+      const event = fire(typing, "paste", text("text/plain", "https://example.com"));
+      expect(event.defaultPrevented).toBe(false);
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it("shows an error toast and skips the refresh when saving fails", async () => {
+      save.mockResolvedValue({ ok: false, error: "Could not save the link" });
+      render(Uploader, { save, toasts });
+      fire(document.body, "paste", text("text/plain", "https://example.com"));
+      await expect.poll(() => toasts.error.mock.calls).toEqual([["Could not save the link"]]);
+      expect(mocks.invalidateAll).not.toHaveBeenCalled();
+    });
+
+    it("saves a dropped text/uri-list", async () => {
+      render(Uploader, { save, toasts });
+      const over = fire(document.body, "dragover", text("text/uri-list", "https://example.com/d"));
+      expect(over.defaultPrevented).toBe(true);
+      const drop = fire(document.body, "drop", text("text/uri-list", "https://example.com/d"));
+      expect(drop.defaultPrevented).toBe(true);
+      await expect.poll(() => save.mock.calls).toEqual([["https://example.com/d"]]);
+    });
+
+    it("ignores a drag that started inside the page", async () => {
+      render(Uploader, { save, toasts });
+      fire(document.body, "dragstart", text("text/uri-list", "https://example.com/own"));
+      const drop = fire(document.body, "drop", text("text/uri-list", "https://example.com/own"));
+      expect(drop.defaultPrevented).toBe(false);
+      expect(save).not.toHaveBeenCalled();
+      fire(document.body, "dragend", transfer([]));
+      fire(document.body, "drop", text("text/uri-list", "https://example.com/next"));
+      await expect.poll(() => save.mock.calls).toEqual([["https://example.com/next"]]);
     });
   });
 });
