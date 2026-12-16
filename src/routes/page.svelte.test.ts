@@ -45,6 +45,26 @@ describe("library page", () => {
     await expect.element(page.getByRole("link", { name: "Clear filter" })).toBeVisible();
   });
 
+  it("shows no results for a search without the date filter or the empty library state", async () => {
+    render(Page, { data: { ...empty, search: "zebra", query: "q=zebra" } } as never);
+    await expect.element(page.getByText("No results for “zebra”.")).toBeVisible();
+    expect(page.getByText("Nothing saved yet.").elements()).toHaveLength(0);
+    expect(page.getByText("Newest first").elements()).toHaveLength(0);
+  });
+
+  it("labels search results with their count and the query", async () => {
+    render(Page, {
+      data: {
+        ...empty,
+        search: "zebra",
+        query: "q=zebra",
+        total: 1,
+        items: [{ id: "n", kind: "note", name: "Zebra", excerpt: "" }],
+      },
+    } as never);
+    await expect.element(page.getByText("1 result for “zebra”")).toBeVisible();
+  });
+
   it("shows the empty state with a single upload button", async () => {
     render(Page, { data: empty } as never);
     await expect.element(page.getByText("Nothing saved yet.")).toBeVisible();

@@ -165,6 +165,7 @@ export const scopeLabels: Record<string, string> = {
   trash: "Trash",
   account: "Account",
   tags: "Tags",
+  search: "Search",
   invites: "Invites",
   "name-form": "Settings",
 };
