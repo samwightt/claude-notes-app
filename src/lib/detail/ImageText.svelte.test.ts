@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { registry } from "#lib/actions/registry.js";
 import { toasts } from "#lib/toast/toasts.svelte.js";
+import "../../app.css";
 import ImageText from "./ImageText.svelte";
 
 vi.mock("$app/navigation", () => ({ invalidateAll: vi.fn<() => Promise<void>>() }));
@@ -25,6 +26,12 @@ describe("ImageText", () => {
 
   it("prompts to add text when empty", async () => {
     render(ImageText, props({ title: null, description: null }));
+    const reader = page.getByTitle("Edit title and description").element();
+    expect(getComputedStyle(reader).justifyContent).toBe("start");
+    expect(reader.querySelector(".value")!.getBoundingClientRect().left).toBeLessThan(
+      reader.getBoundingClientRect().left + 20,
+    );
+    expect(getComputedStyle(reader).borderStyle).toBe("dashed");
     await expect.element(page.getByText("Add a title")).toBeVisible();
     await expect.element(page.getByText("Add a description")).toBeVisible();
   });
