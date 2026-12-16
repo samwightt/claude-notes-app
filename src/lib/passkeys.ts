@@ -1,4 +1,5 @@
-import { formatDate } from "./format-date";
+import { formatDate } from "./format-date.js";
+
 export type PasskeyRow = {
   id: string;
   name: string | null;

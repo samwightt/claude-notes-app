@@ -13,7 +13,6 @@
   let button = $state<HTMLElement>();
   let root = $state<HTMLElement>();
 
-
   function toggle() {
     open = !open;
     selected = 0;
