@@ -3,6 +3,7 @@
   import { superForm } from "sveltekit-superforms";
   import { valibot } from "sveltekit-superforms/adapters";
   import type { SuperValidated } from "sveltekit-superforms";
+  import { tagHref } from "#lib/grid/tag-filter.js";
   import { addTagSchema } from "./tag-schemas.js";
   import type { DetailTag } from "./types.js";
 
@@ -31,7 +32,7 @@
     <ul>
       {#each tags as tag (tag.id)}
         <li>
-          <span>{tag.name}</span>
+          <a href={tagHref(tag.name)}>{tag.name}</a>
           <form method="POST" action="?/removeTag" use:kitEnhance>
             <input type="hidden" name="tagId" value={tag.id} />
             <button class="remove" aria-label={`Remove tag ${tag.name}`}>×</button>
