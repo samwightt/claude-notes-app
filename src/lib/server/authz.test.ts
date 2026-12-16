@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vite-plus/test";
+import { createTestDb } from "./db/test-helpers";
+import {
+  authz,
+  canSignUp,
+  gate,
+  isPublicPath,
+  requireUser,
+  type Resource,
+} from "./authz";
+
+const db = await createTestDb();
+
+const resources: Resource[] = [
+  { type: "item", userId: "alice" },
+  { type: "tag", userId: "alice" },
+  { type: "link", userId: "alice" },
+];
+
+describe("authz resource rules", () => {
+  for (const rule of ["canView", "canEdit", "canDelete"] as const) {
+    describe(`${rule}`, () => {
+      for (const resource of resources) {
+        it(`allows the owner of a ${resource.type}`, async () => {
+          const policy = authz(db);
+          expect(await policy[rule]({ id: "alice" }, resource)).toBe(true);
+        });
+        it(`denies another user on a ${resource.type}`, async () => {
+          const policy = authz(db);
+          expect(await policy[rule]({ id: "bob" }, resource)).toBe(false);
+        });
+        it(`denies an unauthenticated viewer on a ${resource.type}`, async () => {
+          const policy = authz(db);
+          expect(await policy[rule](null, resource)).toBe(false);
+          expect(await policy[rule](undefined, resource)).toBe(false);
+        });
+      }
+    });
+  }
+});
+
+describe("authz account rules", () => {
+  it("opens signup only for the first user or with a usable invite", () => {
+    expect(canSignUp({ usersExist: false, hasUsableInvite: false })).toBe(true);
+    expect(canSignUp({ usersExist: true, hasUsableInvite: true })).toBe(true);
+    expect(canSignUp({ usersExist: true, hasUsableInvite: false })).toBe(false);
+  });
+
+  it("only exposes the sign-in and auth paths without a session", () => {
+    expect(isPublicPath("/login")).toBe(true);
+    expect(isPublicPath("/setup")).toBe(true);
+    expect(isPublicPath("/api/auth/passkey")).toBe(true);
+    expect(isPublicPath("/")).toBe(false);
+    expect(isPublicPath("/api/upload")).toBe(false);
+    expect(isPublicPath("/items/x/original")).toBe(false);
+  });
+
+  it("gates signed-out requests: 401 for the API, login for pages, open for public paths", () => {
+    expect(gate(null, "/api/upload")).toBe("unauthorized");
+    expect(gate(null, "/items/x/original")).toBe("login");
+    expect(gate(null, "/login")).toBe("allow");
+    expect(gate({ id: "alice" }, "/api/upload")).toBe("allow");
+  });
+
+  it("requireUser passes on the message", () => {
+    expect(() => requireUser(null, "Sign in to upload.")).toThrowError(
+      expect.objectContaining({ status: 401, body: expect.objectContaining({ message: "Sign in to upload." }) }),
+    );
+  });
+
+  it("requireUser returns the user or throws 401", () => {
+    expect(requireUser({ id: "alice" })).toEqual({ id: "alice" });
+    expect(() => requireUser(null)).toThrowError(expect.objectContaining({ status: 401 }));
+  });
+});
