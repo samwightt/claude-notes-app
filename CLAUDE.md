@@ -17,3 +17,9 @@ Private, self-hosted save-anything app. SvelteKit 3, Drizzle (1.0 RC) on Postgre
 - Do not comment code that explains itself.
 - Users are not limited to one. Sign-in is passkey only; there are no emails or passwords.
 - Look: inspired by the Web 2.0 era and Blender's UI, not a copy of Facebook or any other site. Dark, dense, discreet and professional: small type, subtle gradient title bars, thin borders, 3px radius, one warm accent color. Keep it unique. All of this is expressed through the tokens in `src/app.css`, so change the tokens rather than individual components.
+
+## Actions and shortcuts
+
+- Every user action is registered in the shared registry (`src/lib/actions/registry.ts`), never bound with ad hoc `keydown` listeners. Shortcuts, buttons and the future command palette all read from it. Register page-scoped actions with `useActions` from `use-actions.svelte.ts`.
+- Every arrow binding needs a vim equivalent. Use `arrowAndVim` for the pairs. Arrow keys are broken on one of Sam's Macs.
+- `?` lists the currently registered actions, so give each a clear `label`.
