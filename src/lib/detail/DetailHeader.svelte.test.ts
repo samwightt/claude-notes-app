@@ -20,6 +20,28 @@ const nav = (id: string, label: string, keys: string[]) => ({
   run: () => {},
 });
 
+describe("DetailHeader on a phone", () => {
+  afterEach(() => page.viewport(414, 896));
+
+  it("keeps each navigation label on one line and puts Move to trash on its own row", async () => {
+    await page.viewport(390, 844);
+    render(DetailHeader, props);
+    const rect = (name: string, role: "link" | "button" = "link") =>
+      page.getByRole(role, { name }).element().getBoundingClientRect();
+    const newer = rect("← Newer");
+    const board = rect("Board");
+    const older = rect("Older →");
+    const trash = rect("Move to trash", "button");
+
+    expect(newer.height).toBe(board.height);
+    expect(older.height).toBe(board.height);
+
+    expect(newer.height).toBeLessThan(36);
+    expect(trash.bottom).toBeLessThanOrEqual(newer.top);
+    expect(trash.right).toBeGreaterThan(older.right - 1);
+  });
+});
+
 describe("DetailHeader hints", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
