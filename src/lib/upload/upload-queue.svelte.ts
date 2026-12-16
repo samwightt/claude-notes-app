@@ -45,6 +45,7 @@ export function hasFiles(transfer: DataTransfer | null) {
 export function createUploadQueue(options: {
   upload: Uploader;
   onSettled?: (summary: { succeeded: number; failed: number }) => void;
+  onRetry?: (id: number) => void;
   onFailed?: (entry: UploadEntry, file: File) => void;
   concurrency?: number;
 }) {
@@ -75,7 +76,7 @@ export function createUploadQueue(options: {
       try {
         options.onFailed?.({ ...job.entry, status: "error", error: message }, job.file);
       } catch {
-        // a failing observer must not break the queue
+        return;
       }
     }
   }
@@ -84,6 +85,7 @@ export function createUploadQueue(options: {
     const entry = entries.find((candidate) => candidate.id === id);
     const file = retained.get(id);
     if (!entry || entry.status !== "error" || !file) return;
+    options.onRetry?.(id);
     patch(id, { status: "queued", progress: 0, error: null });
     pending.push({ entry, file });
     pump();

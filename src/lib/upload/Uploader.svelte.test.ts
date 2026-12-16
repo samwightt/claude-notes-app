@@ -217,6 +217,21 @@ describe("Uploader", () => {
       await expect.poll(() => toasts.history[0]?.message).toBe("Uploaded 1 image");
     });
 
+    it("does not re-upload from the history after a queue retry succeeded and was cleared", async () => {
+      const toasts = createToasts();
+      mocks.upload.mockRejectedValueOnce(new UploadError({ kind: "network" }));
+      render(Uploader, { toasts });
+      choose([image("flaky.png")]);
+      await expect.poll(() => toasts.history.length).toBe(1);
+      const entry = toasts.history[0];
+      await page.getByRole("button", { name: "Retry", exact: true }).first().click();
+      await expect.poll(() => toasts.history[0]?.message).toBe("Uploaded 1 image");
+      await page.getByRole("button", { name: "Dismiss all" }).click();
+      toasts.runHistoryAction(entry.id);
+      toasts.runHistoryAction(entry.id);
+      expect(mocks.upload).toHaveBeenCalledTimes(2);
+    });
+
     it("does not upload twice when the toast already retried the file", async () => {
       const toasts = createToasts();
       mocks.upload.mockRejectedValueOnce(new UploadError({ kind: "network" }));
