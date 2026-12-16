@@ -106,11 +106,11 @@
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     box-shadow: var(--shadow-inset);
-    transition: border-color var(--duration-fast) var(--ease);
   }
 
   a:hover {
     border-color: var(--color-accent);
+    transition: border-color var(--duration-fast) var(--ease);
   }
 
   a:focus-visible {
