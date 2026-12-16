@@ -22,7 +22,7 @@ RUN pip install -r requirements.txt
 COPY service.py server.py warmup.png entrypoint.sh ./
 
 # Fetch the models now so the container never needs the internet to start.
-RUN ./entrypoint.sh python -c "import cv2, server; print(server.recognise(cv2.imread('warmup.png')))"
+RUN ./entrypoint.sh python -X faulthandler -c "import cv2, server; print(\"loaded\", flush=True); print(server.recognise(cv2.imread('warmup.png')))"
 
 EXPOSE 8866
 ENTRYPOINT ["./entrypoint.sh"]
