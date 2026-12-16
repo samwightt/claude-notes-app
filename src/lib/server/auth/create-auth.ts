@@ -1,4 +1,4 @@
-import { betterAuth, getCurrentAdapter, type BetterAuthPlugin } from "better-auth";
+import { APIError, betterAuth, getCurrentAdapter, type BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { passkey } from "@better-auth/passkey";
 import * as schema from "../db/schema";
@@ -21,6 +21,23 @@ const inviteModel = {
   },
 } satisfies BetterAuthPlugin;
 
+type RegistrationCtx = {
+  context: { adapter: unknown };
+  body: { createSession?: boolean };
+};
+
+export async function afterRegistration(
+  ctx: RegistrationCtx,
+  user: { id: string; name: string },
+  context: string | null | undefined,
+) {
+  if (!ctx.body.createSession) {
+    throw new APIError("BAD_REQUEST", { message: "Registration must create a session" });
+  }
+  const adapter = await getCurrentAdapter(ctx.context.adapter as never);
+  await completeRegistration(adapter as never, user, context);
+}
+
 type Options = {
   db: Parameters<typeof drizzleAdapter>[0];
   baseURL?: string;
@@ -40,10 +57,7 @@ export function createAuth({ db, baseURL, secret, rpID = "localhost", plugins = 
         registration: {
           requireSession: false,
           resolveUser: ({ ctx, context }) => resolveNewUser(ctx.context.adapter, context),
-          afterVerification: async ({ ctx, user, context }) => {
-            const adapter = await getCurrentAdapter(ctx.context.adapter);
-            await completeRegistration(adapter as never, user, context);
-          },
+          afterVerification: ({ ctx, user, context }) => afterRegistration(ctx, user, context),
         },
       }),
       inviteModel,

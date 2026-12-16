@@ -1,7 +1,7 @@
 import type { DBAdapter } from "better-auth";
 import { describe, expect, it } from "vite-plus/test";
 import { createTestDb } from "../db/test-helpers";
-import { createAuth } from "./create-auth";
+import { afterRegistration, createAuth } from "./create-auth";
 import {
   completeRegistration,
   createInvite,
@@ -135,7 +135,7 @@ describe("invited signup", () => {
     const sam = await register(adapter, "Sam");
     const { token } = await createInvite(adapter, sam.id);
     const rows = await adapter.findMany<{ tokenHash: string }>({ model: "invite" });
-    expect(rows.map((r) => r.tokenHash)).toEqual([hashToken(token)]);
+    expect(rows.map((r) => r.tokenHash)).toContain(hashToken(token));
     expect(JSON.stringify(rows)).not.toContain(token);
   });
 
@@ -169,6 +169,57 @@ describe("abandoned registrations", () => {
     const { token } = await createInvite(adapter, sam.id);
     await resolveNewUser(adapter, ctx("Friend", token));
     expect(await isSignupOpen(adapter, token)).toBe(true);
+    expect(await userCount(adapter)).toBe(1);
+  });
+});
+
+describe("concurrent first registrations", () => {
+  it("records a single-use claim so a second first-user insert violates uniqueness", async () => {
+    const { adapter } = await setup();
+    const a = await register(adapter, "A");
+    const claims = await adapter.findMany<{ tokenHash: string; createdBy: string }>({
+      model: "invite",
+    });
+    expect(claims).toEqual([expect.objectContaining({ tokenHash: "first-user", createdBy: a.id })]);
+    await expect(
+      adapter.create({
+        model: "invite",
+        data: {
+          id: crypto.randomUUID(),
+          tokenHash: "first-user",
+          createdBy: a.id,
+          createdAt: new Date(),
+          expiresAt: new Date(),
+        },
+        forceAllowId: true,
+      }),
+    ).rejects.toBeInstanceOf(Error);
+  });
+});
+
+describe("existing users adding a passkey", () => {
+  it("does nothing, even without a registration context", async () => {
+    const { adapter } = await setup();
+    const sam = await register(adapter, "Sam");
+    await expect(completeRegistration(adapter, sam, undefined)).resolves.toBeUndefined();
+    expect(await userCount(adapter)).toBe(1);
+  });
+});
+
+describe("afterRegistration", () => {
+  it("refuses registrations that do not create a session", async () => {
+    const { adapter } = await setup();
+    const user = await resolveNewUser(adapter, ctx("Sam"));
+    await expect(
+      afterRegistration({ context: { adapter }, body: {} }, user, ctx("Sam")),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(await userCount(adapter)).toBe(0);
+  });
+
+  it("creates the first user when a session is requested", async () => {
+    const { adapter } = await setup();
+    const user = await resolveNewUser(adapter, ctx("Sam"));
+    await afterRegistration({ context: { adapter }, body: { createSession: true } }, user, ctx("Sam"));
     expect(await userCount(adapter)).toBe(1);
   });
 });
