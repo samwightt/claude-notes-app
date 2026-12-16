@@ -51,7 +51,11 @@ describe("TrashList", () => {
   });
 
   it("shows each file name with the full name as a tooltip", async () => {
-    render(TrashList, { images: [{ id: "a", name: "holiday-photo.png", daysLeft: 10 }] });
+    render(TrashList, {
+      items: [
+        { id: "a", kind: "image" as const, name: "holiday-photo.png", excerpt: null, daysLeft: 10 },
+      ],
+    });
     const name = page.getByText("holiday-photo.png");
     await expect.element(name).toBeVisible();
     await expect.element(name).toHaveAttribute("title", "holiday-photo.png");
@@ -59,9 +63,9 @@ describe("TrashList", () => {
 
   it("marks the days-left badge as low at three days or fewer", async () => {
     render(TrashList, {
-      images: [
-        { id: "a", name: "a.png", daysLeft: 3 },
-        { id: "b", name: "b.png", daysLeft: 4 },
+      items: [
+        { id: "a", kind: "image" as const, name: "a.png", excerpt: null, daysLeft: 3 },
+        { id: "b", kind: "image" as const, name: "b.png", excerpt: null, daysLeft: 4 },
       ],
     });
     await expect.element(page.getByText("3 days left")).toHaveClass(/low/);
@@ -81,7 +85,9 @@ describe("TrashList", () => {
   });
 
   it("falls back to Untitled and warns when nothing is left", async () => {
-    render(TrashList, { images: [{ id: "a", name: null, daysLeft: 0 }] });
+    render(TrashList, {
+      items: [{ id: "a", kind: "image" as const, name: null, excerpt: null, daysLeft: 0 }],
+    });
     await expect.element(page.getByText("Untitled")).toBeVisible();
     await expect.element(page.getByText("Deleting soon")).toHaveClass(/low/);
   });
