@@ -34,4 +34,18 @@ describe("enqueueImageJobs", () => {
     expect(enqueueOcr).toHaveBeenCalled();
     expect(enqueueHash).toHaveBeenCalled();
   });
+
+  it("labels OCR and hashing failures separately", async () => {
+    enqueueOcr.mockRejectedValue(new Error("down"));
+    enqueueHash.mockRejectedValue(new Error("down"));
+    await enqueueImageJobs("item-1", "u");
+    expect(console.error).toHaveBeenCalledWith(
+      "Could not enqueue OCR for item-1",
+      expect.any(Error),
+    );
+    expect(console.error).toHaveBeenCalledWith(
+      "Could not enqueue hashing for item-1",
+      expect.any(Error),
+    );
+  });
 });
