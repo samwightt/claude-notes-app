@@ -22,10 +22,14 @@ const empty = {
   tag: null,
   tags: [] as { id: string; name: string; count: number }[],
   query: "",
+  density: "comfortable",
 };
 
 describe("library page", () => {
-  afterEach(() => (openPanel.current = null));
+  afterEach(() => {
+    openPanel.current = null;
+    vi.unstubAllGlobals();
+  });
 
   it("shows the tag bar and a message when a tag has no items", async () => {
     render(Page, {
@@ -45,6 +49,17 @@ describe("library page", () => {
     await expect.element(page.getByText("Nothing saved yet.")).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Upload images" })).toBeVisible();
     expect(page.getByRole("button", { name: "Upload images" }).elements()).toHaveLength(1);
+  });
+
+  it("applies the stored density to the board and lets the user change it", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response("{}")));
+    render(Page, {
+      data: { ...empty, density: "compact", items: [{ id: "i", kind: "image", name: "a" }] },
+    } as never);
+    const panel = () => document.querySelector("section.panel")!;
+    expect(panel().getAttribute("data-density")).toBe("compact");
+    await page.getByRole("button", { name: "Large" }).click();
+    await expect.poll(() => panel().getAttribute("data-density")).toBe("large");
   });
 
   it("counts notes and images together in the header", async () => {

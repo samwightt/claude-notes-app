@@ -9,6 +9,7 @@
   import { rangeLabel } from "#lib/grid/count-label.js";
   import { PAGE_SIZE } from "#lib/grid/pagination.js";
   import AddLink from "#lib/links/AddLink.svelte";
+  import { untrack } from "svelte";
   import { invalidateAll } from "$app/navigation";
   import ViewSwitch from "#lib/grid/ViewSwitch.svelte";
   import { nextBoardView, type BoardView } from "#lib/grid/board-view.js";
@@ -19,6 +20,14 @@
   let { data } = $props();
   let uploader = $state<ReturnType<typeof Uploader>>();
   let dragging = $state(false);
+  let density = $state(untrack(() => data.density));
+  let serverDensity = untrack(() => data.density);
+  $effect(() => {
+    const next = data.density;
+    if (next === serverDensity) return;
+    serverDensity = next;
+    density = next;
+  });
   const empty = $derived(data.items.length === 0 && !data.tag);
   let chosen = $state<BoardView | null>(null);
   const view = $derived(chosen ?? data.boardView);
@@ -54,11 +63,12 @@
 
 <Uploader bind:this={uploader} bind:dragging overlay={!empty} />
 
-<section class="panel" data-wide>
+<section class="panel" data-wide data-density={density}>
   <LibraryHeader
     label={data.total > 0 ? rangeLabel(data.counts, data.page, PAGE_SIZE) : undefined}
     onupload={empty ? undefined : () => uploader?.choose()}
     switcher={empty ? undefined : switcher}
+    bind:density
   />
   <div class="actions">
     <AddLink onsaved={invalidateAll} />

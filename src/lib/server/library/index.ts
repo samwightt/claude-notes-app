@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm";
 import { isUuid } from "../validation";
 import type { Executor } from "../db/types";
+import { DEFAULT_DENSITY, type Density } from "../../density";
 import { DEFAULT_THEME, type Theme } from "../../theme";
 import { DEFAULT_BOARD_VIEW, type BoardView } from "../../grid/board-view";
 import { itemEvents, itemTags, items, shortcutOverrides, tags, userSettings } from "../db/schema";
@@ -368,6 +369,19 @@ export function library(db: Executor, userId: string) {
           .insert(userSettings)
           .values({ userId, boardView })
           .onConflictDoUpdate({ target: userSettings.userId, set: { boardView } });
+      },
+      async getDensity(): Promise<Density> {
+        const [row] = await db
+          .select({ density: userSettings.density })
+          .from(userSettings)
+          .where(eq(userSettings.userId, userId));
+        return row?.density ?? DEFAULT_DENSITY;
+      },
+      async setDensity(density: Density) {
+        await db
+          .insert(userSettings)
+          .values({ userId, density })
+          .onConflictDoUpdate({ target: userSettings.userId, set: { density } });
       },
     },
     shortcuts: {

@@ -2,10 +2,10 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "030e02e8-34dc-4af8-9910-08952f9afc3f",
+  "id": "61ccb317-69cb-4a15-b507-55b8055bb3cb",
   "prevIds": [
-    "c705b889-9752-468a-b0a1-dedcf8bb3839",
-    "62616218-c886-45dd-94bb-894474f93a70"
+    "3ee27c77-aebd-4e88-99b6-1f2043931bdc",
+    "44468db3-6646-4fea-8513-588e4d15d6d3"
   ],
   "footprints": [
     {
@@ -14,12 +14,12 @@
         "column",
         "public",
         "user_settings",
-        "boardView"
+        "density"
       ],
       "writes": [
-        "s|col|public.user_settings.boardView",
-        "n|col|public.user_settings.boardView",
-        "e|col|public.user_settings.boardView"
+        "s|col|public.user_settings.density",
+        "n|col|public.user_settings.density",
+        "e|col|public.user_settings.density"
       ],
       "reads": [
         "n|tbl|public.user_settings",
@@ -33,12 +33,12 @@
       "row": {
         "schema": "public",
         "table": "user_settings",
-        "name": "boardView",
+        "name": "density",
         "type": "text",
         "typeSchema": null,
         "notNull": true,
         "dimensions": 0,
-        "default": "'grid'",
+        "default": "'comfortable'",
         "generated": null,
         "identity": null,
         "entityType": "columns"
