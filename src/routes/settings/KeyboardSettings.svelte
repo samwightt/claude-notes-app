@@ -11,6 +11,7 @@
   } from "#lib/actions/overrides.js";
   import { captureKey } from "#lib/actions/capture-key.js";
   import { keyName } from "#lib/actions/key-names.js";
+  import { scopeOf } from "#lib/actions/catalog.js";
 
   type Props = { overrides: Overrides; known?: () => KnownAction[] };
   let { overrides, known = () => registry.known() }: Props = $props();
@@ -21,26 +22,6 @@
   let submit = $state<HTMLFormElement>();
   let actionId = $state("");
   let pendingKeys = $state<string[]>([]);
-
-  const scopeLabels: Record<string, string> = {
-    detail: "Image",
-    note: "Notes",
-    notifications: "Notifications",
-    nav: "Navigation",
-    grid: "Board",
-    link: "Links",
-    upload: "Uploads",
-    toast: "Toasts",
-    settings: "Settings",
-    shortcuts: "Help",
-    filmstrip: "Filmstrip",
-    trash: "Trash",
-    account: "Account",
-    tags: "Tags",
-    invites: "Invites",
-    "name-form": "Settings",
-  };
-  const scopeOf = (id: string) => scopeLabels[id.split(".")[0]] ?? "General";
 
   const closesOnly = (action: KnownAction) =>
     action.keys.length > 0 && action.keys.every((key) => key === "Escape") && !(action.id in overrides);

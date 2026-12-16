@@ -138,6 +138,28 @@ describe("library settings", () => {
   });
 });
 
+describe("library board view setting", () => {
+  it("defaults to grid and stores the view per user without touching the theme", async () => {
+    const { alice, bob } = await setup();
+    expect(await alice.settings.getBoardView()).toBe("grid");
+    await alice.settings.setTheme("dark");
+    await alice.settings.setBoardView("table");
+    await bob.settings.setBoardView("grid");
+    expect(await alice.settings.getBoardView()).toBe("table");
+    expect(await alice.settings.getTheme()).toBe("dark");
+    expect(await bob.settings.getBoardView()).toBe("grid");
+    await alice.settings.setBoardView("grid");
+    expect(await alice.settings.getBoardView()).toBe("grid");
+  });
+
+  it("keeps the board view when the theme changes", async () => {
+    const { alice } = await setup();
+    await alice.settings.setBoardView("table");
+    await alice.settings.setTheme("light");
+    expect(await alice.settings.getBoardView()).toBe("table");
+  });
+});
+
 describe("library image listing", () => {
   it("counts and pages only the user's own images, newest first", async () => {
     const { alice, bob } = await setup();
