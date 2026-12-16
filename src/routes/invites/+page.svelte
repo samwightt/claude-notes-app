@@ -69,11 +69,13 @@
       <tbody>
         {#each data.invites as invite, index (invite.id)}
           <tr class:selected={index === selectedIndex} onclick={() => (selected = index)}>
-            <td data-status={invite.status}>{invite.status}</td>
-            <td>{dateFormat.format(invite.createdAt)}</td>
-            <td>{dateFormat.format(invite.expiresAt)}</td>
-            <td>{invite.usedByName ?? ""}</td>
-            <td>
+            <td data-status={invite.status} class="status">{invite.status}</td>
+            <td data-label="Created"><span class="label" aria-hidden="true">Created </span>{dateFormat.format(invite.createdAt)}</td>
+            <td data-label="Expires"><span class="label" aria-hidden="true">Expires </span>{dateFormat.format(invite.expiresAt)}</td>
+            <td data-label="Used by">
+              {#if invite.usedByName}<span class="label" aria-hidden="true">Used by </span>{invite.usedByName}{/if}
+            </td>
+            <td class="actions">
               {#if invite.status === "pending"}
                 <form
                   method="POST"
@@ -112,6 +114,65 @@
 
   tr.selected td {
     background: var(--color-surface-raised);
+  }
+
+  td {
+    vertical-align: middle;
+  }
+
+  .label {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: var(--space-2);
+      padding: var(--space-1) var(--space-2);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    tr.selected {
+      background: var(--color-surface-raised);
+    }
+
+    th,
+    td {
+      padding: 2px 0;
+      border-bottom: 0;
+    }
+
+    tr.selected td {
+      background: none;
+    }
+
+    .label {
+      display: inline;
+      color: var(--color-text-muted);
+    }
+
+    td[data-label="Used by"]:empty {
+      display: none;
+    }
+
+    td:not(.actions) {
+      grid-column: 1;
+    }
+
+    .actions {
+      grid-column: 2;
+      grid-row: 1 / span 3;
+      align-self: center;
+    }
   }
 
   .visually-hidden {
