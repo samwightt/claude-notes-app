@@ -401,7 +401,7 @@ describe("library image neighbours with equal timestamps", () => {
     }
   });
 
-  it("lists and finds links only for their owner", async () => {
+  it("lists and finds links only for their owner and hides trashed ones", async () => {
     const { alice, bob } = await setup();
     const link = (url: string) => ({
       kind: "link" as const,
@@ -413,13 +413,15 @@ describe("library image neighbours with equal timestamps", () => {
     await alice.items.insert(link("https://example.com/b"));
     await alice.items.insert({ kind: "note" });
     await bob.items.insert(link("https://example.com/a"));
-    expect(await alice.items.listLinks()).toHaveLength(2);
+    const links = async (who: typeof alice) =>
+      (await who.items.listBoard({ limit: 10, offset: 0 })).filter((r) => r.kind === "link");
+    expect(await links(alice)).toHaveLength(2);
     expect(await alice.items.findLinksByUrl("https://example.com/a")).toMatchObject([
       { id: mine.id },
     ]);
-    expect(await bob.items.listLinks()).toHaveLength(1);
+    expect(await links(bob)).toHaveLength(1);
     await alice.items.trash(mine.id);
-    expect(await alice.items.listLinks()).toHaveLength(1);
+    expect(await links(alice)).toHaveLength(1);
     expect(await bob.items.findLinksByUrl("https://example.com/b")).toEqual([]);
   });
 });
