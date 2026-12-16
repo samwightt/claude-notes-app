@@ -1,0 +1,140 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "62616218-c886-45dd-94bb-894474f93a70",
+  "prevIds": [
+    "b32d6cf9-8b78-4d2c-92b8-8e0968ae360d"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "items",
+        "items_updated_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.items_updated_at_idx",
+        "n|idx|public.items_updated_at_idx",
+        "e|idx|public.items_updated_at_idx",
+        "n|rel|public.items_updated_at_idx"
+      ],
+      "reads": [
+        "e|tbl|public.items",
+        "n|sch|public",
+        "e|col|public.items.updatedAt"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "items",
+        "items_user_id_updated_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.items_user_id_updated_at_idx",
+        "n|idx|public.items_user_id_updated_at_idx",
+        "e|idx|public.items_user_id_updated_at_idx",
+        "n|rel|public.items_user_id_updated_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.userId",
+        "n|col|public.items.updatedAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "items",
+        "items_user_id_captured_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.items_user_id_captured_at_idx",
+        "n|idx|public.items_user_id_captured_at_idx",
+        "e|idx|public.items_user_id_captured_at_idx",
+        "n|rel|public.items_user_id_captured_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.userId",
+        "n|col|public.items.capturedAt"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_user_id_updated_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "userId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "updatedAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_user_id_captured_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "userId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "capturedAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"items_updated_at_idx\"]"
+    }
+  ]
+}

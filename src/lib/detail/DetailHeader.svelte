@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useHints } from "#lib/actions/hints.svelte.js";
   let {
     name,
     noun,
@@ -14,24 +15,37 @@
     boardHref: string;
     ontrash: () => void;
   } = $props();
+
+  const hints = useHints();
 </script>
 
 <header>
   <h2>{name}</h2>
   <nav aria-label={`${noun[0].toUpperCase()}${noun.slice(1)} navigation`}>
     {#if newerId}
-      <a class="button secondary" href={`/items/${newerId}`} title={`Newer ${noun} (← or h)`}
-        >← Newer</a
+      <a
+        class="button secondary"
+        href={`/items/${newerId}`}
+        title={hints.title("detail.newer")}
+        aria-keyshortcuts={hints.shortcuts("detail.newer")}>← Newer</a
       >
     {:else}
       <button type="button" class="secondary" disabled title={`This is the newest ${noun}`}
         >← Newer</button
       >
     {/if}
-    <a class="button secondary" href={boardHref} title="Back to the board (Esc)">Board</a>
+    <a
+      class="button secondary"
+      href={boardHref}
+      title={hints.title("detail.back")}
+      aria-keyshortcuts={hints.shortcuts("detail.back")}>Board</a
+    >
     {#if olderId}
-      <a class="button secondary" href={`/items/${olderId}`} title={`Older ${noun} (→ or l)`}
-        >Older →</a
+      <a
+        class="button secondary"
+        href={`/items/${olderId}`}
+        title={hints.title("detail.older")}
+        aria-keyshortcuts={hints.shortcuts("detail.older")}>Older →</a
       >
     {:else}
       <button type="button" class="secondary" disabled title={`This is the oldest ${noun}`}
@@ -79,17 +93,29 @@
     }
   }
 
+  nav > * {
+    white-space: nowrap;
+  }
+
   @media (max-width: 640px) {
     header {
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-areas:
+        "title trash"
+        "nav nav";
+      grid-template-columns: minmax(0, 1fr) auto;
     }
 
     h2 {
-      flex: 1 1 100%;
+      grid-area: title;
+    }
+
+    .danger {
+      grid-area: trash;
     }
 
     nav {
-      flex: 1;
+      grid-area: nav;
     }
 
     nav > * {

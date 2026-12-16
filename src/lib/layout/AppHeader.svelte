@@ -84,6 +84,7 @@
     padding: 0 var(--space-2);
     color: inherit;
     text-decoration: none;
+    transition: color var(--duration-fast) var(--ease);
   }
 
   a:hover {

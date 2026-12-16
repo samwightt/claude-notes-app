@@ -37,6 +37,7 @@ function usableInviteWhere(token: string) {
   return [
     { field: "tokenHash", value: hashToken(token) },
     { field: "usedAt", value: null },
+    { field: "revokedAt", value: null },
     { field: "expiresAt", operator: "gt" as const, value: new Date() },
   ];
 }
@@ -63,6 +64,64 @@ export async function createInvite(adapter: DBAdapter, createdBy: string, now = 
     forceAllowId: true,
   });
   return { token, expiresAt };
+}
+
+export type InviteStatus = "pending" | "used" | "expired" | "revoked";
+
+type InviteRow = {
+  id: string;
+  createdAt: Date;
+  expiresAt: Date;
+  usedAt: Date | null;
+  usedBy: string | null;
+  revokedAt: Date | null;
+};
+
+export function inviteStatus(row: InviteRow, now = new Date()): InviteStatus {
+  if (row.usedAt) return "used";
+  if (row.revokedAt) return "revoked";
+  return row.expiresAt <= now ? "expired" : "pending";
+}
+
+export async function listInvites(adapter: DBAdapter, createdBy: string, now = new Date()) {
+  const rows = await adapter.findMany<InviteRow>({
+    model: "invite",
+    where: [{ field: "createdBy", value: createdBy }],
+    sortBy: { field: "createdAt", direction: "desc" },
+  });
+  const usedByIds = rows.flatMap((row) => (row.usedBy ? [row.usedBy] : []));
+  const users = usedByIds.length
+    ? await adapter.findMany<{ id: string; name: string }>({
+        model: "user",
+        where: [{ field: "id", operator: "in", value: usedByIds }],
+      })
+    : [];
+  const names = new Map(users.map((u) => [u.id, u.name]));
+  return rows.map((row) => ({
+    id: row.id,
+    status: inviteStatus(row, now),
+    createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
+    usedAt: row.usedAt,
+    usedByName: row.usedBy ? (names.get(row.usedBy) ?? null) : null,
+  }));
+}
+
+export async function revokeInvite(adapter: DBAdapter, createdBy: string, id: string) {
+  const owned = [
+    { field: "id", value: id },
+    { field: "createdBy", value: createdBy },
+  ];
+  const row = await adapter.findOne<InviteRow>({ model: "invite", where: owned });
+  if (!row) return "missing" as const;
+  if (!row.usedAt && !row.revokedAt) {
+    await adapter.update({
+      model: "invite",
+      where: [...owned, { field: "usedAt", value: null }, { field: "revokedAt", value: null }],
+      update: { revokedAt: new Date() },
+    });
+  }
+  return "ok" as const;
 }
 
 const closed = () =>

@@ -271,6 +271,39 @@ describe("library image neighbours", () => {
   });
 });
 
+describe("library image strip", () => {
+  it("lists images newest first around the current one, past notes, within the radius", async () => {
+    const { alice, bob } = await setup();
+    const images = [];
+    for (let i = 0; i < 7; i++) {
+      images.push(
+        await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(i * 2) }),
+      );
+    }
+    await alice.items.insert({ kind: "note", createdAt: at(5) });
+    await bob.items.insert({ kind: "image", ...imageFile(), createdAt: at(5) });
+    const newestFirst = images.map((row) => row.id).reverse();
+
+    expect(await alice.items.imageStrip(images[3].id, 2)).toEqual(newestFirst.slice(1, 6));
+    expect(await alice.items.imageStrip(images[6].id, 2)).toEqual(newestFirst.slice(0, 3));
+    expect(await alice.items.imageStrip(images[0].id, 2)).toEqual(newestFirst.slice(4));
+  });
+
+  it("skips trashed images and is empty for another user's or a trashed image", async () => {
+    const { alice, bob } = await setup();
+    const older = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
+    const trashed = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(2) });
+    const newer = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(3) });
+    await alice.items.trash(trashed.id);
+    const theirs = await bob.items.insert({ kind: "image", ...imageFile(), createdAt: at(2) });
+
+    expect(await alice.items.imageStrip(newer.id)).toEqual([newer.id, older.id]);
+    expect(await alice.items.imageStrip(trashed.id)).toEqual([]);
+    expect(await alice.items.imageStrip(theirs.id)).toEqual([]);
+    expect(await bob.items.imageStrip(newer.id)).toEqual([]);
+  });
+});
+
 describe("library image neighbours with equal timestamps", () => {
   it("breaks ties by id, consistent with the board order", async () => {
     const { alice } = await setup();

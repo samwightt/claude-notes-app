@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2460a748-e7ae-481e-b5fb-d10b621e29d7",
+  "prevIds": [
+    "d4d261d2-1b64-40cb-b00b-9e5c70269709",
+    "7723ff10-eb9a-42a0-837c-31297147a04b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "invite",
+        "revokedAt"
+      ],
+      "writes": [
+        "s|col|public.invite.revokedAt",
+        "n|col|public.invite.revokedAt",
+        "e|col|public.invite.revokedAt"
+      ],
+      "reads": [
+        "n|tbl|public.invite",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invite",
+        "name": "revokedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

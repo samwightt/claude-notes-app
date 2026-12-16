@@ -53,6 +53,7 @@
   --duration-base: 160ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --tile-min: 96px;
+  --filmstrip-size: 56px;
   --page-wide: 1800px;
   --page-narrow: 720px;
 }
@@ -111,13 +112,13 @@ select {
   box-shadow: var(--shadow-inset);
   font: inherit;
   padding: var(--space-1);
+  transition: border-color var(--duration-fast) var(--ease);
 }
 
 input:where(:not([type="radio"], [type="checkbox"], [type="file"])):hover:not(:disabled),
 textarea:hover:not(:disabled),
 select:hover:not(:disabled) {
   border-color: var(--color-accent);
-  transition: border-color var(--duration-fast) var(--ease);
 }
 
 .block-input {
@@ -159,6 +160,11 @@ button,
   text-align: center;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    filter var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
 }
 
 button.secondary,
