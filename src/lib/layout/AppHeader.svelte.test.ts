@@ -12,6 +12,23 @@ describe("AppHeader", () => {
       .toHaveAttribute("href", "/settings");
   });
 
+  it("links to the invite page when signed in and registers an action for it", async () => {
+    const navigate = vi.fn<(path: string) => unknown>();
+    const screen = await render(AppHeader, { signedIn: true, navigate });
+    await expect
+      .element(page.getByRole("link", { name: "Invite" }))
+      .toHaveAttribute("href", "/invites");
+    expect(registry.list().find((a) => a.id === "nav.invites")?.label).toBe("Invite a user");
+    expect(registry.dispatch("i")).toBe(true);
+    expect(navigate).toHaveBeenCalledWith("/invites");
+    screen.unmount();
+  });
+
+  it("hides invites when signed out", async () => {
+    render(AppHeader, { signedIn: false });
+    await expect.element(page.getByRole("link", { name: "Invite" })).not.toBeInTheDocument();
+  });
+
   it("hides settings when signed out", async () => {
     render(AppHeader, { signedIn: false });
     await expect.element(page.getByRole("link", { name: "Settings" })).not.toBeInTheDocument();
