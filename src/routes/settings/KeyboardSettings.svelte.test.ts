@@ -48,7 +48,9 @@ describe("keyboard settings", () => {
   it("saves the pressed key with its vim partner for an arrow pair", async () => {
     await renderIt();
     await page.getByRole("button", { name: "Change shortcut for Newer image" }).click();
-    await expect.element(page.getByRole("status")).toHaveTextContent(/Press the new key/);
+    await expect
+      .element(page.getByRole("status"))
+      .toHaveTextContent("Press the new key, or Escape to cancel.");
     press("ArrowUp");
     await vi.waitFor(() =>
       expect(submitted).toEqual([
@@ -61,7 +63,11 @@ describe("keyboard settings", () => {
     await renderIt();
     await page.getByRole("button", { name: "Change shortcut for Back to the board" }).click();
     press("h");
-    await expect.element(page.getByRole("alert")).toHaveTextContent(/used by "Newer image"/);
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent(
+        'h / Left arrow is already used by "Newer image". Choose another key or rebind that action first.',
+      );
     expect(submitted).toEqual([]);
   });
 
