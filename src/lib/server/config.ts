@@ -5,6 +5,7 @@ export const DEFAULT_DUPLICATE_DISTANCE = 6;
 export const DEFAULT_OCR_TIMEOUT_MS = 60_000;
 export const DEFAULT_CLIENT_IP_HEADER = "x-forwarded-for";
 export const MIN_SECRET_LENGTH = 32;
+export const MIN_SETUP_TOKEN_LENGTH = 16;
 export const MIN_CREDENTIAL_LENGTH = 8;
 export const EXAMPLE_CREDENTIALS = ["magpie", "rustfsadmin", "postgres", "password", "minioadmin"];
 export const PLACEHOLDER_SECRET = "change-me-to-a-long-random-string";
@@ -92,6 +93,16 @@ const webEntries = {
     ),
     DEFAULT_CLIENT_IP_HEADER,
   ),
+  SETUP_TOKEN: v.optional(
+    v.pipe(
+      v.string(),
+      v.trim(),
+      v.check(
+        (value) => value === "" || value.length >= MIN_SETUP_TOKEN_LENGTH,
+        `SETUP_TOKEN must be at least ${MIN_SETUP_TOKEN_LENGTH} characters`,
+      ),
+    ),
+  ),
   NODE_ENV: v.optional(v.string()),
 };
 
@@ -124,6 +135,7 @@ export interface Config extends WorkerConfig {
     passkeyRpId: string;
     passwordAuth: boolean;
     clientIpHeader: string;
+    setupToken: string | undefined;
   };
   uploadMaxBytes: number;
   bodySizeLimit: number;
@@ -261,6 +273,7 @@ export function parseConfig(
       passkeyRpId: e.PASSKEY_RP_ID,
       passwordAuth: (e.PASSWORD_AUTH ?? (e.NODE_ENV === "production" ? "off" : "on")) === "on",
       clientIpHeader: e.CLIENT_IP_HEADER,
+      setupToken: e.SETUP_TOKEN || undefined,
     },
     uploadMaxBytes: e.UPLOAD_MAX_BYTES,
     bodySizeLimit: e.BODY_SIZE_LIMIT,

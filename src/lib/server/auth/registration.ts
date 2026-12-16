@@ -1,6 +1,6 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { APIError, type DBAdapter } from "better-auth";
-import { inviteHeader, type RegistrationContext } from "../../auth-context";
+import { inviteHeader, setupTokenHeader, type RegistrationContext } from "../../auth-context";
 import { canSignUp } from "../authz";
 import { inviteStatus, pendingInviteWhere, type InviteRow } from "./invite-state";
 
@@ -24,6 +24,22 @@ export function parseContext(raw: string | null | undefined): RegistrationContex
 
 export function inviteFromHeaders(headers: Headers | undefined) {
   return headers?.get(inviteHeader) || undefined;
+}
+
+export type SetupGate = { expected?: string; provided?: string };
+
+export function setupGateFrom(expected: string | undefined, headers: Headers | undefined) {
+  return { expected, provided: headers?.get(setupTokenHeader)?.trim() || undefined };
+}
+
+export function setupTokenAccepted({ expected, provided }: SetupGate) {
+  if (!expected) return true;
+  return timingSafeEqual(
+    createHash("sha256").update(expected).digest(),
+    createHash("sha256")
+      .update(provided ?? "")
+      .digest(),
+  );
 }
 
 export function hashToken(token: string) {
@@ -107,6 +123,9 @@ const closed = () =>
     message: "Signup is closed. Ask an existing user for an invite link.",
   });
 
+const wrongSetupToken = () =>
+  new APIError("FORBIDDEN", { message: "The setup token is missing or wrong." });
+
 function assertSignupAllowed(usersExist: boolean, hasUsableInvite: boolean) {
   if (!canSignUp({ usersExist, hasUsableInvite })) throw closed();
 }
@@ -115,9 +134,12 @@ export async function resolveNewUser(
   adapter: DBAdapter,
   rawContext: string | null | undefined,
   invite?: string,
+  gate: SetupGate = {},
 ) {
   const { name } = parseContext(rawContext);
-  assertSignupAllowed(await hasUsers(adapter), await hasUsableInvite(adapter, invite));
+  const usersExist = await hasUsers(adapter);
+  assertSignupAllowed(usersExist, await hasUsableInvite(adapter, invite));
+  if (!usersExist && !setupTokenAccepted(gate)) throw wrongSetupToken();
   return { id: randomUUID(), name };
 }
 
@@ -127,6 +149,7 @@ export async function completeRegistration(
   rawContext: string | null | undefined,
   invite?: string,
   extra: { username?: string } = {},
+  gate: SetupGate = {},
 ) {
   const existing = await adapter.findOne({
     model: "user",
@@ -137,6 +160,7 @@ export async function completeRegistration(
   parseContext(rawContext);
   const first = !(await hasUsers(adapter));
   assertSignupAllowed(!first, invite !== undefined);
+  if (first && !setupTokenAccepted(gate)) throw wrongSetupToken();
 
   await adapter.create({
     model: "user",

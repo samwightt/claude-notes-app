@@ -443,3 +443,23 @@ describe("production credential checks at startup", () => {
     expect(parseDatabaseConfig(env).databaseUrl).toBe(strongCredentials.DATABASE_URL);
   });
 });
+
+describe("SETUP_TOKEN", () => {
+  it("is optional and unset by default", () => {
+    expect(parseConfig(testEnv).auth.setupToken).toBeUndefined();
+    expect(parseConfig({ ...testEnv, SETUP_TOKEN: "" }).auth.setupToken).toBeUndefined();
+    expect(parseConfig({ ...testEnv, SETUP_TOKEN: "   " }).auth.setupToken).toBeUndefined();
+  });
+
+  it("is read trimmed when set", () => {
+    expect(
+      parseConfig({ ...testEnv, SETUP_TOKEN: "  operator-setup-token  " }).auth.setupToken,
+    ).toBe("operator-setup-token");
+  });
+
+  it("must be long enough to resist guessing", () => {
+    expect(problems({ ...testEnv, SETUP_TOKEN: "short" })).toEqual([
+      "SETUP_TOKEN must be at least 16 characters",
+    ]);
+  });
+});

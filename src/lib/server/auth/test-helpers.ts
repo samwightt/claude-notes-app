@@ -8,7 +8,8 @@ export const testSecret = "test-secret-test-secret-test-secret-1234";
 export async function setupAuth({
   passwordAuth = false,
   clientIpHeader,
-}: { passwordAuth?: boolean; clientIpHeader?: string } = {}) {
+  setupToken,
+}: { passwordAuth?: boolean; clientIpHeader?: string; setupToken?: string } = {}) {
   const db = await createTestDb();
   const auth = createAuth({
     db: db as never,
@@ -16,6 +17,7 @@ export async function setupAuth({
     secret: testSecret,
     passwordAuth,
     clientIpHeader,
+    setupToken,
   });
   const context = await auth.$context;
   const adapter = context.adapter as unknown as DBAdapter;

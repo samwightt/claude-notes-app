@@ -7,7 +7,7 @@
   import { defaults, setError, superForm } from "sveltekit-superforms";
   import { valibot } from "sveltekit-superforms/adapters";
   import * as v from "valibot";
-  import { authClient, passwordClients, setInviteToken } from "../../lib/auth-client";
+  import { authClient, passwordClients, setInviteToken, setSetupToken } from "../../lib/auth-client";
   import type { SignInClient } from "../../lib/password-client";
   import { passwordSchema, usernameSchema } from "../../lib/password-policy";
   import { encodeContext, withoutInvite } from "../../lib/auth-context";
@@ -18,11 +18,15 @@
     setInviteToken(data.invite);
     const clean = withoutInvite(new URL(page.url.href));
     if (clean) replaceState(clean, page.state);
-    return () => setInviteToken(undefined);
+    return () => {
+      setInviteToken(undefined);
+      setSetupToken(undefined);
+    };
   });
 
   const schema = v.object({
     name: v.pipe(v.string(), v.trim(), v.minLength(1, "Enter a name")),
+    setupToken: v.optional(v.string(), ""),
     username: v.optional(v.string(), ""),
     password: v.optional(v.string(), ""),
   });
@@ -60,6 +64,12 @@
         pending = null;
         return;
       }
+      if (data.setupTokenRequired && !form.data.setupToken.trim()) {
+        setError(form, "setupToken", "Enter the setup token");
+        pending = null;
+        return;
+      }
+      setSetupToken(data.setupTokenRequired ? form.data.setupToken : undefined);
       const context = encodeContext({ name: form.data.name });
       if (method === "password") {
         const parsed = v.safeParse(passwordFields, form.data);
@@ -95,6 +105,13 @@
         <input name="name" bind:value={$form.name} />
       </label>
       {#if $errors.name}<p class="error" role="alert">{$errors.name}</p>{/if}
+      {#if data.setupTokenRequired}
+        <label>
+          Setup token
+          <input name="setupToken" type="password" autocomplete="off" bind:value={$form.setupToken} />
+        </label>
+        {#if $errors.setupToken}<p class="error" role="alert">{$errors.setupToken}</p>{/if}
+      {/if}
       <button name="method" value="passkey" disabled={pending !== null} aria-busy={pending === "passkey"}>
         Create with passkey
       </button>
