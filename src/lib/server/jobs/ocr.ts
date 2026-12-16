@@ -1,3 +1,4 @@
+import { UNREADABLE_IMAGE } from "./public-error";
 import { eq } from "drizzle-orm";
 import { items } from "../db/schema";
 import { library } from "../library";
@@ -40,9 +41,9 @@ export async function recognizeItemText(
       .png()
       .toBuffer();
   } catch (cause) {
-    const reason = cause instanceof Error ? cause.message : String(cause);
-    await recordFailure(db, "ocr", item, reason);
-    throw new UnprocessableImageError(itemId, reason);
+    console.error(`Could not prepare ${itemId} for OCR`, cause);
+    await recordFailure(db, "ocr", item, UNREADABLE_IMAGE);
+    throw new UnprocessableImageError(itemId, UNREADABLE_IMAGE);
   }
 
   const result = await ocr.recognize(new Uint8Array(normalized));

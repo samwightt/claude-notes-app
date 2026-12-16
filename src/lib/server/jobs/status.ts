@@ -1,3 +1,4 @@
+import { UNEXPECTED_ERROR } from "./public-error";
 import { and, eq, isNotNull, or } from "drizzle-orm";
 import type { Database } from "../db/types";
 import { items } from "../db/schema";
@@ -106,7 +107,7 @@ async function findFailures(db: Database, userId: string): Promise<Found[]> {
         itemId: item.id,
         kind: "hash",
         name: nameOf(item),
-        error: hash.error ?? "unknown error",
+        error: UNEXPECTED_ERROR,
         at: hash.at ? new Date(hash.at) : null,
       },
     });

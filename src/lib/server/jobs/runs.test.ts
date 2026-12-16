@@ -27,7 +27,11 @@ describe("trackRun", () => {
       }),
     ).rejects.toThrow("storage down");
     const run = (await listRuns(db)).find((r) => r.task === SWEEP_TASK)!;
-    expect(run).toMatchObject({ ok: false, error: "storage down", summary: null });
+    expect(run).toMatchObject({
+      ok: false,
+      error: "Unexpected error. See the server log.",
+      summary: null,
+    });
   });
 
   it("lists tasks that never ran with empty fields", async () => {
