@@ -2,7 +2,7 @@
   import Thumbnail from "#lib/grid/Thumbnail.svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { setTrashed } from "./client.js";
-  import { remainingLabel } from "./retention.js";
+  import { LOW_DAYS, remainingLabel } from "./retention.js";
 
   type TrashedItem = {
     id: string;
@@ -24,7 +24,7 @@
   ]);
 </script>
 
-<section class="panel">
+<section class="panel" data-wide>
   <h2>
     Trash
     {#if items.length > 0}
@@ -32,7 +32,9 @@
     {/if}
   </h2>
   {#if items.length === 0}
-    <p>The trash is empty.</p>
+    <div class="empty">
+      <p class="placeholder">The trash is empty.</p>
+    </div>
   {:else}
     <ul>
       {#each items as item (item.id)}
@@ -43,9 +45,15 @@
             {:else}
               <Thumbnail id={item.id} retry={items} />
             {/if}
+            <span class="badge" class:low={item.daysLeft <= LOW_DAYS}>{remainingLabel(item.daysLeft)}</span>
           </div>
-          <span class="left">{remainingLabel(item.daysLeft)}</span>
-          <button type="button" aria-label={`Restore ${item.name ?? "item"}`} onclick={() => setTrashed(item.id, false)}>
+          <span class="name" title={item.name ?? undefined}>{item.name ?? "Untitled"}</span>
+          <button
+            type="button"
+            class="secondary"
+            aria-label={`Restore ${item.name ?? "item"}`}
+            onclick={() => setTrashed(item.id, false)}
+          >
             Restore
           </button>
         </li>
@@ -72,20 +80,27 @@
     font-size: var(--font-size);
   }
 
-  .count,
-  .left {
+  .count {
     font-weight: normal;
     color: var(--color-text-muted);
   }
 
-  p {
+  .empty {
+    padding: var(--space-4);
+  }
+
+  .placeholder {
     margin: 0;
-    padding: var(--space-3);
+    padding: var(--space-4) var(--space-3);
+    border: 2px dashed var(--color-control-border);
+    border-radius: var(--radius);
+    color: var(--color-text-muted);
+    text-align: center;
   }
 
   ul {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
     gap: var(--space-2);
     margin: 0;
     padding: var(--space-2);
@@ -96,16 +111,17 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
+    min-width: 0;
   }
 
   .thumb {
+    position: relative;
     aspect-ratio: 1;
     overflow: hidden;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     box-shadow: var(--shadow-inset);
-    opacity: 0.8;
   }
 
   .thumb.note {
@@ -122,26 +138,28 @@
     overflow-wrap: anywhere;
   }
 
-  .left {
+  .badge {
+    position: absolute;
+    top: var(--space-1);
+    right: var(--space-1);
+    padding: 0 var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-overlay);
+    color: var(--color-text);
     font-size: var(--font-size-small);
   }
 
-  button {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--gradient-bar);
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
+  .badge.low {
+    border-color: var(--color-warning);
+    color: var(--color-warning);
+    font-weight: bold;
   }
 
-  button:hover {
-    border-color: var(--color-accent);
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-text-muted);
   }
-
-  button:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
-  }
-
 </style>

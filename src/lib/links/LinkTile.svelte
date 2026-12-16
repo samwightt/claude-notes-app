@@ -95,7 +95,7 @@
   }
 
   .initial {
-    font-size: 24px;
+    font-size: var(--font-size-display);
     font-weight: bold;
   }
 
@@ -144,7 +144,7 @@
     border-top: 1px solid var(--color-border);
     background: var(--color-surface-raised);
     color: var(--color-text);
-    font-size: 10px;
+    font-size: var(--font-size-small);
     line-height: 1.3;
   }
 

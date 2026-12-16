@@ -16,6 +16,7 @@
   --font-size: 11px;
   --font-size-title: 12px;
   --font-size-large: 16px;
+  --font-size-display: 24px;
 
   --color-page: light-dark(#c6cad0, #2b2d31);
   --color-surface: light-dark(#eceef0, #383b40);
@@ -29,6 +30,7 @@
   --color-accent: light-dark(#7a4600, #f2b457);
   --color-accent-contrast: #1c1d20;
   --color-overlay: light-dark(rgb(236 238 240 / 0.88), rgb(28 29 32 / 0.85));
+  --color-warning: light-dark(#9a3b00, #ff9a5c);
   --color-error: light-dark(#a31f18, #ffa39d);
   --color-scrim: light-dark(rgb(40 44 50 / 0.35), rgb(0 0 0 / 0.5));
 
@@ -51,8 +53,8 @@
   --duration-base: 160ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --tile-min: 96px;
-  --page-max: 1024px;
-  --board-max: 1800px;
+  --page-wide: 1800px;
+  --page-narrow: 720px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -87,6 +89,16 @@ body {
 
 a {
   color: var(--color-accent);
+}
+
+kbd {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size);
 }
 
 input:where(:not([type="radio"], [type="checkbox"], [type="file"])),

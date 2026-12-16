@@ -134,13 +134,4 @@
     display: flex;
     gap: var(--space-1);
   }
-
-  kbd {
-    padding: 0 var(--space-1);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-page);
-    font-family: inherit;
-    font-size: var(--font-size);
-  }
 </style>
