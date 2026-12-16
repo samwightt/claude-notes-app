@@ -15,11 +15,38 @@ afterEach(() => {
 });
 
 describe("shared button states", () => {
-  it("dims and blocks a disabled button", () => {
-    const button = mount("<button disabled>Save</button>").querySelector("button")!;
-    const style = getComputedStyle(button);
-    expect(style.opacity).toBe("0.5");
+  it("shows a disabled button as unavailable and blocks it", () => {
+    const [primary, disabled] = mount(
+      "<button>Save</button><button disabled>Save</button>",
+    ).querySelectorAll("button");
+    const style = getComputedStyle(disabled);
+    expect(style.opacity).toBe("1");
     expect(style.cursor).toBe("not-allowed");
+    expect(style.borderTopStyle).toBe("dashed");
+    expect(style.backgroundImage).not.toBe(getComputedStyle(primary).backgroundImage);
+    expect(style.color).not.toBe(getComputedStyle(primary).color);
+  });
+
+  it("gives the danger variant its own look and keeps it while busy", () => {
+    const [primary, danger, busy] = mount(
+      '<button>A</button><button class="danger">B</button><button class="danger" disabled aria-busy="true">C</button>',
+    ).querySelectorAll("button");
+    expect(getComputedStyle(danger).backgroundImage).not.toBe(
+      getComputedStyle(primary).backgroundImage,
+    );
+    expect(getComputedStyle(danger).color).toBe("rgb(255, 255, 255)");
+    expect(getComputedStyle(busy).color).toBe("rgb(255, 255, 255)");
+    expect(getComputedStyle(busy).borderTopStyle).toBe("solid");
+  });
+
+  it("shows a disabled danger button as unavailable, not red", () => {
+    const [danger, disabled] = mount(
+      '<button class="danger">A</button><button class="danger" disabled>B</button>',
+    ).querySelectorAll("button");
+    expect(getComputedStyle(disabled).color).not.toBe("rgb(255, 255, 255)");
+    expect(getComputedStyle(disabled).backgroundImage).not.toBe(
+      getComputedStyle(danger).backgroundImage,
+    );
   });
 
   it("shows a busy button as in progress and ignores pointers", () => {
