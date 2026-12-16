@@ -806,3 +806,117 @@ describe("library tag filter", () => {
     expect(await bob.tags.listWithCounts()).toEqual([]);
   });
 });
+
+describe("library search", () => {
+  const page = { limit: 20, offset: 0 };
+
+  async function seeded() {
+    const { alice, bob } = await setup();
+    const kitchen = await alice.items.insert({
+      kind: "note",
+      title: "Kitchen plans",
+      body: "Replace the cabinets and repaint the walls",
+      createdAt: at(1),
+    });
+    const garden = await alice.items.insert({
+      kind: "note",
+      body: "Tomatoes need staking before July",
+      createdAt: at(2),
+    });
+    return { alice, bob, kitchen, garden };
+  }
+
+  const ids = async (library: Awaited<ReturnType<typeof setup>>["alice"], query: string) =>
+    (await library.items.search(query, page)).items.map((item) => item.id);
+
+  it("finds a word in a note's body or title", async () => {
+    const { alice, kitchen, garden } = await seeded();
+    expect(await ids(alice, "cabinets")).toEqual([kitchen.id]);
+    expect(await ids(alice, "kitchen")).toEqual([kitchen.id]);
+    expect(await ids(alice, "tomatoes")).toEqual([garden.id]);
+  });
+
+  it("matches prefixes and every word of the query", async () => {
+    const { alice, kitchen } = await seeded();
+    expect(await ids(alice, "cabin")).toEqual([kitchen.id]);
+    expect(await ids(alice, "repaint walls")).toEqual([kitchen.id]);
+    expect(await ids(alice, "repaint tomatoes")).toEqual([]);
+  });
+
+  it("finds an item despite a one-letter typo", async () => {
+    const { alice, kitchen, garden } = await seeded();
+    expect(await ids(alice, "kitchn")).toEqual([kitchen.id]);
+    expect(await ids(alice, "tomatos")).toEqual([garden.id]);
+  });
+
+  it("finds items by their tag names", async () => {
+    const { alice, garden } = await seeded();
+    const image = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(3) });
+    await alice.tags.addToItem(image.id, "Memes");
+    await alice.tags.addToItem(garden.id, "memes");
+    expect(new Set(await ids(alice, "memes"))).toEqual(new Set([image.id, garden.id]));
+    expect(new Set(await ids(alice, "meme"))).toEqual(new Set([image.id, garden.id]));
+    expect(await ids(alice, "mems")).toHaveLength(2);
+  });
+
+  it("ranks better matches first and breaks ties with newest first", async () => {
+    const { alice } = await setup();
+    const weak = await alice.items.insert({
+      kind: "note",
+      body: "a long note that mentions recipes once among many other unrelated words",
+      createdAt: at(5),
+    });
+    const strong = await alice.items.insert({
+      kind: "note",
+      title: "recipes",
+      body: "recipes",
+      createdAt: at(1),
+    });
+    expect(await ids(alice, "recipes")).toEqual([strong.id, weak.id]);
+
+    const older = await alice.items.insert({ kind: "note", body: "zebra", createdAt: at(10) });
+    const newer = await alice.items.insert({ kind: "note", body: "zebra", createdAt: at(11) });
+    expect(await ids(alice, "zebra")).toEqual([newer.id, older.id]);
+  });
+
+  it("paginates and reports the total", async () => {
+    const { alice } = await setup();
+    const made = [];
+    for (let i = 0; i < 5; i++) {
+      made.push(await alice.items.insert({ kind: "note", body: "pagination", createdAt: at(i) }));
+    }
+    const first = await alice.items.search("pagination", { limit: 2, offset: 0 });
+    const last = await alice.items.search("pagination", { limit: 2, offset: 4 });
+    expect(first.total).toBe(5);
+    expect(first.items.map((item) => item.id)).toEqual([made[4].id, made[3].id]);
+    expect(last.items.map((item) => item.id)).toEqual([made[0].id]);
+  });
+
+  it("leaves out trashed items and other users' items", async () => {
+    const { alice, bob, kitchen } = await seeded();
+    await bob.items.insert({ kind: "note", body: "cabinets at bobs place" });
+    expect(await ids(alice, "cabinets")).toEqual([kitchen.id]);
+    expect(await ids(bob, "kitchen")).toEqual([]);
+    await alice.items.trash(kitchen.id);
+    expect(await ids(alice, "cabinets")).toEqual([]);
+  });
+
+  it("does not match another user's tags", async () => {
+    const { alice, bob } = await seeded();
+    const theirs = await bob.items.insert({ kind: "note", body: "unrelated" });
+    await bob.tags.addToItem(theirs.id, "secrets");
+    expect(await ids(alice, "secrets")).toEqual([]);
+    expect(await ids(bob, "secrets")).toEqual([theirs.id]);
+  });
+
+  it("returns nothing for an empty or symbol-only query", async () => {
+    const { alice } = await seeded();
+    expect(await alice.items.search("   ", page)).toEqual({ items: [], total: 0 });
+    expect(await alice.items.search("!!! ???", page)).toEqual({ items: [], total: 0 });
+  });
+
+  it("treats query operators as plain text", async () => {
+    const { alice, kitchen } = await seeded();
+    expect(await ids(alice, "kitchen | & ! ( ) :*")).toEqual([kitchen.id]);
+  });
+});
