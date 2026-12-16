@@ -1,32 +1,22 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
-  import { tick } from "svelte";
-  import { useActions } from "#lib/actions/use-actions.svelte.js";
   import InlinePanel from "#lib/capture/InlinePanel.svelte";
+  import PanelOpener from "#lib/capture/PanelOpener.svelte";
+  import { useCapturePanel } from "#lib/capture/use-capture-panel.svelte.js";
   import { reportSave } from "#lib/http/save-result.js";
-  import { openPanel } from "#lib/capture/open-panel.svelte.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
   import { createNote } from "./client.js";
   import { NOTE_MAX_LENGTH } from "./limits.js";
 
-  const open = $derived(openPanel.current === "note");
   let body = $state("");
   let saving = $state(false);
-  let field = $state<HTMLTextAreaElement>();
-  let opener = $state<HTMLButtonElement>();
 
-  async function show() {
-    openPanel.current = "note";
-    await tick();
-    field?.focus();
-  }
-
-  async function close() {
-    openPanel.current = null;
-    body = "";
-    await tick();
-    opener?.focus();
-  }
+  const panel = useCapturePanel({
+    id: "note",
+    open: { actionId: "note.new", label: "New note", key: "n" },
+    cancel: { actionId: "note.cancel", label: "Cancel the new note" },
+    onclose: () => (body = ""),
+  });
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
@@ -34,43 +24,16 @@
     saving = true;
     try {
       if (!reportSave(await createNote(body), toasts)) return;
-      await close();
+      await panel.close();
       await invalidateAll();
     } finally {
       saving = false;
     }
   }
-
-  useActions(() => [
-    {
-      id: "note.new",
-      label: "New note",
-      keys: ["n"],
-      run: () => void show(),
-      enabled: () => !open,
-    },
-    {
-      id: "note.cancel",
-      label: "Cancel the new note",
-      keys: ["Escape"],
-      layer: "form",
-      run: () => void close(),
-      enabled: () => open,
-      allowInInputs: true,
-    },
-  ]);
 </script>
 
-<button
-  bind:this={opener}
-  type="button"
-  class="secondary"
-  aria-expanded={open}
-  onclick={show}
->
-  New note
-</button>
-{#if open}
+<PanelOpener {panel} label="New note" />
+{#if panel.open}
   <InlinePanel
     ariaLabel="New note"
     label="Note"
@@ -78,10 +41,10 @@
     busy={saving}
     canSave={body.trim() !== ""}
     onsubmit={save}
-    oncancel={close}
+    oncancel={() => void panel.close()}
   >
     <textarea
-      bind:this={field}
+      {@attach panel.field}
       bind:value={body}
       rows="5"
       maxlength={NOTE_MAX_LENGTH}
@@ -94,11 +57,5 @@
   textarea {
     resize: vertical;
     min-height: 6em;
-  }
-
-  @media (max-width: 640px), (pointer: coarse) {
-    button {
-      min-height: var(--touch-target);
-    }
   }
 </style>
