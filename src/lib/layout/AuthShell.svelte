@@ -21,7 +21,7 @@
   </div>
   <section class="panel">
     <h1>{title}</h1>
-    <div class="body">
+    <div class="panel-body">
       {#if lead}<p class="lead">{lead}</p>{/if}
       {@render children()}
     </div>
@@ -67,9 +67,6 @@
     font-size: var(--font-size);
   }
 
-  .body {
-    padding: var(--space-3);
-  }
 
   .lead {
     margin: 0 0 var(--space-3);
