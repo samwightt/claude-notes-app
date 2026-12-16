@@ -199,3 +199,66 @@ describe("library image neighbours with equal timestamps", () => {
     expect(await bob.items.findLinksByUrl("https://example.com/b")).toEqual([]);
   });
 });
+
+describe("library trash", () => {
+  it("hides trashed images from the board, counts, neighbours and lists", async () => {
+    const { alice } = await setup();
+    const first = await alice.items.insert({ kind: "image", createdAt: at(1) });
+    const middle = await alice.items.insert({ kind: "image", createdAt: at(2) });
+    const last = await alice.items.insert({ kind: "image", createdAt: at(3) });
+    expect(await alice.items.trash(middle.id)).toBe(true);
+
+    expect(await alice.items.countImages()).toBe(2);
+    expect((await alice.items.listImages({ limit: 10, offset: 0 })).map((r) => r.id)).toEqual([
+      last.id,
+      first.id,
+    ]);
+    expect((await alice.items.list()).map((r) => r.id).sort()).toEqual([first.id, last.id].sort());
+    expect(await alice.items.imageNeighbours(last.id)).toMatchObject({ olderId: first.id });
+    expect((await alice.items.listTrashedImages()).map((r) => r.id)).toEqual([middle.id]);
+  });
+
+  it("restores an image with its metadata intact", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", title: "keep", createdAt: at(1) });
+    await alice.items.trash(item.id);
+    expect(await alice.items.restore(item.id)).toBe(true);
+    expect(await alice.items.listTrashedImages()).toEqual([]);
+    expect(await alice.items.listImages({ limit: 10, offset: 0 })).toMatchObject([
+      { id: item.id, title: "keep", deletedAt: null },
+    ]);
+  });
+
+  it("only trashes live images and only restores trashed ones", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image" });
+    expect(await alice.items.restore(item.id)).toBe(false);
+    expect(await alice.items.trash(item.id)).toBe(true);
+    expect(await alice.items.trash(item.id)).toBe(false);
+    expect(await alice.items.trash("nope")).toBe(false);
+    expect(await alice.items.restore("nope")).toBe(false);
+  });
+
+  it("never trashes, restores, lists or purges another user's images", async () => {
+    const { alice, bob } = await setup();
+    const item = await alice.items.insert({ kind: "image" });
+    expect(await bob.items.trash(item.id)).toBe(false);
+    await alice.items.trash(item.id);
+    expect(await bob.items.restore(item.id)).toBe(false);
+    expect(await bob.items.listTrashedImages()).toEqual([]);
+    expect(await bob.items.purgeTrashedBefore(new Date(Date.now() + 1000))).toEqual([]);
+    expect(await alice.items.listTrashedImages()).toHaveLength(1);
+  });
+
+  it("purges only images trashed before the cutoff", async () => {
+    const { alice } = await setup();
+    const old = await alice.items.insert({ kind: "image" });
+    const recent = await alice.items.insert({ kind: "image" });
+    await alice.items.trash(old.id, at(1));
+    await alice.items.trash(recent.id, at(100));
+    const removed = await alice.items.purgeTrashedBefore(at(50));
+    expect(removed.map((r) => r.id)).toEqual([old.id]);
+    expect(await alice.items.find(old.id)).toBeNull();
+    expect(await alice.items.find(recent.id)).not.toBeNull();
+  });
+});

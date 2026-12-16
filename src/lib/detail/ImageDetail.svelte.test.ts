@@ -7,8 +7,12 @@ import UploadToast from "#lib/upload/UploadToast.svelte";
 import type { UploadEntry } from "#lib/upload/upload-queue.svelte.js";
 import Page from "./ImageDetail.svelte";
 
-const mocks = vi.hoisted(() => ({ goto: vi.fn<(href: string) => Promise<void>>() }));
+const mocks = vi.hoisted(() => ({
+  goto: vi.fn<(href: string) => Promise<void>>(),
+  setTrashed: vi.fn<(id: string, trashed: boolean) => Promise<boolean>>(),
+}));
 vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
+vi.mock("#lib/trash/client.js", () => ({ setTrashed: mocks.setTrashed }));
 
 const base: DetailItem = {
   id: "me",
@@ -38,7 +42,10 @@ const data = (overrides: Partial<DetailItem> = {}, nav: Partial<DetailData> = {}
 });
 
 describe("image detail page", () => {
-  beforeEach(() => mocks.goto.mockReset());
+  beforeEach(() => {
+    mocks.goto.mockReset();
+    mocks.setTrashed.mockReset().mockResolvedValue(true);
+  });
 
   it("shows the display copy and the upload date with its source when there is no EXIF", async () => {
     render(Page, { data: data() });
@@ -124,5 +131,26 @@ describe("image detail page", () => {
     press("l");
     expect(mocks.goto).not.toHaveBeenCalled();
     await expect.element(page.getByRole("link", { name: "← Newer" })).not.toBeInTheDocument();
+  });
+
+  it("moves the image to the trash from the button and returns to the board", async () => {
+    render(Page, { data: data() });
+    await page.getByRole("button", { name: "Move to trash" }).click();
+    expect(mocks.setTrashed).toHaveBeenCalledWith("me", true);
+    await expect.poll(() => mocks.goto.mock.calls).toEqual([["/?page=2"]]);
+  });
+
+  it("moves the image to the trash with the Delete key", async () => {
+    render(Page, { data: data() });
+    press("Delete");
+    expect(mocks.setTrashed).toHaveBeenCalledWith("me", true);
+  });
+
+  it("stays on the image when trashing fails", async () => {
+    mocks.setTrashed.mockResolvedValue(false);
+    render(Page, { data: data() });
+    await page.getByRole("button", { name: "Move to trash" }).click();
+    expect(mocks.setTrashed).toHaveBeenCalled();
+    expect(mocks.goto).not.toHaveBeenCalled();
   });
 });

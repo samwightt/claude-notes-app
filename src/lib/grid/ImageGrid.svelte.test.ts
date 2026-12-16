@@ -5,8 +5,12 @@ import { handleKeydown, registry } from "#lib/actions/registry.js";
 import "../../app.css";
 import ImageGrid from "./ImageGrid.svelte";
 
-const mocks = vi.hoisted(() => ({ goto: vi.fn<(href: string) => Promise<void>>() }));
+const mocks = vi.hoisted(() => ({
+  goto: vi.fn<(href: string) => Promise<void>>(),
+  setTrashed: vi.fn<(id: string, trashed: boolean) => Promise<boolean>>(),
+}));
 vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
+vi.mock("#lib/trash/client.js", () => ({ setTrashed: mocks.setTrashed }));
 
 const images = [
   { id: "a", name: "a.png" },
@@ -27,7 +31,10 @@ function columnCount(list: Element) {
 }
 
 describe("ImageGrid", () => {
-  beforeEach(() => mocks.goto.mockReset());
+  beforeEach(() => {
+    mocks.goto.mockReset();
+    mocks.setTrashed.mockReset().mockResolvedValue(true);
+  });
   afterEach(() => page.viewport(414, 896));
 
   it("shows at least three columns on a phone without horizontal scroll", async () => {
@@ -256,5 +263,19 @@ describe("ImageGrid", () => {
         "Older page",
       ]),
     );
+  });
+
+  it("moves the selected image to the trash with Delete", async () => {
+    render(ImageGrid, { images, page: 1, pages: 1 });
+    press("j");
+    press("j");
+    press("Delete");
+    expect(mocks.setTrashed).toHaveBeenCalledWith("b", true);
+  });
+
+  it("does not offer trashing before an image is selected", async () => {
+    render(ImageGrid, { images, page: 1, pages: 1 });
+    press("Delete");
+    expect(mocks.setTrashed).not.toHaveBeenCalled();
   });
 });

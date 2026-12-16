@@ -18,6 +18,13 @@
       enabled: () => signedIn,
     },
     {
+      id: "nav.trash",
+      label: "Go to trash",
+      keys: ["t"],
+      run: () => navigate("/trash"),
+      enabled: () => signedIn,
+    },
+    {
       id: "nav.invites",
       label: "Invite a user",
       keys: ["i"],
@@ -31,6 +38,7 @@
   <a class="brand" href="/">Magpie</a>
   {#if signedIn}
     <nav aria-label="Main">
+      <a href="/trash">Trash</a>
       <a href="/invites">Invite</a>
       <a href="/settings">Settings</a>
     </nav>

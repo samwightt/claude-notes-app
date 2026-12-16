@@ -60,6 +60,7 @@ export const items = pgTable(
     fetchError: text(),
     fetchedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp({ withTimezone: true }),
   },
   (t) => [
     index("items_created_at_idx").on(t.createdAt),

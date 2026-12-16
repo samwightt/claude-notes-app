@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, lt, sql, type SQL } from "drizzle-orm";
 import * as v from "valibot";
 import type { Database } from "../db/types";
 import { DEFAULT_THEME, type Theme } from "../../theme";
@@ -11,9 +11,11 @@ const uuid = v.pipe(v.string(), v.uuid());
 
 export function library(db: Database, userId: string) {
   if (!userId) throw new Error("A library needs a user id");
+  const live = isNull(items.deletedAt);
   return {
     userId,
     items: {
+      live,
       owned: (extra?: SQL) => and(eq(items.userId, userId), extra),
       async find(id: string) {
         if (!v.is(uuid, id)) return null;
@@ -25,7 +27,11 @@ export function library(db: Database, userId: string) {
         return row ?? null;
       },
       list: () =>
-        db.select().from(items).where(eq(items.userId, userId)).orderBy(desc(items.createdAt)),
+        db
+          .select()
+          .from(items)
+          .where(and(eq(items.userId, userId), live))
+          .orderBy(desc(items.createdAt)),
       listLinks: () =>
         db
           .select()
@@ -48,21 +54,21 @@ export function library(db: Database, userId: string) {
         const [row] = await db
           .select({ total: count() })
           .from(items)
-          .where(and(eq(items.userId, userId), eq(items.kind, "image")));
+          .where(and(eq(items.userId, userId), eq(items.kind, "image"), live));
         return row.total;
       },
       listImages: ({ limit, offset }: { limit: number; offset: number }) =>
         db
           .select()
           .from(items)
-          .where(and(eq(items.userId, userId), eq(items.kind, "image")))
+          .where(and(eq(items.userId, userId), eq(items.kind, "image"), live))
           .orderBy(desc(items.createdAt), desc(items.id))
           .limit(limit)
           .offset(offset),
       async imageNeighbours(id: string) {
         const imageOrder = sql`(${items.createdAt}, ${items.id})`;
         const anchor = sql`(select "createdAt", "id" from "items" where "id" = ${id} and "userId" = ${userId})`;
-        const images = and(eq(items.userId, userId), eq(items.kind, "image"));
+        const images = and(eq(items.userId, userId), eq(items.kind, "image"), live);
         const [newer] = await db
           .select({ id: items.id })
           .from(items)
@@ -81,6 +87,35 @@ export function library(db: Database, userId: string) {
           .where(and(images, sql`${imageOrder} > ${anchor}`));
         return { newerId: newer?.id ?? null, olderId: older?.id ?? null, index: ahead.total };
       },
+      async trash(id: string, now = new Date()) {
+        if (!v.is(uuid, id)) return false;
+        const rows = await db
+          .update(items)
+          .set({ deletedAt: now })
+          .where(and(eq(items.userId, userId), eq(items.id, id), live))
+          .returning({ id: items.id });
+        return rows.length > 0;
+      },
+      async restore(id: string) {
+        if (!v.is(uuid, id)) return false;
+        const rows = await db
+          .update(items)
+          .set({ deletedAt: null })
+          .where(and(eq(items.userId, userId), eq(items.id, id), isNotNull(items.deletedAt)))
+          .returning({ id: items.id });
+        return rows.length > 0;
+      },
+      listTrashedImages: () =>
+        db
+          .select()
+          .from(items)
+          .where(and(eq(items.userId, userId), eq(items.kind, "image"), isNotNull(items.deletedAt)))
+          .orderBy(desc(items.deletedAt), desc(items.id)),
+      purgeTrashedBefore: (cutoff: Date) =>
+        db
+          .delete(items)
+          .where(and(eq(items.userId, userId), lt(items.deletedAt, cutoff)))
+          .returning(),
       async insert(values: NewItem) {
         const [row] = await db
           .insert(items)

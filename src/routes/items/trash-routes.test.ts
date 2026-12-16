@@ -1,0 +1,109 @@
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { items } from "../../lib/server/db/schema";
+import { createTestDb, createTestUser } from "../../lib/server/db/test-helpers";
+import { stubConfigEnv } from "../../lib/server/test-env";
+import { library } from "../../lib/server/library";
+
+const testDb = vi.hoisted(() => ({ current: undefined as unknown }));
+
+vi.mock("../../lib/server/db", () => ({
+  db: new Proxy(
+    {},
+    { get: (_, prop) => (testDb.current as Record<string | symbol, unknown>)[prop] },
+  ),
+}));
+
+const trash = await import("./[id]/trash/+server");
+const restore = await import("./[id]/restore/+server");
+const detail = await import("./[id]/+page.server");
+const board = await import("../+page.server");
+const trashPage = await import("../trash/+page.server");
+const duplicates = await import("../api/items/[id]/duplicates/+server");
+
+const trashed = (id: string) =>
+  trashPage.load({ locals: { user: { id } } } as never) as Promise<{
+    images: Array<{ id: string; daysLeft: number }>;
+  }>;
+
+let db: Awaited<ReturnType<typeof createTestDb>>;
+let itemId: string;
+
+beforeEach(async () => {
+  db = await createTestDb();
+  await createTestUser(db, "alice");
+  await createTestUser(db, "bob");
+  const [row] = await db.insert(items).values({ userId: "alice", kind: "image" }).returning();
+  itemId = row.id;
+  testDb.current = db;
+  stubConfigEnv();
+});
+
+const call = (
+  route: typeof trash | typeof restore,
+  user: unknown,
+  id = itemId,
+): Promise<Response> => route.POST({ params: { id }, locals: { user } } as never) as never;
+
+describe.each([
+  ["trash", trash],
+  ["restore", restore],
+] as const)("POST /items/:id/%s access", (name, route) => {
+  it("denies another user", async () => {
+    await library(db as never, "alice").items.trash(itemId);
+    await expect(call(route, { id: "bob" })).rejects.toMatchObject({ status: 404 });
+    expect(await library(db as never, "alice").items.listTrashedImages()).toHaveLength(1);
+    expect(name).toBeTruthy();
+  });
+  it("denies an unauthenticated request", async () => {
+    await expect(call(route, null)).rejects.toMatchObject({ status: 401 });
+  });
+  it("404s for an unknown id", async () => {
+    await expect(
+      call(route, { id: "alice" }, "00000000-0000-4000-8000-000000000000"),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("trashing and restoring", () => {
+  it("lets the owner trash and restore an image", async () => {
+    expect((await call(trash, { id: "alice" })).status).toBe(204);
+    const board1 = (await board.load({
+      locals: { user: { id: "alice" } },
+      url: new URL("http://localhost/"),
+    } as never)) as { total: number };
+    expect(board1.total).toBe(0);
+    expect((await trashed("alice")).images).toMatchObject([{ id: itemId, daysLeft: 30 }]);
+
+    expect((await call(restore, { id: "alice" })).status).toBe(204);
+    expect((await trashed("alice")).images).toEqual([]);
+  });
+
+  it("conflicts when the image is already in the requested state", async () => {
+    await expect(call(restore, { id: "alice" })).rejects.toMatchObject({ status: 409 });
+    await call(trash, { id: "alice" });
+    await expect(call(trash, { id: "alice" })).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("hides a trashed image's detail page and duplicates", async () => {
+    await call(trash, { id: "alice" });
+    await expect(
+      detail.load({ locals: { user: { id: "alice" } }, params: { id: itemId } } as never),
+    ).rejects.toMatchObject({ status: 404 });
+    const response = (await duplicates.GET({
+      locals: { user: { id: "alice" } },
+      params: { id: itemId },
+    } as never)) as Response;
+    expect(await response.json()).toEqual({ exact: [], near: [] });
+  });
+
+  it("does not show one user's trash to another", async () => {
+    await call(trash, { id: "alice" });
+    expect((await trashed("bob")).images).toEqual([]);
+  });
+
+  it("denies the trash page to an unauthenticated visitor", async () => {
+    await expect(trashPage.load({ locals: { user: null } } as never)).rejects.toMatchObject({
+      status: 401,
+    });
+  });
+});
