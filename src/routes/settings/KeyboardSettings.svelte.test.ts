@@ -24,12 +24,16 @@ const submitted: { action: string; actionId: string; keys: string[] }[] = [];
 const known: KnownAction[] = [
   { id: "detail.newer", label: "Newer image", keys: ["ArrowLeft", "h"], layer: "page" },
   { id: "detail.back", label: "Back to the board", keys: ["Escape"], layer: "page" },
+  { id: "detail.trash", label: "Move image to trash", keys: ["Delete"], layer: "page" },
+  { id: "account.sign-out", label: "Sign out", keys: [], layer: "page" },
   { id: "filmstrip.next", label: "Next in filmstrip", keys: ["ArrowRight", "l"], layer: "form" },
 ];
 
 function press(key: string) {
   window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 }
+
+const expand = (scope: string) => page.getByText(new RegExp(`^${scope}\\s*\\d+$`)).click();
 
 async function renderIt(overrides: Record<string, string[]> = {}) {
   submitted.length = 0;
@@ -40,14 +44,15 @@ describe("keyboard settings", () => {
   it("lists every known action with its effective keys", async () => {
     await renderIt({ "detail.back": ["b"] });
     await expect.element(page.getByText("Newer image")).toBeVisible();
-    await expect.element(page.getByText("Left arrow")).toBeVisible();
-    await expect.element(page.getByText("Escape")).not.toBeInTheDocument();
+    await expect.element(page.getByText("←")).toBeVisible();
+    await expect.element(page.getByText("Esc")).not.toBeInTheDocument();
     await expect.element(page.getByText("b", { exact: true })).toBeVisible();
   });
 
   it("lists the whole action catalog on a fresh load, not just visited pages", async () => {
     submitted.length = 0;
     render(KeyboardSettings, { overrides: {} });
+    for (const scope of ["Image", "Trash", "Invites"]) await expand(scope);
     await expect.element(page.getByText("Move item to trash")).toBeVisible();
     await expect.element(page.getByText("Restore the most recently trashed item")).toBeVisible();
     await expect.element(page.getByText("Revoke selected invite")).toBeVisible();
@@ -55,6 +60,7 @@ describe("keyboard settings", () => {
 
   it("saves the pressed key with its vim partner for an arrow pair", async () => {
     await renderIt();
+    await expand("Image");
     await page.getByRole("button", { name: "Change shortcut for Newer image" }).click();
     await expect
       .element(page.getByTestId("recording-status"))
@@ -69,25 +75,28 @@ describe("keyboard settings", () => {
 
   it("refuses a key that another action in the same scope uses, with a message", async () => {
     await renderIt();
-    await page.getByRole("button", { name: "Change shortcut for Back to the board" }).click();
+    await expand("Image");
+    await page.getByRole("button", { name: "Change shortcut for Move image to trash" }).click();
     press("h");
     await expect
       .element(page.getByRole("alert"))
       .toHaveTextContent(
-        'h / Left arrow is already used by "Newer image". Choose another key or rebind that action first.',
+        'h / ← is already used by "Newer image". Choose another key or rebind that action first.',
       );
     expect(submitted).toEqual([]);
   });
 
   it("allows a key that only another scope uses", async () => {
     await renderIt();
-    await page.getByRole("button", { name: "Change shortcut for Back to the board" }).click();
+    await expand("Image");
+    await page.getByRole("button", { name: "Change shortcut for Move image to trash" }).click();
     press("l");
     await vi.waitFor(() => expect(submitted).toHaveLength(1));
   });
 
   it("cancels recording on Escape without saving", async () => {
     await renderIt();
+    await expand("Image");
     await page.getByRole("button", { name: "Change shortcut for Newer image" }).click();
     press("Escape");
     await expect.element(page.getByTestId("recording-status")).toHaveTextContent("");
@@ -96,6 +105,7 @@ describe("keyboard settings", () => {
 
   it("cancels recording on Tab and on a click elsewhere", async () => {
     await renderIt();
+    await expand("Image");
     const change = page.getByRole("button", { name: "Change shortcut for Newer image" });
     await change.click();
     press("Tab");
@@ -123,5 +133,47 @@ describe("keyboard settings", () => {
   it("disables Reset all when nothing is overridden", async () => {
     await renderIt();
     await expect.element(page.getByRole("button", { name: "Reset all shortcuts" })).toBeDisabled();
+  });
+
+  describe("grouping", () => {
+    it("collapses every group by default and lists the actions once expanded", async () => {
+      await renderIt();
+      await expect.element(page.getByText("Newer image")).not.toBeVisible();
+      await expand("Image");
+      await expect.element(page.getByText("Newer image")).toBeVisible();
+      await expect.element(page.getByText("Next in filmstrip")).not.toBeVisible();
+    });
+
+    it("opens the groups that hold a custom shortcut", async () => {
+      await renderIt({ "filmstrip.next": ["n"] });
+      await expect.element(page.getByText("Next in filmstrip")).toBeVisible();
+      await expect.element(page.getByText("Newer image")).not.toBeVisible();
+    });
+
+    it("hides actions that only close something with Escape unless remapped", async () => {
+      await renderIt();
+      await expand("Image");
+      await expect.element(page.getByText("Back to the board")).not.toBeInTheDocument();
+    });
+
+    it("counts only the visible actions in each group heading", async () => {
+      await renderIt();
+      const summary = document.querySelector("summary")!;
+      expect(summary.textContent).toContain("Account");
+      expect(summary.textContent).toContain("1");
+    });
+
+    it("keeps Change and Reset on one line on a phone", async () => {
+      await page.viewport(390, 844);
+      await renderIt();
+      await expand("Image");
+      const change = page.getByRole("button", { name: "Change shortcut for Newer image" });
+      const reset = page.getByRole("button", { name: "Reset shortcut for Newer image" });
+      const a = change.element().getBoundingClientRect();
+      const b = reset.element().getBoundingClientRect();
+      expect(Math.abs(a.top - b.top)).toBeLessThan(2);
+      expect(b.right).toBeLessThanOrEqual(window.innerWidth);
+      await page.viewport(414, 896);
+    });
   });
 });

@@ -10,7 +10,7 @@ import {
   parseDatabaseConfig,
   parseWorkerConfig,
   resetConfig,
-  credentialProblems,
+  productionProblems,
 } from "./config";
 import { stubConfigEnv, testEnv } from "./test-env";
 
@@ -372,10 +372,10 @@ describe("getDatabaseConfig and getWorkerConfig", () => {
   });
 });
 
-describe("credentialProblems", () => {
+describe("productionProblems", () => {
   const strong = strongCredentials;
   const prod = (overrides: Partial<typeof strong>) =>
-    credentialProblems({ ...strong, ...overrides }, "production");
+    productionProblems("worker", { ...strong, ...overrides, NODE_ENV: "production" });
 
   it("accepts strong credentials in production", () => {
     expect(prod({})).toEqual([]);
@@ -387,9 +387,10 @@ describe("credentialProblems", () => {
       S3_ACCESS_KEY: "rustfsadmin",
       S3_SECRET_KEY: "rustfsadmin",
     };
-    expect(credentialProblems(weak, undefined)).toEqual([]);
-    expect(credentialProblems(weak, "development")).toEqual([]);
-    expect(credentialProblems(weak, "test")).toEqual([]);
+    for (const NODE_ENV of [undefined, "development", "test"]) {
+      expect(productionProblems("worker", { ...weak, NODE_ENV })).toEqual([]);
+      expect(productionProblems("web", { ...weak, NODE_ENV })).toEqual([]);
+    }
   });
 
   it("rejects the example database password, even percent-encoded or in another case", () => {
@@ -419,6 +420,12 @@ describe("credentialProblems", () => {
     ]);
   });
 
+  it("rejects any known example value in any credential slot", () => {
+    expect(prod({ DATABASE_URL: "postgres://magpie:rustfsadmin@db/magpie" })).toHaveLength(1);
+    expect(prod({ S3_ACCESS_KEY: "magpie" })).toHaveLength(1);
+    expect(prod({ S3_SECRET_KEY: "postgres" })).toHaveLength(1);
+  });
+
   it("rejects the example object storage keys and a short secret key", () => {
     expect(prod({ S3_ACCESS_KEY: "rustfsadmin", S3_SECRET_KEY: "rustfsadmin" })).toEqual([
       "S3_ACCESS_KEY is still the example value from .env.example",
@@ -427,6 +434,38 @@ describe("credentialProblems", () => {
     expect(prod({ S3_SECRET_KEY: "short" })).toEqual([
       "S3_SECRET_KEY must be at least 8 characters",
     ]);
+  });
+});
+
+describe("productionProblems by scope", () => {
+  const weak = {
+    NODE_ENV: "production",
+    DATABASE_URL: "postgres://magpie:magpie@localhost/magpie",
+    S3_ACCESS_KEY: "rustfsadmin",
+    S3_SECRET_KEY: "rustfsadmin",
+  };
+
+  it("checks only the database for the database scope", () => {
+    expect(
+      productionProblems("database", { NODE_ENV: "production", DATABASE_URL: weak.DATABASE_URL }),
+    ).toEqual(["DATABASE_URL still uses the example password from .env.example"]);
+    expect(
+      productionProblems("database", { ...strongCredentials, NODE_ENV: "production" }),
+    ).toEqual([]);
+  });
+
+  it("adds the object storage checks for the worker scope", () => {
+    expect(productionProblems("worker", weak)).toHaveLength(3);
+    expect(productionProblems("worker", { ...weak, ...strongCredentials })).toEqual([]);
+  });
+
+  it("adds the proxy header requirement only for the web scope", () => {
+    const strong = { ...weak, ...strongCredentials };
+    expect(productionProblems("worker", strong)).toEqual([]);
+    expect(productionProblems("web", strong)).toEqual([
+      expect.stringContaining("CLIENT_IP_HEADER is required in production"),
+    ]);
+    expect(productionProblems("web", { ...strong, CLIENT_IP_HEADER: "none" })).toEqual([]);
   });
 });
 

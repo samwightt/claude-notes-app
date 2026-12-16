@@ -9,6 +9,7 @@ import {
   mapLastMethodErrors,
   signInMethodGuard,
 } from "./sign-in-methods";
+import { FRESH_SESSION_MS, staleSessionMessage } from "./fresh-session";
 import { setupAuth as setup } from "./test-helpers";
 
 describe("assertCanRemovePasskey", () => {
@@ -79,9 +80,14 @@ describe("password as a sign-in method", () => {
 
 describe("sign-in method guard hook", () => {
   it("matches the passkey delete and account unlink endpoints only", () => {
-    const [passkey, unlink] = signInMethodGuard({ passwordEnabled: true }).hooks.before;
+    const [passkey, registration, unlink] = signInMethodGuard({ passwordEnabled: true }).hooks
+      .before;
     expect(passkey.matcher({ path: "/passkey/delete-passkey" } as never)).toBe(true);
     expect(passkey.matcher({ path: "/passkey/update-passkey" } as never)).toBe(false);
+    for (const path of ["/passkey/generate-register-options", "/passkey/verify-registration"]) {
+      expect(registration.matcher({ path } as never)).toBe(true);
+    }
+    expect(registration.matcher({ path: "/passkey/verify-authentication" } as never)).toBe(false);
     for (const path of ["/unlink-account", "/change-password", "/set-password", "/sign-in/email"]) {
       expect(unlink.matcher({ path } as never)).toBe(true);
     }
@@ -206,6 +212,43 @@ describe("passkey management endpoints", () => {
     await expect(
       adapter.delete({ model: "passkey", where: [{ field: "id", value: "p1" }] }),
     ).rejects.toMatchObject({ statusCode: 400, body: { message: lastMethodMessage } });
+  });
+
+  it("signs out other sessions, but not this one, when a passkey is deleted", async () => {
+    const { auth, context, addUser, headersFor } = await setup();
+    await addUser("u1", ["p1", "p2"]);
+    const current = await headersFor("u1");
+    const other = await headersFor("u1");
+    await auth.api.deletePasskey({ headers: current, body: { id: "p1" } });
+    expect(await auth.api.getSession({ headers: current })).not.toBeNull();
+    expect(await auth.api.getSession({ headers: other })).toBeNull();
+    expect(await context.internalAdapter.listSessions("u1")).toHaveLength(1);
+  });
+
+  it("keeps other sessions when a passkey delete is refused", async () => {
+    const { auth, addUser, headersFor } = await setup();
+    await addUser("u1", ["p1"]);
+    const current = await headersFor("u1");
+    const other = await headersFor("u1");
+    await expect(
+      auth.api.deletePasskey({ headers: current, body: { id: "p1" } }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(await auth.api.getSession({ headers: other })).not.toBeNull();
+  });
+
+  it("asks for a fresh sign-in before adding a passkey to a signed-in account", async () => {
+    const { auth, addUser, headersFor } = await setup();
+    await addUser("u1", ["p1"]);
+    const stale = await headersFor("u1", { ageMs: FRESH_SESSION_MS + 60_000 });
+    await expect(
+      auth.api.generatePasskeyRegistrationOptions({ headers: stale }),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      body: { message: staleSessionMessage },
+    });
+    await expect(
+      auth.api.generatePasskeyRegistrationOptions({ headers: await headersFor("u1") }),
+    ).resolves.toMatchObject({ challenge: expect.any(String) });
   });
 
   it("lists only the signed-in user's passkeys", async () => {

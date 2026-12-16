@@ -27,4 +27,18 @@ describe("AuthShell", () => {
     await expect.element(page.getByText("A lead line")).not.toBeInTheDocument();
     await expect.element(page.getByText("footer content")).not.toBeInTheDocument();
   });
+
+  it("stretches fields and buttons slotted into the body", async () => {
+    render(AuthShell, {
+      title: "Log in",
+      children: createRawSnippet(() => ({
+        render: () => "<div><label>Name<input /></label><button>Go</button></div>",
+      })),
+    });
+    const body = page.getByText("Name").element().closest(".panel-body")!.getBoundingClientRect();
+    const input = page.getByRole("textbox").element().getBoundingClientRect();
+    const button = page.getByRole("button", { name: "Go" }).element().getBoundingClientRect();
+    expect(input.width).toBeGreaterThan(body.width * 0.8);
+    expect(button.width).toBeGreaterThan(body.width * 0.8);
+  });
 });

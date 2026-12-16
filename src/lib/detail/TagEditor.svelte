@@ -39,7 +39,7 @@
     <ul>
       {#each tags as tag (tag.id)}
         <li>
-          <a href={tagHref(tag.name)}>{tag.name}</a>
+          <a href={tagHref(tag.name)} title={tag.name}>{tag.name}</a>
           <form method="POST" action="?/removeTag" use:kitEnhance>
             <input type="hidden" name="tagId" value={tag.id} />
             <button class="remove" aria-label={`Remove tag ${tag.name}`}>×</button>
@@ -94,6 +94,9 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
+    box-sizing: border-box;
+    max-width: 100%;
+    min-height: var(--chip-height);
     padding: 0 0 0 var(--space-2);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
@@ -104,9 +107,16 @@
     display: flex;
   }
 
+  li a {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .remove {
-    min-width: var(--touch-target);
-    min-height: var(--touch-target);
+    min-width: var(--chip-height);
+    min-height: var(--chip-height);
     padding: 0;
     background: none;
     border: none;

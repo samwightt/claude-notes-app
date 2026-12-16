@@ -9,9 +9,10 @@
     runs: SweepRun[];
     failures: FailedItem[];
     retried?: number | null;
+    workerStarted?: boolean;
   };
 
-  let { counts, runs, failures, retried = null }: Props = $props();
+  let { counts, runs, failures, retried = null, workerStarted = true }: Props = $props();
 
   const when = (iso: string | null) => (iso ? formatDate("medium", iso) : "Never");
 </script>
@@ -21,6 +22,11 @@
 
 <div class="sections">
   <SettingsSection id="queue" title="Background jobs">
+    {#if !workerStarted}
+      <p class="hint" role="status">
+        The background worker has not started yet, so job counts are unavailable.
+      </p>
+    {:else}
     <table>
       <thead>
         <tr>
@@ -46,6 +52,7 @@
     <p class="hint">
       Failed jobs are waiting to retry on their own. Exhausted jobs ran out of attempts.
     </p>
+    {/if}
   </SettingsSection>
 
   <SettingsSection id="sweeps" title="Periodic sweeps">

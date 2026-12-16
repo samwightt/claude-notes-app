@@ -18,7 +18,8 @@ import {
   completeRegistration,
   inviteFromHeaders,
   resolveNewUser,
-  setupGateFrom,
+  createSetupGate,
+  type SetupGate,
 } from "./registration";
 
 const authModels = {
@@ -54,7 +55,7 @@ export async function afterRegistration(
   ctx: RegistrationCtx,
   user: { id: string; name: string },
   context: string | null | undefined,
-  setupToken?: string,
+  setupGate: SetupGate,
 ) {
   const adapter = await getCurrentAdapter(ctx.context.adapter as never);
   const existing = await (adapter as DBAdapter).findOne({
@@ -70,8 +71,7 @@ export async function afterRegistration(
     user,
     context,
     inviteFromHeaders(ctx.headers),
-    {},
-    setupGateFrom(setupToken, ctx.headers),
+    setupGate(ctx.headers),
   );
 }
 
@@ -96,6 +96,7 @@ export function createAuth({
   setupToken,
   plugins = [],
 }: Options) {
+  const setupGate = createSetupGate(setupToken);
   return betterAuth({
     baseURL,
     secret,
@@ -116,14 +117,14 @@ export function createAuth({
               ctx.context.adapter,
               context,
               inviteFromHeaders(ctx.headers),
-              setupGateFrom(setupToken, ctx.headers),
+              setupGate(ctx.headers),
             ),
           afterVerification: ({ ctx, user, context }) =>
-            afterRegistration(ctx, user, context, setupToken),
+            afterRegistration(ctx, user, context, setupGate),
         },
       }),
       authModels,
-      passwordPlugin({ enabled: passwordAuth, db: db as unknown as Database, setupToken }),
+      passwordPlugin({ enabled: passwordAuth, db: db as unknown as Database, setupGate }),
       signInMethodGuard({ passwordEnabled: passwordAuth }),
       passkeySignInActivity({ db: db as unknown as Database }),
       ...plugins,
