@@ -1,16 +1,13 @@
+import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import { inject } from "vite-plus/test";
 import { user } from "./auth-schema";
 
-let snapshot: Promise<Blob | File> | undefined;
+let snapshot: Promise<Blob> | undefined;
 
 function migratedSnapshot() {
-  snapshot ??= (async () => {
-    const client = new PGlite();
-    await migrate(drizzle({ client }), { migrationsFolder: "./drizzle" });
-    return client.dumpDataDir("none");
-  })();
+  snapshot ??= readFile(inject("migratedSnapshotPath")).then((bytes) => new Blob([bytes]));
   return snapshot;
 }
 
