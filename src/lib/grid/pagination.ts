@@ -12,8 +12,12 @@ export function pageCount(total: number, pageSize = PAGE_SIZE) {
   return Math.max(1, Math.ceil(total / pageSize));
 }
 
-export function pageHref(page: number) {
-  return page <= 1 ? "/" : `/?page=${page}`;
+export function pageHref(page: number, params?: URLSearchParams) {
+  const next = new URLSearchParams(params);
+  next.delete("page");
+  if (page > 1) next.set("page", String(page));
+  const query = next.toString();
+  return query ? `/?${query}` : "/";
 }
 
 export function pageWindow(current: number, total: number, radius = 2): PageLink[] {
