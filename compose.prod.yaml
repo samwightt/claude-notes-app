@@ -71,7 +71,7 @@ services:
   migrate:
     <<: *app
     restart: "no"
-    command: ["node_modules/.bin/tsx", "scripts/migrate.ts"]
+    command: ["node", "dist/migrate.mjs"]
     environment:
       NODE_ENV: production
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
@@ -109,7 +109,7 @@ services:
       retries: 6
   worker:
     <<: *app
-    command: ["node_modules/.bin/tsx", "src/worker.ts"]
+    command: ["node", "dist/worker.mjs"]
     depends_on:
       migrate: { condition: service_completed_successfully }
       storage: { condition: service_healthy }
