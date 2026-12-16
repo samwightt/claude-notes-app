@@ -79,3 +79,35 @@ def test_flatten_blends_partial_alpha():
     rgba = np.zeros((1, 1, 4), np.uint8)
     rgba[0, 0, 3] = 128
     assert 125 <= flatten(rgba)[0, 0, 0] <= 129
+
+
+def test_rejects_malformed_content_length():
+    c, engine = client()
+    for bad in ["abc", "-5", "1.5", ""]:
+        res = c.post("/ocr", content=b"x", headers={"content-length": bad})
+        assert res.status_code == 400, bad
+    assert engine.seen == []
+
+
+def test_rejects_oversized_chunked_body_without_content_length():
+    c, engine = client(max_bytes=10)
+
+    def chunks():
+        yield b"x" * 6
+        yield b"x" * 6
+
+    res = c.post("/ocr", content=chunks())
+    assert res.status_code == 413
+    assert engine.seen == []
+
+
+def test_accepts_chunked_body_within_limit():
+    c, engine = client()
+    data = png(np.zeros((8, 8, 3), np.uint8))
+
+    def chunks():
+        yield data[:10]
+        yield data[10:]
+
+    assert c.post("/ocr", content=chunks()).status_code == 200
+    assert len(engine.seen) == 1

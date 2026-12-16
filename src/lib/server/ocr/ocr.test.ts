@@ -41,6 +41,50 @@ describe("http ocr", () => {
   });
 });
 
+describe("http ocr hardening", () => {
+  const respond = (body: string) =>
+    vi.fn<typeof fetch>(async () => new Response(body, { status: 200 }));
+
+  it("rejects a response with the wrong shape", async () => {
+    const ocr = createHttpOcr({ url: "http://ocr:8866", fetch: respond('{"text":5,"lines":[]}') });
+    await expect(ocr.recognize(new Uint8Array())).rejects.toThrow(/unexpected response.*text/);
+  });
+
+  it("rejects lines with a missing confidence", async () => {
+    const body = JSON.stringify({ text: "a", lines: [{ text: "a" }] });
+    const ocr = createHttpOcr({ url: "http://ocr:8866", fetch: respond(body) });
+    await expect(ocr.recognize(new Uint8Array())).rejects.toThrow(/unexpected response.*lines/);
+  });
+
+  it("rejects a body that is not JSON", async () => {
+    const ocr = createHttpOcr({ url: "http://ocr:8866", fetch: respond("<html>") });
+    await expect(ocr.recognize(new Uint8Array())).rejects.toThrow("not valid JSON");
+  });
+
+  it("aborts when the service is slower than the timeout", async () => {
+    const slow = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+    const ocr = createHttpOcr({ url: "http://ocr:8866", fetch: slow, timeoutMs: 20 });
+    await expect(ocr.recognize(new Uint8Array())).rejects.toThrow(/abort|timeout/i);
+  });
+
+  it("uses the configured timeout", async () => {
+    const spy = vi.spyOn(AbortSignal, "timeout");
+    const body = JSON.stringify({ text: "", lines: [] });
+    await createHttpOcr({
+      url: "http://ocr:8866",
+      fetch: respond(body),
+      timeoutMs: 1234,
+    }).recognize(new Uint8Array());
+    expect(spy).toHaveBeenCalledWith(1234);
+    spy.mockRestore();
+  });
+});
+
 describe.skipIf(!process.env.OCR_INTEGRATION)("http ocr against the OCR service", () => {
   it("reads the fixture image", async () => {
     const ocr = createHttpOcr({ url: process.env.OCR_URL ?? "http://localhost:8866" });

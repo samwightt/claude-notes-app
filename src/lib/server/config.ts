@@ -2,6 +2,7 @@ import * as v from "valibot";
 
 export const DEFAULT_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
 export const DEFAULT_DUPLICATE_DISTANCE = 6;
+export const DEFAULT_OCR_TIMEOUT_MS = 60_000;
 export const MIN_SECRET_LENGTH = 32;
 export const PLACEHOLDER_SECRET = "change-me-to-a-long-random-string";
 
@@ -57,6 +58,7 @@ const workerEntries = {
   S3_SECRET_KEY: required("S3_SECRET_KEY"),
   S3_BUCKET: required("S3_BUCKET"),
   OCR_URL: v.optional(url("OCR_URL", ["http:", "https:"])),
+  OCR_TIMEOUT_MS: v.optional(positiveInt("OCR_TIMEOUT_MS"), String(DEFAULT_OCR_TIMEOUT_MS)),
   DUPLICATE_MAX_DISTANCE: v.optional(
     v.pipe(
       v.string(),
@@ -96,6 +98,7 @@ export interface DatabaseConfig {
 export interface WorkerConfig extends DatabaseConfig {
   s3: S3Config;
   ocrUrl: string | undefined;
+  ocrTimeoutMs: number;
   duplicateMaxDistance: number;
 }
 
@@ -139,6 +142,7 @@ function toWorkerConfig(e: v.InferOutput<typeof workerSchema>): WorkerConfig {
       bucket: e.S3_BUCKET,
     },
     ocrUrl: e.OCR_URL,
+    ocrTimeoutMs: e.OCR_TIMEOUT_MS,
     duplicateMaxDistance: e.DUPLICATE_MAX_DISTANCE,
   };
 }

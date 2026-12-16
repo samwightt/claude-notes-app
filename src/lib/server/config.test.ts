@@ -36,6 +36,7 @@ describe("parseConfig", () => {
         bucket: "bucket",
       },
       ocrUrl: undefined,
+      ocrTimeoutMs: 60_000,
       duplicateMaxDistance: 6,
       auth: {
         secret: testEnv.BETTER_AUTH_SECRET,
@@ -253,6 +254,7 @@ describe("parseWorkerConfig", () => {
         bucket: "bucket",
       },
       ocrUrl: undefined,
+      ocrTimeoutMs: 60_000,
       duplicateMaxDistance: 6,
     });
   });
@@ -274,6 +276,16 @@ describe("parseWorkerConfig", () => {
     expect(
       problemsOf(() => parseWorkerConfig({ ...workerOnlyEnv, DUPLICATE_MAX_DISTANCE: "99" })),
     ).toEqual(["DUPLICATE_MAX_DISTANCE must be an integer from 0 to 64"]);
+  });
+
+  it("defaults OCR_TIMEOUT_MS to 60 seconds and validates overrides", () => {
+    expect(parseWorkerConfig(workerOnlyEnv).ocrTimeoutMs).toBe(60_000);
+    expect(parseWorkerConfig({ ...workerOnlyEnv, OCR_TIMEOUT_MS: "5000" }).ocrTimeoutMs).toBe(5000);
+    for (const bad of ["abc", "0", "-1", "1.5"]) {
+      expect(
+        problemsOf(() => parseWorkerConfig({ ...workerOnlyEnv, OCR_TIMEOUT_MS: bad }))[0],
+      ).toContain("OCR_TIMEOUT_MS");
+    }
   });
 
   it("ignores invalid web-only variables", () => {
