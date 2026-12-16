@@ -20,7 +20,7 @@ const { actions, load } = await import("./+page.server");
 const create = (userId: string | null) =>
   actions.createDeviceLink({
     locals: { user: userId ? { id: userId } : null },
-    url: new URL("https://magpie.example/settings"),
+    url: new URL("https://evil.example/settings"),
   } as never) as Promise<{ deviceLink: { url: string; expiresAt: string } }>;
 
 const revoke = (userId: string | null, id: unknown) =>
@@ -41,13 +41,14 @@ const loadLinks = (userId: string) =>
   ).then((data) => data.deviceLinks);
 
 describe("settings device links", () => {
-  beforeEach(() => stubConfigEnv());
+  beforeEach(() => stubConfigEnv({ ORIGIN: "https://magpie.example" }));
   afterEach(() => vi.unstubAllEnvs());
 
   it("creates a link that signs the owner in once", async () => {
     const { deviceLink } = await create("u");
     const token = deviceLink.url.split("/device-link/")[1];
     expect(deviceLink.url.startsWith("https://magpie.example/device-link/")).toBe(true);
+    expect(deviceLink.url).not.toContain("evil");
     expect(token).toHaveLength(43);
     expect(await loadLinks("u")).toHaveLength(1);
     expect(await redeemDeviceLink(testDb as never, token)).toBe("u");

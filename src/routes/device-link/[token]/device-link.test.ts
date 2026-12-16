@@ -5,7 +5,14 @@ import { issueDeviceLink, redeemDeviceLink } from "../../../lib/server/auth/devi
 const testDb = await createTestDb();
 vi.mock("../../../lib/server/db", () => ({ db: testDb }));
 const { load } = await import("./+page.server");
-const run = (token: string) => load({ params: { token } } as never) as Promise<{ usable: boolean }>;
+const headers: Record<string, string> = {};
+const run = (token: string) =>
+  load({
+    params: { token },
+    setHeaders: (h: Record<string, string>) => Object.assign(headers, h),
+  } as never) as Promise<{
+    usable: boolean;
+  }>;
 
 describe("/device-link/[token] load", () => {
   it("is usable for a pending link and not for a spent, expired or unknown one", async () => {
@@ -18,6 +25,11 @@ describe("/device-link/[token] load", () => {
     const old = await issueDeviceLink(testDb as never, "u", new Date(Date.now() - 3_600_000));
     expect((await run(old.token)).usable).toBe(false);
     expect((await run("nope")).usable).toBe(false);
+  });
+
+  it("keeps the token out of referrers and caches", async () => {
+    await run("nope");
+    expect(headers).toEqual({ "referrer-policy": "no-referrer", "cache-control": "no-store" });
   });
 
   it("does not consume the link, so a link preview cannot spend it", async () => {

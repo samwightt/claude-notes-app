@@ -70,11 +70,14 @@ export const actions: Actions = {
     await auth.api.revokeOtherSessions({ headers: request.headers });
     return { signedOutElsewhere: true };
   },
-  createDeviceLink: async ({ locals, url }) => {
+  createDeviceLink: async ({ locals }) => {
     const user = requireUser(locals.user);
     const { token, expiresAt } = await issueDeviceLink(db, user.id);
     return {
-      deviceLink: { url: `${url.origin}/device-link/${token}`, expiresAt: expiresAt.toISOString() },
+      deviceLink: {
+        url: `${getConfig().auth.origin}/device-link/${token}`,
+        expiresAt: expiresAt.toISOString(),
+      },
     };
   },
   revokeDeviceLink: async ({ locals, request }) => {
