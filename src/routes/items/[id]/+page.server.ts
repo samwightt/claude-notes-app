@@ -3,6 +3,8 @@ import { message, superValidate } from "sveltekit-superforms";
 import { valibot } from "sveltekit-superforms/adapters";
 import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
+import { loadGroupView } from "../../../lib/server/group-view";
+import { toDetailItem } from "../../../lib/server/items/detail-item";
 import { isBoardKind, library } from "../../../lib/server/library";
 import { noteName } from "../../../lib/notes/excerpt";
 import { linkHost } from "../../../lib/link-url";
@@ -10,9 +12,15 @@ import { PAGE_SIZE } from "../../../lib/grid/pagination";
 import { addTagSchema, removeTagSchema } from "../../../lib/detail/tag-schemas";
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals, params }) => {
-  const { items, tags, events } = library(db, requireUser(locals.user).id);
+export const load: PageServerLoad = async ({ locals, params, url }) => {
+  const user = requireUser(locals.user);
+  const { items, tags, events } = library(db, user.id);
   const item = await items.find(params.id);
+  if (item?.kind === "set") {
+    const group = await loadGroupView(db, user.id, item.id, url.searchParams.get("n"));
+    if (!group) error(404, "Item not found");
+    return group;
+  }
   if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
   const { newerId, olderId, index } = await items.neighbours(item.id);
   const boardPage = Math.floor(index / PAGE_SIZE) + 1;
@@ -60,20 +68,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const history = await events.list(item.id);
   return {
     kind: "image" as const,
-    item: {
-      id: item.id,
-      title: item.title,
-      originalName: item.originalName,
-      mimeType: item.mimeType,
-      sizeBytes: item.sizeBytes,
-      capturedAt: item.capturedAt,
-      fileLastModified: item.fileLastModified,
-      createdAt: item.createdAt,
-      latitude: item.latitude,
-      longitude: item.longitude,
-      cameraMake: item.cameraMake,
-      cameraModel: item.cameraModel,
-    },
+    item: toDetailItem(item),
     events: history.map(({ id, kind, source, message, createdAt }) => ({
       id,
       kind,
