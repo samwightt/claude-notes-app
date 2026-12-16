@@ -12,6 +12,7 @@ import {
 import { passwordPaths } from "../../password-client";
 import type { Database } from "../db/types";
 import { clearAttempts, reserveAttempt, userThrottleKey } from "./password-throttle";
+import { assertFreshSession, revokeOtherSessions } from "./fresh-session";
 import { recordSignIn } from "./sign-in-activity";
 import { assertCanRemovePassword } from "./sign-in-methods";
 import {
@@ -107,13 +108,6 @@ async function checkCurrentPassword(
   if (!reservation.allowed) throw throttled(reservation.retryAfterSeconds);
   if (!(await verifyCurrentPassword(context, hash, password))) throw wrongCurrent();
   await clearAttempts(db, key);
-}
-
-async function revokeOtherSessions(ctx: AuthContext, userId: string, keepToken: string) {
-  const sessions = await ctx.internalAdapter.listSessions(userId);
-  for (const session of sessions) {
-    if (session.token !== keepToken) await ctx.internalAdapter.deleteSession(session.token);
-  }
 }
 
 const rule = (path: string, window: number, max: number) => ({
@@ -249,6 +243,7 @@ export function passwordAuth({
             return ctx.json({ ok: true });
           }
 
+          assertFreshSession(session.session);
           if (!body.username) throw new APIError("BAD_REQUEST", { message: "Enter a username" });
           const username = normalizeUsername(body.username);
           const taken = await findUserByUsername(ctx.context.adapter, username);
@@ -289,6 +284,7 @@ export function passwordAuth({
           await assertCanRemovePassword(ctx.context.adapter, userId);
           await ctx.context.internalAdapter.deleteAccount(account.id);
           await ctx.context.internalAdapter.updateUser(userId, { username: null });
+          await revokeOtherSessions(ctx.context, userId, session.session.token);
           return ctx.json({ ok: true });
         },
       ),

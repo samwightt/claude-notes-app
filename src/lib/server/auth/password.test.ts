@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { passwordThrottle } from "../db/schema";
 import { genericSignInError, MAX_PASSWORD_LENGTH } from "../../password-policy";
+import { FRESH_SESSION_MS } from "./fresh-session";
 import { listSignInActivity } from "./sign-in-activity";
 import { createInvite } from "./registration";
 import { setupAuth } from "./test-helpers";
@@ -222,6 +223,25 @@ describe("setting and changing a password", () => {
     expect((await signIn("alice", goodPassword)).status).toBe(200);
   });
 
+  it("asks for a fresh sign-in before a first password, and needs none to change one", async () => {
+    const { auth, addUser, addPassword, headersFor } = await setup();
+    await addUser("u1", ["p1"]);
+    const old = { ageMs: FRESH_SESSION_MS + 60_000 };
+    const refused = await auth.api.passwordSet({
+      headers: await headersFor("u1", old),
+      body: { username: "alice", newPassword: goodPassword },
+      asResponse: true,
+    });
+    expect(refused.status).toBe(403);
+    await addPassword("u1", "alice", goodPassword);
+    const changed = await auth.api.passwordSet({
+      headers: await headersFor("u1", old),
+      body: { currentPassword: goodPassword, newPassword: "another good password" },
+      asResponse: true,
+    });
+    expect(changed.status).toBe(200);
+  });
+
   it("requires a username the first time and refuses one that is taken", async () => {
     const { auth, addUser, addPassword, headersFor } = await setup();
     await addUser("u1", ["p1"]);
@@ -320,6 +340,17 @@ describe("removing a password", () => {
       where: [{ field: "id", value: "u1" }],
     });
     expect(user?.username).toBeNull();
+  });
+
+  it("signs out other sessions when the password is removed", async () => {
+    const { auth, addUser, addPassword, headersFor } = await setup();
+    await addUser("u1", ["p1"]);
+    await addPassword("u1", "alice", goodPassword);
+    const current = await headersFor("u1");
+    const other = await headersFor("u1");
+    await auth.api.passwordRemove({ headers: current, body: { currentPassword: goodPassword } });
+    expect(await auth.api.getSession({ headers: current })).not.toBeNull();
+    expect(await auth.api.getSession({ headers: other })).toBeNull();
   });
 
   it("refuses to remove the last sign-in method and keeps the password", async () => {
