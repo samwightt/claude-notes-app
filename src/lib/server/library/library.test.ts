@@ -532,6 +532,14 @@ describe("library item tags", () => {
     expect(await bob.tags.forItem(bobItem.id)).toHaveLength(1);
   });
 
+  it("does not tag a trashed image", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.items.trash(item.id);
+    expect(await alice.tags.addToItem(item.id, "late")).toBeNull();
+    expect(await alice.tags.list()).toHaveLength(0);
+  });
+
   it("returns nothing for ids that are not uuids", async () => {
     const { alice } = await setup();
     expect(await alice.tags.forItem("nope")).toEqual([]);
