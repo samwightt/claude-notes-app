@@ -81,6 +81,7 @@ input:where(:not([type="radio"], [type="checkbox"], [type="file"])):hover:not(:d
 textarea:hover:not(:disabled),
 select:hover:not(:disabled) {
   border-color: var(--color-accent);
+  transition: border-color var(--duration-fast) var(--ease);
 }
 
 input:disabled,
