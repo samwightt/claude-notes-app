@@ -1,0 +1,22 @@
+services:
+  db:
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U magpie"]
+      interval: 5s
+    image: postgres:18
+    environment:
+      POSTGRES_USER: magpie
+      POSTGRES_PASSWORD: magpie
+      POSTGRES_DB: magpie
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql"]
+  storage:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: rustfsadmin
+      RUSTFS_SECRET_KEY: rustfsadmin
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["s3data:/data"]
+volumes:
+  pgdata:
+  s3data:
