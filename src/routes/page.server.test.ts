@@ -80,7 +80,11 @@ describe("/ load", () => {
   it("shows the remainder on page 2", async () => {
     const data = await run("alice", "?page=2");
     expect(data.items.map((item) => item.name)).toEqual(["a0.png", "hi there"]);
-    expect(data.items[1]).toMatchObject({ kind: "note", excerpt: "hi there\nsecond line" });
+    expect(data.items[1]).toMatchObject({
+      kind: "note",
+      name: "hi there",
+      excerpt: "second line",
+    });
   });
 
   it("treats junk page numbers as page 1", async () => {
@@ -130,6 +134,19 @@ describe("/ load", () => {
     expect(Object.fromEntries(data.items.map((item) => [item.name, item.thumbnailFailed]))).toEqual(
       { "ok.png": false, "bad.png": true },
     );
+  });
+
+  it("splits note title and body, using the whole body for an explicit title or a very long first line", async () => {
+    await createTestUser(db as never, "erin");
+    const longLine = "x".repeat(80);
+    await db.insert(items).values([
+      { userId: "erin", kind: "note" as const, title: "Custom", body: "first\nsecond" },
+      { userId: "erin", kind: "note" as const, body: `${longLine}\nrest` },
+    ]);
+    const data = await run("erin");
+    const byName = Object.fromEntries(data.items.map((item) => [item.name, item.excerpt]));
+    expect(byName["Custom"]).toBe("first\nsecond");
+    expect(Object.values(byName)).toContain(`${longLine}\nrest`);
   });
 
   it("only shows the signed-in user's images", async () => {

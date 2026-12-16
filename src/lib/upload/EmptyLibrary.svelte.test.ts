@@ -1,6 +1,5 @@
 import { page } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { createRawSnippet } from "svelte";
 import { render } from "vitest-browser-svelte";
 import EmptyLibrary from "./EmptyLibrary.svelte";
 
@@ -29,12 +28,8 @@ describe("EmptyLibrary", () => {
     expect(container.querySelector(".zone:not(.dragging)")).not.toBeNull();
   });
 
-  it("mentions the add link shortcut and renders extra actions beside upload", async () => {
-    const children = createRawSnippet(() => ({
-      render: () => `<button type="button">Add link</button>`,
-    }));
-    render(EmptyLibrary, { onchoose: () => {}, children });
+  it("mentions the add link shortcut", async () => {
+    render(EmptyLibrary, { onchoose: () => {} });
     await expect.element(page.getByText("a", { exact: true })).toBeVisible();
-    await expect.element(page.getByRole("button", { name: "Add link" })).toBeVisible();
   });
 });

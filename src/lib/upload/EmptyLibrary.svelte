@@ -1,8 +1,6 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
-
-  type Props = { dragging?: boolean; onchoose: () => void; children?: Snippet };
-  let { dragging = false, onchoose, children }: Props = $props();
+  type Props = { dragging?: boolean; onchoose: () => void };
+  let { dragging = false, onchoose }: Props = $props();
 </script>
 
 <div class="wrap">
@@ -23,7 +21,6 @@
     </p>
     <div class="actions">
       <button type="button" onclick={onchoose}>Upload images</button>
-      {@render children?.()}
     </div>
   </div>
 </div>

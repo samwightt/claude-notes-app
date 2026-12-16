@@ -1,6 +1,7 @@
 import { page } from "vite-plus/test/browser";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
+import { openPanel } from "#lib/capture/open-panel.svelte.js";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
 import "../../app.css";
 import NoteComposer from "./NoteComposer.svelte";
@@ -24,6 +25,8 @@ const press = (key: string, target?: EventTarget) =>
   );
 
 describe("NoteComposer", () => {
+  afterEach(() => (openPanel.current = null));
+
   beforeEach(() => {
     mocks.invalidateAll.mockClear();
     mocks.success.mockClear();

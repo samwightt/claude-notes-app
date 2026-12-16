@@ -4,7 +4,7 @@ import { valibot } from "sveltekit-superforms/adapters";
 import { requireUser } from "../lib/server/authz";
 import { db } from "../lib/server/db";
 import { library } from "../lib/server/library";
-import { noteExcerpt, noteName } from "../lib/notes/excerpt";
+import { noteExcerpt, noteName, noteRest } from "../lib/notes/excerpt";
 import { createLink } from "../lib/server/link-items";
 import { addLinkSchema, linkHost, linkSavedMessage } from "../lib/link-url";
 import { parseDateFilter } from "../lib/grid/date-filter";
@@ -37,7 +37,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
           createdAt: row.createdAt.toISOString(),
           kind: "note" as const,
           name: row.title ?? noteName(row.body),
-          excerpt: noteExcerpt(row.body),
+          excerpt: noteExcerpt(row.title ? row.body : noteRest(row.body)),
         };
       }
       if (row.kind === "link") {

@@ -146,6 +146,8 @@ export function sweepMissingThumbnails({
       label: "Thumbnail",
       conditions: [],
       needsRepair: async (item) => {
+        if (item.thumbnailSizeBytes === null) return true;
+        if (needsDisplayCopy(item.mimeType) && item.displaySizeBytes === null) return true;
         const keys = [thumbnailKey(item.storageKey!)];
         if (needsDisplayCopy(item.mimeType)) keys.push(displayKey(item.storageKey!));
         return !(await hasAll(storage, keys));
