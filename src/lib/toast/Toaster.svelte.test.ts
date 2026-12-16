@@ -39,4 +39,16 @@ describe("Toaster", () => {
     toasts.success("Passkey added");
     expect(registry.dispatch("z")).toBe(false);
   });
+
+  it("shows a merged count and a labelled icon close button", async () => {
+    const toasts = createToasts();
+    render(Toaster, { toasts });
+    toasts.success("Note saved");
+    toasts.success("Note saved");
+    toasts.success("Note saved");
+    await expect.element(page.getByText("×3")).toBeVisible();
+    expect(page.getByText("Note saved").elements()).toHaveLength(1);
+    await page.getByRole("button", { name: "Dismiss" }).click();
+    await expect.element(page.getByText("Note saved")).not.toBeInTheDocument();
+  });
 });
