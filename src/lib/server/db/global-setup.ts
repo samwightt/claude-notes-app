@@ -16,11 +16,19 @@ export default async function setup(project: TestProject) {
   const dir = await mkdtemp(join(tmpdir(), "magpie-test-db-"));
   const path = join(dir, "snapshot.tar");
 
-  const client = new PGlite();
-  await migrate(drizzle({ client }), { migrationsFolder: "./drizzle" });
-  const dump = await client.dumpDataDir("none");
-  await client.close();
-  await writeFile(path, Buffer.from(await dump.arrayBuffer()));
+  try {
+    const client = new PGlite();
+    try {
+      await migrate(drizzle({ client }), { migrationsFolder: "./drizzle" });
+      const dump = await client.dumpDataDir("none");
+      await writeFile(path, Buffer.from(await dump.arrayBuffer()));
+    } finally {
+      await client.close();
+    }
+  } catch (error) {
+    await rm(dir, { recursive: true, force: true });
+    throw error;
+  }
 
   project.provide("migratedSnapshotPath", path);
   return () => rm(dir, { recursive: true, force: true });
