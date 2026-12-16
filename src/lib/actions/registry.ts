@@ -84,12 +84,12 @@ export function isTypingTarget(target: EventTarget | null) {
   return tag === "input" || tag === "textarea" || tag === "select";
 }
 
-function isActivatable(target: EventTarget | null) {
+function activatesNatively(target: EventTarget | null, key: string) {
   const element = target as Partial<HTMLElement> | null;
   if (!element || typeof element.tagName !== "string") return false;
   const tag = element.tagName.toLowerCase();
   if (tag === "button" || tag === "summary") return true;
-  if (tag === "a" && element.hasAttribute?.("href")) return true;
+  if (key === "Enter" && tag === "a" && element.hasAttribute?.("href")) return true;
   return element.getAttribute?.("role") === "button";
 }
 
@@ -103,7 +103,9 @@ export function handleKeydown(registry: Registry, event: KeyboardEvent) {
   if (event.isComposing) return false;
   if (event.shiftKey && event.key.startsWith("Arrow")) return false;
   if (isTypingTarget(event.target)) return false;
-  if ((event.key === "Enter" || event.key === " ") && isActivatable(event.target)) return false;
+  if ((event.key === "Enter" || event.key === " ") && activatesNatively(event.target, event.key)) {
+    return false;
+  }
   const handled = registry.dispatch(normalizeKey(event), event.repeat);
   if (handled) event.preventDefault();
   return handled;

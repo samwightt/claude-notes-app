@@ -174,6 +174,7 @@ describe("typing guard", () => {
     [" ", { tagName: "BUTTON" }],
     ["Enter", { tagName: "A", hasAttribute: () => true }],
     [" ", { tagName: "DIV", getAttribute: () => "button" }],
+    ["Enter", { tagName: "SUMMARY" }],
   ])("leaves %j to the focused %o", (key, props) => {
     const registry = createRegistry();
     const run = vi.fn<() => void>();
@@ -197,7 +198,13 @@ describe("typing guard", () => {
         keyEvent(" ", { target: target({ tagName: "A", hasAttribute: () => false }) }),
       ),
     ).toBe(true);
-    expect(run).toHaveBeenCalledTimes(2);
+    expect(
+      handleKeydown(
+        registry,
+        keyEvent(" ", { target: target({ tagName: "A", hasAttribute: () => true }) }),
+      ),
+    ).toBe(true);
+    expect(run).toHaveBeenCalledTimes(3);
   });
 
   it("treats vim keys as lowercase when Caps Lock is on", () => {
