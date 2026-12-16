@@ -5,6 +5,8 @@
   import TagEditor from "./TagEditor.svelte";
   import type { DetailData } from "./types.js";
   import Filmstrip from "./Filmstrip.svelte";
+  import Uploader from "#lib/upload/Uploader.svelte";
+  import { createGroupUploader } from "#lib/upload/group-upload.js";
   import ItemHistory from "./ItemHistory.svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
@@ -26,6 +28,12 @@
   const location = $derived(formatLocation(item.latitude, item.longitude));
   const name = $derived(item.title ?? item.originalName ?? "Image");
   const boardHref = $derived(pageHref(data.boardPage));
+
+  let uploader = $state<ReturnType<typeof Uploader>>();
+  let dragging = $state(false);
+  const groupUpload = $derived(
+    createGroupUploader({ targetId: item.groupId ?? item.id, isGroup: item.groupId !== null }),
+  );
 
   async function moveToTrash() {
     if (await setTrashed(item.id, true)) await goto(boardHref);
@@ -53,6 +61,12 @@
       enabled: () => data.olderId !== null,
     },
     {
+      id: "detail.add-image",
+      label: "Add image to group",
+      keys: ["a"],
+      run: () => uploader?.choose(),
+    },
+    {
       id: "detail.back",
       label: "Back to the board",
       keys: ["Escape"],
@@ -62,6 +76,14 @@
 </script>
 
 <svelte:head><title>{name}</title></svelte:head>
+
+<Uploader
+  bind:this={uploader}
+  bind:dragging
+  upload={groupUpload}
+  captureText={false}
+  chooseAction={false}
+/>
 
 <section class="panel" data-wide>
   <DetailHeader
@@ -106,6 +128,9 @@
         <dd>{formatBytes(item.sizeBytes)}</dd>
       {/if}
     </dl>
+      <div class="add">
+        <button type="button" class="secondary" onclick={() => uploader?.choose()}>Add image</button>
+      </div>
       <ItemHistory events={data.events} />
       <TagEditor tags={data.tags} knownTags={data.knownTags} form={data.addTagForm} />
     </aside>
@@ -126,6 +151,10 @@
 
   .main {
     min-width: 0;
+  }
+
+  .add {
+    margin: var(--space-3) 0;
   }
 
   .stage {

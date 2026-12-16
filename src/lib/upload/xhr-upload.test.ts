@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { xhrUpload } from "./upload-queue.svelte.js";
+import { xhrPost, xhrUpload } from "./upload-queue.svelte.js";
 
 class FakeXhr {
   static last: FakeXhr;
@@ -79,5 +79,29 @@ describe("xhrUpload", () => {
       xhr[hook]?.();
       await expect(promise).rejects.toThrow(message);
     }
+  });
+});
+
+describe("xhrPost", () => {
+  it("sends extra fields and returns the group id from the response", async () => {
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    const file = new File(["x"], "a.png", { type: "image/png" });
+    const promise = xhrPost("/up", file, () => undefined, { groupId: "g1" });
+    const xhr = FakeXhr.last;
+    expect(xhr.body!.get("groupId")).toBe("g1");
+    xhr.status = 201;
+    xhr.responseText = JSON.stringify({ id: "i", groupId: "g2" });
+    xhr.onload?.();
+    await expect(promise).resolves.toEqual({ groupId: "g2" });
+  });
+
+  it("returns no group id when the response has none", async () => {
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    const promise = xhrPost("/up", new File(["x"], "a.png"), () => undefined);
+    const xhr = FakeXhr.last;
+    xhr.status = 201;
+    xhr.responseText = "not json";
+    xhr.onload?.();
+    await expect(promise).resolves.toEqual({});
   });
 });

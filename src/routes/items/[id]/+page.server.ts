@@ -76,6 +76,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       longitude: item.longitude,
       cameraMake: item.cameraMake,
       cameraModel: item.cameraModel,
+      groupId: item.groupId,
     },
     events: history.map(({ id, kind, source, message, createdAt }) => ({
       id,

@@ -13,7 +13,7 @@ const { load, actions } = await import("./+page.server");
 
 const run = (userId: string, id: string) =>
   load({ locals: { user: { id: userId } }, params: { id } } as never) as Promise<{
-    item: { id: string; originalName: string | null };
+    item: { id: string; originalName: string | null; groupId: string | null };
     newerId: string | null;
     olderId: string | null;
     strip: string[];
@@ -262,5 +262,18 @@ describe("/items/[id] tag actions", () => {
     await expect(
       act("addTag", "alice", "00000000-0000-4000-8000-000000000000", { name: "x" }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("reports the group an image belongs to, or null", async () => {
+    expect((await run("alice", ids[30])).item.groupId).toBeNull();
+    const [{ id: setId }] = await db
+      .insert(items)
+      .values({ userId: "alice", kind: "set" })
+      .returning({ id: items.id });
+    const [{ id: member }] = await db
+      .insert(items)
+      .values({ userId: "alice", kind: "image", ...imageFile(), groupId: setId, position: 0 })
+      .returning({ id: items.id });
+    expect((await run("alice", member)).item.groupId).toBe(setId);
   });
 });

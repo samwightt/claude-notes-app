@@ -14,6 +14,7 @@ export type DetailItem = {
   longitude: number | null;
   cameraMake: string | null;
   cameraModel: string | null;
+  groupId: string | null;
 };
 
 export type DetailTag = { id: string; name: string };

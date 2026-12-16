@@ -247,6 +247,35 @@ describe("Uploader", () => {
     });
   });
 
+  describe("with captureText off", () => {
+    it("uploads through the given function and ignores text", async () => {
+      const upload = vi.fn<(file: File, onProgress: (fraction: number) => void) => Promise<void>>();
+      upload.mockResolvedValue();
+      const save = vi.fn<(url: string) => Promise<SaveResult>>();
+      render(Uploader, { upload, captureText: false, save });
+
+      const data = transfer([]);
+      data.setData("text/plain", "https://example.com");
+      const paste = fire(document.body, "paste", data);
+      expect(paste.defaultPrevented).toBe(false);
+      const drop = fire(document.body, "drop", data);
+      expect(drop.defaultPrevented).toBe(false);
+      expect(save).not.toHaveBeenCalled();
+
+      fire(document.body, "paste", transfer([image("p.png")]));
+      await expect.poll(() => upload.mock.calls.length).toBe(1);
+      expect(mocks.upload).not.toHaveBeenCalled();
+    });
+
+    it("leaves the u action to the page when chooseAction is off", async () => {
+      render(Uploader, { captureText: false, chooseAction: false });
+      const input = page.getByTestId("upload-input").element() as HTMLInputElement;
+      const click = vi.spyOn(input, "click").mockImplementation(() => {});
+      registry.dispatch("u");
+      expect(click).not.toHaveBeenCalled();
+    });
+  });
+
   describe("pasting and dropping a URL", () => {
     const save = vi.fn<(url: string) => Promise<SaveResult>>();
     const saveNote = vi.fn<(body: string) => Promise<SaveResult>>();

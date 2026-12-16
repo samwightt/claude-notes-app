@@ -13,6 +13,7 @@
     createUploadQueue,
     hasFiles,
     xhrUpload,
+    type Uploader as UploadFile,
   } from "./upload-queue.svelte.js";
 
   type Props = {
@@ -21,6 +22,9 @@
     save?: (url: string) => Promise<SaveResult>;
     saveNote?: (body: string) => Promise<SaveResult>;
     toasts?: Pick<typeof sharedToasts, "success" | "error" | "note">;
+    upload?: UploadFile;
+    captureText?: boolean;
+    chooseAction?: boolean;
   };
   let {
     dragging = $bindable(false),
@@ -28,13 +32,18 @@
     save = saveLinkRequest,
     saveNote = createNote,
     toasts = sharedToasts,
+    upload,
+    captureText = true,
+    chooseAction = true,
   }: Props = $props();
+
+  const defaultUpload = xhrUpload();
 
   const retried = new Set<number>();
 
   const queue = createUploadQueue({
     onRetry: (id) => retried.add(id),
-    upload: xhrUpload(),
+    upload: (file, onProgress) => (upload ?? defaultUpload)(file, onProgress),
     onSettled: ({ succeeded }) => {
       if (succeeded > 0) toasts.note("success", succeeded === 1 ? "Uploaded 1 image" : `Uploaded ${succeeded} images`);
       void invalidateAll();
@@ -73,13 +82,14 @@
       label: "Upload images",
       keys: ["u"],
       run: choose,
+      enabled: () => chooseAction,
     },
   ]);
 
   function onPaste(event: ClipboardEvent) {
     if (isTypingTarget(event.target)) return;
     const captured = classifyPaste(event.clipboardData);
-    if (!captured) return;
+    if (!captured || (!captureText && captured.kind !== "files")) return;
     event.preventDefault();
     if (captured.kind === "files") queue.add(captured.files);
     else if (captured.kind === "url") void capture(save(captured.url));
@@ -97,7 +107,8 @@
   }
 
   function onDragOver(event: DragEvent) {
-    if (!hasFiles(event.dataTransfer) && !acceptsUrl(event.dataTransfer, event.target)) return;
+    if (!hasFiles(event.dataTransfer) && !(captureText && acceptsUrl(event.dataTransfer, event.target)))
+      return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
   }
@@ -107,10 +118,10 @@
   }
 
   function onDrop(event: DragEvent) {
-    const urlAllowed = acceptsUrl(event.dataTransfer, event.target);
+    const urlAllowed = captureText && acceptsUrl(event.dataTransfer, event.target);
     internalDrag = false;
     const captured = classifyDrop(event.dataTransfer, { allowUrl: urlAllowed });
-    if (!captured) return;
+    if (!captured || (!captureText && captured.kind !== "files")) return;
     event.preventDefault();
     if (captured.kind === "files") {
       drag.reset();

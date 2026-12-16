@@ -6,8 +6,6 @@ import { defaults } from "sveltekit-superforms";
 import { valibot } from "sveltekit-superforms/adapters";
 import { addTagSchema } from "./tag-schemas.js";
 import type { DetailData, DetailItem } from "./types.js";
-import UploadToast from "#lib/upload/UploadToast.svelte";
-import type { UploadEntry } from "#lib/upload/upload-queue.svelte.js";
 import Page from "./ImageDetail.svelte";
 import "../../app.css";
 import { emulatePointer, touchTarget } from "../../test/pointer";
@@ -21,6 +19,9 @@ vi.mock("$app/navigation", () => ({
   beforeNavigate: vi.fn<() => void>(),
   afterNavigate: vi.fn<() => void>(),
   invalidateAll: vi.fn<() => void>(),
+}));
+vi.mock("#lib/upload/group-upload.js", () => ({
+  createGroupUploader: () => () => Promise.reject(new Error("offline")),
 }));
 vi.mock("#lib/trash/client.js", () => ({ setTrashed: mocks.setTrashed }));
 
@@ -37,6 +38,7 @@ const base: DetailItem = {
   longitude: null,
   cameraMake: null,
   cameraModel: null,
+  groupId: null,
 };
 
 function press(key: string) {
@@ -129,25 +131,17 @@ describe("image detail page", () => {
   });
 
   it("dismisses finished uploads with Escape before leaving the page", async () => {
-    const clearFinished = vi.fn<() => void>();
-    const finished = {
-      id: 1,
-      name: "f.png",
-      status: "error",
-      progress: 0,
-      error: "x",
-    } as UploadEntry;
-    render(UploadToast, {
-      entries: [finished],
-      dismiss: vi.fn<() => void>(),
-      clearFinished,
-      retry: vi.fn<() => void>(),
-      retryFailed: vi.fn<() => void>(),
-    });
     render(Page, { data: data() });
+    const input = page.getByTestId("upload-input").element() as HTMLInputElement;
+    const files = new DataTransfer();
+    files.items.add(new File(["x"], "f.png", { type: "image/png" }));
+    input.files = files.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await expect.element(page.getByText("f.png")).toBeVisible();
+    await expect.element(page.getByText("offline")).toBeVisible();
     press("Escape");
-    expect(clearFinished).toHaveBeenCalledTimes(1);
     expect(mocks.goto).not.toHaveBeenCalled();
+    await expect.element(page.getByText("f.png")).not.toBeInTheDocument();
   });
 
   it("disables navigation past either end", async () => {
@@ -261,5 +255,14 @@ describe("image detail page", () => {
     });
     await expect.element(page.getByRole("heading", { name: "History" })).toBeVisible();
     await expect.element(page.getByText("bad file")).toBeVisible();
+  });
+
+  it("offers an Add image button and an action that opens the picker", async () => {
+    render(Page, { data: data() });
+    await expect.element(page.getByRole("button", { name: "Add image" })).toBeVisible();
+    const input = page.getByTestId("upload-input").element() as HTMLInputElement;
+    const click = vi.spyOn(input, "click").mockImplementation(() => {});
+    press("a");
+    expect(click).toHaveBeenCalled();
   });
 });

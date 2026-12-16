@@ -12,26 +12,52 @@ export type UploadEntry = {
 
 export type Uploader = (file: File, onProgress: (fraction: number) => void) => Promise<void>;
 
+export type UploadResponse = { groupId?: string };
+
+export function xhrPost(
+  url: string,
+  file: File,
+  onProgress: (fraction: number) => void,
+  fields: Record<string, string> = {},
+) {
+  return new Promise<UploadResponse>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
+    };
+    xhr.onerror = () => reject(new UploadError({ kind: "network" }));
+    xhr.onabort = () => reject(new UploadError({ kind: "aborted" }));
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(parseResponse(xhr.responseText));
+      reject(new UploadError({ kind: "http", status: xhr.status }));
+    };
+    xhr.ontimeout = () => reject(new UploadError({ kind: "timeout" }));
+    const form = new FormData();
+    form.set("file", file, file.name);
+    form.set("lastModified", String(file.lastModified));
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    xhr.send(form);
+  });
+}
+
+function parseResponse(text: string): UploadResponse {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed && typeof parsed === "object" && "groupId" in parsed) {
+      const { groupId } = parsed as { groupId: unknown };
+      if (typeof groupId === "string") return { groupId };
+    }
+  } catch {
+    return {};
+  }
+  return {};
+}
+
 export function xhrUpload(url = "/api/upload"): Uploader {
-  return (file, onProgress) =>
-    new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", url);
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) onProgress(event.loaded / event.total);
-      };
-      xhr.onerror = () => reject(new UploadError({ kind: "network" }));
-      xhr.onabort = () => reject(new UploadError({ kind: "aborted" }));
-      xhr.ontimeout = () => reject(new UploadError({ kind: "timeout" }));
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) return resolve();
-        reject(new UploadError({ kind: "http", status: xhr.status }));
-      };
-      const form = new FormData();
-      form.set("file", file, file.name);
-      form.set("lastModified", String(file.lastModified));
-      xhr.send(form);
-    });
+  return async (file, onProgress) => {
+    await xhrPost(url, file, onProgress);
+  };
 }
 
 export function hasFiles(transfer: DataTransfer | null) {

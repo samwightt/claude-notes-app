@@ -30,6 +30,7 @@ export const actionCatalog: CatalogAction[] = [
   { id: "note.cancel", label: "Cancel the new note", keys: ["Escape"], layer: "form" },
   { id: "upload.dismiss", label: "Dismiss upload notifications", keys: ["Escape"], layer: "toast" },
   { id: "upload.retry", label: "Retry failed uploads", keys: ["r"] },
+  { id: "detail.add-image", label: "Add image to group", keys: ["a"] },
   { id: "upload.choose", label: "Upload images", keys: ["u"] },
   { id: "account.menu", label: "Open account menu", keys: ["m"] },
   { id: "account.sign-out", label: "Sign out", keys: [] },
