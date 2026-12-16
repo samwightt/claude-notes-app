@@ -1,12 +1,17 @@
 import { and, desc, eq, or } from "drizzle-orm";
-import type { drizzle } from "drizzle-orm/node-postgres";
+import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { itemLinks, items } from "./db/schema";
 
-type Db = Pick<ReturnType<typeof drizzle>, "insert" | "delete" | "select">;
+type Db = PgAsyncDatabase<PgQueryResultHKT>;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class LinkError extends Error {}
 
-function ordered(a: string, b: string) {
+function ordered(rawA: string, rawB: string) {
+  if (!UUID.test(rawA) || !UUID.test(rawB)) throw new LinkError("Item ids must be UUIDs");
+  const a = rawA.toLowerCase();
+  const b = rawB.toLowerCase();
   if (a === b) throw new LinkError("An item cannot be linked to itself");
   return a < b ? { itemA: a, itemB: b } : { itemA: b, itemB: a };
 }
