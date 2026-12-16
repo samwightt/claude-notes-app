@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   bigint,
+  boolean,
   check,
   doublePrecision,
   index,
@@ -162,3 +163,12 @@ export const passwordThrottle = pgTable("password_throttle", {
 });
 
 export * from "./auth-schema";
+
+export const sweepRuns = pgTable("sweep_runs", {
+  task: text().primaryKey(),
+  ranAt: timestamp({ withTimezone: true }).notNull(),
+  durationMs: integer().notNull(),
+  ok: boolean().notNull(),
+  summary: text(),
+  error: text(),
+});

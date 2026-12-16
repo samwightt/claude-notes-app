@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { PGlite, type PGliteOptions } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
@@ -52,4 +53,54 @@ export async function createTestUser(db: Awaited<ReturnType<typeof createTestDb>
 
 export function imageFile(name = crypto.randomUUID()) {
   return { storageKey: `images/${name}`, mimeType: "image/png" };
+}
+
+const workerMigrations = "node_modules/graphile-worker/sql";
+
+/**
+ * A test database that also carries graphile-worker's real schema, built from the
+ * migrations that ship with the installed version.
+ */
+export async function createWorkerTestDb() {
+  const db = await createTestDb();
+  await db.execute("create schema graphile_worker");
+  const files = readdirSync(workerMigrations)
+    .filter((file) => /^\d+\.sql$/.test(file))
+    .sort();
+  for (const file of files) {
+    const sql = readFileSync(`${workerMigrations}/${file}`, "utf8");
+    await db.$client.exec(sql.replaceAll(":GRAPHILE_WORKER_SCHEMA", "graphile_worker"));
+  }
+  return db;
+}
+
+export async function addTestJob(
+  db: Awaited<ReturnType<typeof createWorkerTestDb>>,
+  task: string,
+  payload: { itemId: string; userId: string },
+  options: { maxAttempts?: number } = {},
+) {
+  const [row] = (
+    await db.$client.query<{ id: string }>(
+      "select id from graphile_worker.add_job($1, $2::json, job_key => $3, max_attempts => $4)",
+      [task, JSON.stringify(payload), `${task}:${payload.itemId}`, options.maxAttempts ?? 5],
+    )
+  ).rows;
+  return row.id;
+}
+
+export async function setTestJob(
+  db: Awaited<ReturnType<typeof createWorkerTestDb>>,
+  key: string,
+  fields: { attempts?: number; lastError?: string; locked?: boolean },
+) {
+  await db.$client.query(
+    `update graphile_worker._private_jobs set
+       attempts = coalesce($2, attempts),
+       last_error = coalesce($3, last_error),
+       locked_at = case when $4 then now() else locked_at end,
+       locked_by = case when $4 then 'test-worker' else locked_by end
+     where key = $1`,
+    [key, fields.attempts ?? null, fields.lastError ?? null, fields.locked ?? false],
+  );
 }
