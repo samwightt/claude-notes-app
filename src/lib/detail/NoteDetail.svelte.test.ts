@@ -89,7 +89,7 @@ describe("NoteDetail", () => {
     render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
     const reader = page.getByRole("button", { name: "Edit note" }).element();
     const style = getComputedStyle(reader);
-    const { borderTopColor, backgroundColor } = style;
+    const { backgroundColor, boxShadow } = style;
     expect(style.borderTopStyle).toBe("solid");
     expect(style.borderTopWidth).toBe("1px");
     expect(style.boxShadow).not.toBe("none");
@@ -99,8 +99,8 @@ describe("NoteDetail", () => {
 
     await page.getByRole("button", { name: "Edit note" }).click();
     const field = getComputedStyle(page.getByRole("textbox", { name: "Note text" }).element());
-    expect(field.borderTopColor).toBe(borderTopColor);
     expect(field.backgroundColor).toBe(backgroundColor);
+    expect(field.boxShadow).toBe(boxShadow);
   });
 
   it("trashes the note and returns to the board", async () => {
