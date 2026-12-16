@@ -4,6 +4,7 @@ import { valibot } from "sveltekit-superforms/adapters";
 import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
 import { isBoardKind, library } from "../../../lib/server/library";
+import { assertCanUseTag, QuotaError } from "#lib/server/quota.js";
 import { noteName } from "../../../lib/notes/excerpt";
 import { linkHost } from "../../../lib/link-url";
 import { PAGE_SIZE } from "../../../lib/grid/pagination";
@@ -99,6 +100,12 @@ export const actions: Actions = {
     const { tags } = await taggableLibrary(locals, params.id);
     const form = await superValidate(request, valibot(addTagSchema));
     if (!form.valid) return fail(400, { form });
+    try {
+      await assertCanUseTag(db, locals.user!.id, form.data.name);
+    } catch (e) {
+      if (e instanceof QuotaError) return message(form, e.message, { status: e.status });
+      throw e;
+    }
     await tags.addToItem(params.id, form.data.name);
     return message(form, "Added");
   },

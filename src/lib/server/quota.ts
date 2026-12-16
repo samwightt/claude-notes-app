@@ -16,3 +16,12 @@ export async function assertWithinQuota(db: Executor, userId: string, addedBytes
     throw new QuotaError("Your storage limit is reached.");
   }
 }
+
+export async function assertCanUseTag(db: Executor, userId: string, rawName: string) {
+  const tags = library(db, userId).tags;
+  if (await tags.hasName(rawName)) return;
+  const { maxTagsPerUser } = getConfig().limits;
+  if ((await tags.count()) >= maxTagsPerUser) {
+    throw new QuotaError(`You already have ${maxTagsPerUser} tags.`);
+  }
+}

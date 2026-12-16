@@ -8,6 +8,7 @@ export const DEFAULT_MAX_PENDING_INVITES = 20;
 export const DEFAULT_MAX_ITEMS_PER_USER = 100_000;
 export const DEFAULT_MAX_STORAGE_BYTES = 50 * 1024 ** 3;
 export const DEFAULT_RETRY_ALL_LIMIT = 50;
+export const DEFAULT_MAX_TAGS_PER_USER = 10_000;
 export const MIN_SECRET_LENGTH = 32;
 export const MIN_SETUP_TOKEN_LENGTH = 16;
 export const MIN_CREDENTIAL_LENGTH = 8;
@@ -122,6 +123,10 @@ const webEntries = {
     positiveInt("MAX_STORAGE_BYTES_PER_USER"),
     String(DEFAULT_MAX_STORAGE_BYTES),
   ),
+  MAX_TAGS_PER_USER: v.optional(
+    positiveInt("MAX_TAGS_PER_USER"),
+    String(DEFAULT_MAX_TAGS_PER_USER),
+  ),
   RETRY_ALL_LIMIT: v.optional(positiveInt("RETRY_ALL_LIMIT"), String(DEFAULT_RETRY_ALL_LIMIT)),
   NODE_ENV: v.optional(v.string()),
 };
@@ -163,6 +168,7 @@ export interface Config extends WorkerConfig {
     maxPendingInvites: number;
     maxItemsPerUser: number;
     maxStorageBytesPerUser: number;
+    maxTagsPerUser: number;
     retryAllLimit: number;
   };
 }
@@ -336,6 +342,7 @@ export function parseConfig(
       maxPendingInvites: e.MAX_PENDING_INVITES,
       maxItemsPerUser: e.MAX_ITEMS_PER_USER,
       maxStorageBytesPerUser: e.MAX_STORAGE_BYTES_PER_USER,
+      maxTagsPerUser: e.MAX_TAGS_PER_USER,
       retryAllLimit: e.RETRY_ALL_LIMIT,
     },
   };

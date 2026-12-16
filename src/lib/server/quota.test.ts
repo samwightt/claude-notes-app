@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { resetConfig } from "./config";
 import { items } from "./db/schema";
 import { createTestDb, createTestUser } from "./db/test-helpers";
-import { assertWithinQuota, QuotaError } from "./quota";
+import { library } from "./library";
+import { assertCanUseTag, assertWithinQuota, QuotaError } from "./quota";
 import { stubConfigEnv } from "./test-env";
 
 afterEach(() => {
@@ -62,5 +63,28 @@ describe("assertWithinQuota", () => {
     await add("alice");
     await db.update(items).set({ deletedAt: new Date() }).where(eq(items.userId, "alice"));
     await expect(assertWithinQuota(db, "alice")).rejects.toBeInstanceOf(QuotaError);
+  });
+});
+
+describe("assertCanUseTag", () => {
+  beforeEach(() => resetConfig());
+
+  it("allows a new tag below the limit and refuses one at it", async () => {
+    const { db } = await setup({ MAX_TAGS_PER_USER: "1" });
+    await expect(assertCanUseTag(db, "alice", "art")).resolves.toBeUndefined();
+    await library(db, "alice").tags.insert({ name: "art" });
+    await expect(assertCanUseTag(db, "alice", "music")).rejects.toBeInstanceOf(QuotaError);
+  });
+
+  it("still allows reusing an existing tag at the limit, ignoring case", async () => {
+    const { db } = await setup({ MAX_TAGS_PER_USER: "1" });
+    await library(db, "alice").tags.insert({ name: "Art" });
+    await expect(assertCanUseTag(db, "alice", " art ")).resolves.toBeUndefined();
+  });
+
+  it("counts each user's tags separately", async () => {
+    const { db } = await setup({ MAX_TAGS_PER_USER: "1" });
+    await library(db, "alice").tags.insert({ name: "art" });
+    await expect(assertCanUseTag(db, "bob", "music")).resolves.toBeUndefined();
   });
 });
