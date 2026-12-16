@@ -23,6 +23,7 @@ async function setup() {
         kind: "image",
         ...imageFile(`k/${crypto.randomUUID()}`),
         createdAt: old,
+        thumbnailSizeBytes: 1,
         ...values,
       })
       .returning();
@@ -62,6 +63,24 @@ describe("sweepMissingThumbnails", () => {
     });
   });
 
+  it("re-enqueues items whose sizes were never recorded so usage can be backfilled", async () => {
+    const { storage, enqueue, add, sweep } = await setup();
+    const unsized = await add({ thumbnailSizeBytes: null });
+    const heic = await add({
+      mimeType: "image/heic",
+      thumbnailSizeBytes: 1,
+      displaySizeBytes: null,
+    });
+    const sized = await add();
+    for (const item of [unsized, heic, sized]) {
+      await storage.put(thumbnailKey(item.storageKey!), new Uint8Array([1]), "image/webp");
+    }
+    await storage.put(displayKey(heic.storageKey!), new Uint8Array([1]), "image/webp");
+
+    await sweep();
+    expect(enqueue.mock.calls.map(([id]) => id).sort()).toEqual([unsized.id, heic.id].sort());
+  });
+
   it("repairs an item whose enqueue failed at upload", async () => {
     const { enqueue, add, sweep } = await setup();
     const item = await add();
@@ -71,7 +90,7 @@ describe("sweepMissingThumbnails", () => {
 
   it("wants the display copy of a HEIC too", async () => {
     const { storage, enqueue, add, sweep } = await setup();
-    const heic = await add({ mimeType: "image/heic" });
+    const heic = await add({ mimeType: "image/heic", displaySizeBytes: 1 });
     await storage.put(thumbnailKey(heic.storageKey!), new Uint8Array([1]), "image/webp");
     await sweep();
     expect(enqueue).toHaveBeenCalledWith(heic.id, "u1");

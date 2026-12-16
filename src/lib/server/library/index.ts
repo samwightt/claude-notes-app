@@ -10,6 +10,7 @@ import {
   isNull,
   lt,
   sql,
+  sum,
   type SQL,
 } from "drizzle-orm";
 import * as v from "valibot";
@@ -233,6 +234,29 @@ export function library(db: Database, userId: string) {
           .returning();
         return row;
       },
+    },
+    async usage() {
+      const [row] = await db
+        .select({
+          originals: count(items.sizeBytes),
+          originalBytes: sum(items.sizeBytes).mapWith(Number),
+          displays: count(items.displaySizeBytes),
+          displayBytes: sum(items.displaySizeBytes).mapWith(Number),
+          thumbnails: count(items.thumbnailSizeBytes),
+          thumbnailBytes: sum(items.thumbnailSizeBytes).mapWith(Number),
+        })
+        .from(items)
+        .where(and(eq(items.userId, userId), eq(items.kind, "image")));
+      const part = (count: number, bytes: number | null) => ({ count, bytes: bytes ?? 0 });
+      const originals = part(row.originals, row.originalBytes);
+      const displays = part(row.displays, row.displayBytes);
+      const thumbnails = part(row.thumbnails, row.thumbnailBytes);
+      return {
+        originals,
+        displays,
+        thumbnails,
+        totalBytes: originals.bytes + displays.bytes + thumbnails.bytes,
+      };
     },
     settings: {
       async getTheme(): Promise<Theme> {
