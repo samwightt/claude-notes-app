@@ -10,6 +10,7 @@ const recognizeItemText = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const ocr = { name: "ocr" };
 const hashImage = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const sweepMissingThumbnails = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const purgeInvites = vi.fn<(...args: unknown[]) => Promise<number>>();
 const repairThumbnail = vi.fn<(id: string, userId: string) => Promise<boolean>>();
 
 vi.mock("./thumbnail", async (importOriginal) => ({
@@ -19,6 +20,7 @@ vi.mock("./thumbnail", async (importOriginal) => ({
 vi.mock("./ocr", () => ({ recognizeItemText }));
 vi.mock("../ocr", () => ({ getOcr: () => ocr }));
 vi.mock("./hash-image", () => ({ hashImage }));
+vi.mock("../auth/purge-invites", () => ({ purgeInvites }));
 vi.mock("./sweep", () => ({ sweepMissingThumbnails }));
 vi.mock("./queue", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./queue")>()),
@@ -26,7 +28,7 @@ vi.mock("./queue", async (importOriginal) => ({
 }));
 
 const { taskList } = await import("./tasks");
-const { OCR_TASK, THUMBNAIL_TASK, SWEEP_TASK } = await import("./queue");
+const { OCR_TASK, THUMBNAIL_TASK, SWEEP_TASK, PURGE_INVITES_TASK } = await import("./queue");
 const { UnprocessableImageError } = await import("./thumbnail");
 const task = taskList[THUMBNAIL_TASK] as (payload: unknown, helpers: unknown) => Promise<void>;
 
@@ -133,5 +135,15 @@ describe("ocr task", () => {
   it("lets failures through so the job is retried", async () => {
     recognizeItemText.mockRejectedValue(new Error("service down"));
     await expect(ocrTask({ itemId: "abc", userId: "u1" }, {})).rejects.toThrow("service down");
+  });
+});
+
+describe("purge invites task", () => {
+  it("purges old invites from the database", async () => {
+    purgeInvites.mockResolvedValue(2);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    await (taskList[PURGE_INVITES_TASK] as (p: unknown, h: unknown) => Promise<void>)({}, {});
+    expect(purgeInvites).toHaveBeenCalledWith(db);
+    expect(log).toHaveBeenCalledWith("Purged 2 old invites");
   });
 });

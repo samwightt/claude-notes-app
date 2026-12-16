@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { resetConfig } from "../../../lib/server/config";
 import { items } from "../../../lib/server/db/schema";
 import { createTestDb, createTestUser } from "../../../lib/server/db/test-helpers";
 import { enqueueHash, enqueueThumbnail } from "../../../lib/server/jobs/queue";
 import { createMemoryStorage } from "../../../lib/server/storage/test-helpers";
+import { stubConfigEnv } from "../../../lib/server/test-env";
 
 const testDb = vi.hoisted(() => ({ current: undefined as unknown }));
 const testStorage = vi.hoisted(() => ({ current: undefined as unknown }));
@@ -59,6 +61,7 @@ describe("POST /api/upload", () => {
   let db: Awaited<ReturnType<typeof createTestDb>>;
 
   beforeEach(async () => {
+    stubConfigEnv();
     vi.mocked(enqueueThumbnail).mockReset();
     vi.mocked(enqueueThumbnail).mockResolvedValue(undefined);
     vi.mocked(enqueueHash).mockReset();
@@ -120,7 +123,7 @@ describe("POST /api/upload", () => {
   });
 
   it("rejects a declared length over the limit before reading the body", async () => {
-    vi.stubEnv("UPLOAD_MAX_BYTES", "100");
+    stubConfigEnv({ UPLOAD_MAX_BYTES: "100" });
     try {
       const req = await request(formWith(png()), {
         "content-length": String(100 + 64 * 1024 + 1),
@@ -131,22 +134,24 @@ describe("POST /api/upload", () => {
       expect(await db.select().from(items)).toHaveLength(0);
     } finally {
       vi.unstubAllEnvs();
+      resetConfig();
     }
   });
 
   it("accepts a declared length exactly at the limit plus overhead", async () => {
-    vi.stubEnv("UPLOAD_MAX_BYTES", "100");
+    stubConfigEnv({ UPLOAD_MAX_BYTES: "100" });
     try {
       const req = await request(formWith(png()), { "content-length": String(100 + 64 * 1024) });
       const response = await call(user, req);
       expect(response.status).toBe(201);
     } finally {
       vi.unstubAllEnvs();
+      resetConfig();
     }
   });
 
   it("rejects the file itself when it exceeds the limit", async () => {
-    vi.stubEnv("UPLOAD_MAX_BYTES", "4");
+    stubConfigEnv({ UPLOAD_MAX_BYTES: "4" });
     try {
       await expect(call(user, await request(formWith(png())))).rejects.toMatchObject({
         status: 413,
@@ -154,6 +159,7 @@ describe("POST /api/upload", () => {
       expect(storage.keys()).toHaveLength(0);
     } finally {
       vi.unstubAllEnvs();
+      resetConfig();
     }
   });
 

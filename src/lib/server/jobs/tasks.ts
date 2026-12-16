@@ -6,7 +6,15 @@ import { generateThumbnail, UnprocessableImageError } from "./thumbnail";
 import { getOcr } from "../ocr";
 import { recognizeItemText } from "./ocr";
 import { hashImage } from "./hash-image";
-import { HASH_TASK, OCR_TASK, repairThumbnail, SWEEP_TASK, THUMBNAIL_TASK } from "./queue";
+import { purgeInvites } from "../auth/purge-invites";
+import {
+  HASH_TASK,
+  OCR_TASK,
+  PURGE_INVITES_TASK,
+  repairThumbnail,
+  SWEEP_TASK,
+  THUMBNAIL_TASK,
+} from "./queue";
 import { sweepMissingThumbnails } from "./sweep";
 
 const thumbnailPayload = v.object({ itemId: v.string(), userId: v.string() });
@@ -38,6 +46,10 @@ export const taskList: TaskList = {
     if (!parsed.success) return;
     const { itemId, userId } = parsed.output;
     await recognizeItemText(itemId, userId, { db, storage: getStorage(), ocr: getOcr() });
+  },
+  [PURGE_INVITES_TASK]: async () => {
+    const removed = await purgeInvites(db);
+    if (removed > 0) console.log(`Purged ${removed} old invites`);
   },
   [HASH_TASK]: async (payload) => {
     const parsed = v.safeParse(thumbnailPayload, payload);

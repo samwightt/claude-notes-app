@@ -12,6 +12,8 @@ const makeWorkerUtils =
 
 vi.mock("graphile-worker", () => ({ makeWorkerUtils }));
 
+import { stubConfigEnv } from "../test-env";
+
 const {
   enqueueHash,
   enqueueOcr,
@@ -29,7 +31,7 @@ describe("enqueueThumbnail", () => {
   beforeEach(() => {
     addJob.mockReset().mockResolvedValue();
     makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
-    vi.stubEnv("DATABASE_URL", "postgres://example/db");
+    stubConfigEnv();
   });
 
   it("adds a keyed, retried job and reuses one utils instance", async () => {
@@ -70,7 +72,7 @@ describe("repairThumbnail", () => {
     addJob.mockReset().mockResolvedValue();
     query.mockReset();
     makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
-    vi.stubEnv("DATABASE_URL", "postgres://example/db");
+    stubConfigEnv();
   });
 
   it("leaves a job that is running or still has attempts left alone", async () => {

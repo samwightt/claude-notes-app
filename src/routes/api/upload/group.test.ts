@@ -3,6 +3,7 @@ import { items } from "../../../lib/server/db/schema";
 import { createTestDb, createTestUser } from "../../../lib/server/db/test-helpers";
 import { addMember, createGroup, getGroup } from "../../../lib/server/groups";
 import { createMemoryStorage } from "../../../lib/server/storage/test-helpers";
+import { stubConfigEnv } from "../../../lib/server/test-env";
 
 const state = vi.hoisted(() => ({ db: null as unknown, storage: undefined as unknown }));
 vi.mock("../../../lib/server/storage", () => ({ getStorage: () => state.storage }));
@@ -27,6 +28,7 @@ let uid: string;
 let storage: ReturnType<typeof createMemoryStorage>;
 
 beforeEach(async () => {
+  stubConfigEnv();
   db = await createTestDb();
   uid = await createTestUser(db, "u1");
   state.db = db;

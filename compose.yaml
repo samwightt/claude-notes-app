@@ -20,14 +20,24 @@ services:
     ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
     volumes: ["s3data:/data"]
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/health || wget -qO- http://localhost:9000/health || exit 1"]
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://localhost:9000/health || wget -qO- http://localhost:9000/health || exit 1",
+        ]
       interval: 5s
       timeout: 3s
       retries: 10
   ocr:
     build: ./ocr
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8866/health')"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8866/health')",
+        ]
       interval: 5s
       start_period: 60s
       retries: 20

@@ -10,7 +10,7 @@ Before writing something new, search for existing helpers, components and utilit
 
 ## Commands
 
-- `pnpm lint`, `pnpm check`, `pnpm test` (unit), `pnpm test:e2e` (Playwright). Everything goes through Vite+ (`vp`).
+- `pnpm fmt` (formatter; CI runs `pnpm fmt --check`), `pnpm lint`, `pnpm check`, `pnpm test` (unit), `pnpm test:e2e` (Playwright). Everything goes through Vite+ (`vp`).
 - `mise run up` starts Postgres and RustFS in Docker. `mise run dev` does that and starts the dev server.
 - Lint config lives in the `lint` key of `vite.config.ts`, not a `.oxlintrc.json`.
 
@@ -20,6 +20,7 @@ Before writing something new, search for existing helpers, components and utilit
 - Forms: sveltekit-superforms with valibot schemas.
 - Unit test databases come from `createTestDb()` in `src/lib/server/db/test-helpers.ts`, which migrates once and loads a snapshot per test. e2e runs the app against a PGlite socket server (`e2e/pglite-server.ts`).
 - All new code must have unit tests, including server routes, job tasks and the worker wiring. A PR without tests for its new code is not done.
+- Environment variables: read them only through `getConfig()` in `src/lib/server/config.ts`, never `process.env`. Add new variables to its valibot schema, `.env.example` and `testEnv` in `src/lib/server/test-env.ts`; tests call `stubConfigEnv()`.
 - Do not comment code that explains itself.
 - The library is per-user. Every user-content table (`items`, `tags`, and any new one) has a `userId` column (not null, references `user.id`, cascade delete), and tag names are unique per user. Never query those tables directly from routes, jobs or serving code. Go through `library(db, userId)` in `src/lib/server/library`, which scopes every read and write to that user (`items.find`, `items.list`, `items.insert`, `tags.list`, `tags.insert`). Add a method there when you need a new query, or use `owned()` for the owner condition in custom queries. Code that must query the tables itself, like `groups.ts`, has to filter every query by `userId` and test cross-user access. Take `userId` from `locals.user.id`, and pass it in background job payloads so the worker scopes by it too. A new table needs `userId`, scoped helpers on `library`, and a test that one user cannot read another's rows.
 - Users are not limited to one. Sign-in is passkey only; there are no emails or passwords.
