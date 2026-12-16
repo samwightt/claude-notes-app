@@ -36,7 +36,7 @@ function parseExifDate(value: unknown, offset: unknown) {
   const date = new Date(
     `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${match[6]}${zone}`,
   );
-  return Number.isNaN(date.getTime()) || date.getUTCFullYear() < 1990 ? null : date;
+  return Number.isNaN(date.getTime()) || date.getUTCFullYear() < 1900 ? null : date;
 }
 
 export async function extractImageMetadata(
@@ -66,10 +66,9 @@ export async function extractImageMetadata(
   const hasLocation = latitude !== null && longitude !== null;
 
   return {
-    capturedAt: parseExifDate(
-      tags.DateTimeOriginal ?? tags.CreateDate,
-      tags.OffsetTimeOriginal ?? tags.OffsetTimeDigitized,
-    ),
+    capturedAt: tags.DateTimeOriginal
+      ? parseExifDate(tags.DateTimeOriginal, tags.OffsetTimeOriginal)
+      : parseExifDate(tags.CreateDate, tags.OffsetTimeDigitized),
     latitude: hasLocation ? latitude : null,
     longitude: hasLocation ? longitude : null,
     cameraMake: cleanString(tags.Make),

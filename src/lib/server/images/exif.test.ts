@@ -14,6 +14,12 @@ describe("extractImageMetadata", () => {
     expect(metadata.cameraModel).toBe("iPhone 15 Pro");
   });
 
+  it("makes southern and western coordinates negative", async () => {
+    const metadata = await extractImageMetadata(await fixture("south-west.jpg"));
+    expect(metadata.latitude).toBeCloseTo(-33.8688, 4);
+    expect(metadata.longitude).toBeCloseTo(-70.6693, 4);
+  });
+
   it("returns empty fields for an image without EXIF", async () => {
     expect(await extractImageMetadata(await fixture("plain.jpg"))).toEqual(emptyImageMetadata);
   });
