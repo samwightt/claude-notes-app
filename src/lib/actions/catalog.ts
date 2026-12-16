@@ -56,7 +56,7 @@ export const actionCatalog: CatalogAction[] = [
   { id: "note.new", label: "New note", keys: ["n"] },
   { id: "board.sort-newest", label: "Sort newest first", keys: ["<"] },
   { id: "board.sort-oldest", label: "Sort oldest first", keys: [">"] },
-  { id: "board.clear-date-filter", label: "Clear date filter", keys: ["x"] },
+  { id: "board.clear-date-filter", label: "Clear date filter", keys: ["X"] },
   { id: "note.cancel", label: "Cancel the new note", keys: ["Escape"], layer: "form" },
   { id: "upload.dismiss", label: "Dismiss upload notifications", keys: ["Escape"], layer: "toast" },
   { id: "upload.retry", label: "Retry failed uploads", keys: ["r"] },
