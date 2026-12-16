@@ -1,3 +1,4 @@
+import { formatDate } from "./format-date";
 export type PasskeyRow = {
   id: string;
   name: string | null;
@@ -21,9 +22,7 @@ export function describePasskey(row: PasskeyRow) {
 
 export function formatCreated(iso: string | null) {
   if (!iso) return "Unknown date";
-  return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(
-    new Date(iso),
-  );
+  return formatDate("day", iso, { locale: "en", timeZone: "UTC" });
 }
 
 type Outcome = { data?: unknown; error?: { message?: string } | null } | null | undefined;
