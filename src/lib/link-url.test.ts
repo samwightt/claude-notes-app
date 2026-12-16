@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as v from "valibot";
-import { linkUrlSchema, normalizeLinkUrl } from "./link-url";
+import { addLinkSchema, linkUrlSchema, normalizeLinkUrl, withScheme } from "./link-url";
 
 describe("normalizeLinkUrl", () => {
   it("lowercases the host and drops the fragment and credentials", () => {
@@ -44,5 +44,33 @@ describe("linkUrlSchema", () => {
     expect(v.is(linkUrlSchema, "http://example.com")).toBe(true);
     expect(v.is(linkUrlSchema, "file:///etc/passwd")).toBe(false);
     expect(v.is(linkUrlSchema, "https://example.com/a b")).toBe(false);
+  });
+});
+
+describe("withScheme", () => {
+  it("adds https when the scheme is missing", () => {
+    expect(withScheme(" example.com/a ")).toBe("https://example.com/a");
+  });
+
+  it("keeps existing schemes, including unsafe ones, for validation to reject", () => {
+    expect(withScheme("http://example.com")).toBe("http://example.com");
+    expect(withScheme("javascript:alert(1)")).toBe("javascript:alert(1)");
+    expect(withScheme("")).toBe("");
+  });
+});
+
+describe("addLinkSchema", () => {
+  const parse = (url: string) => v.safeParse(addLinkSchema, { url });
+
+  it("accepts a bare host and returns the https URL", () => {
+    const result = parse("example.com");
+    expect(result.success && result.output.url).toBe("https://example.com");
+  });
+
+  it("rejects empty input, other schemes and spaces", () => {
+    expect(parse("").success).toBe(false);
+    expect(parse("ftp://example.com").success).toBe(false);
+    expect(parse("javascript:alert(1)").success).toBe(false);
+    expect(parse("not a url").success).toBe(false);
   });
 });
