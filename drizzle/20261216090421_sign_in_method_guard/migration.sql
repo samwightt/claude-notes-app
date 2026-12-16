@@ -1,6 +1,6 @@
 CREATE FUNCTION passkey_keep_sign_in_method() RETURNS trigger AS $$
 BEGIN
-  PERFORM 1 FROM "user" WHERE "id" = OLD."user_id" FOR UPDATE;
+  PERFORM 1 FROM "user" WHERE "id" = OLD."user_id" FOR NO KEY UPDATE;
   IF NOT FOUND THEN
     RETURN OLD;
   END IF;
@@ -18,7 +18,7 @@ CREATE TRIGGER passkey_last_sign_in_method BEFORE DELETE ON "passkey"
 FOR EACH ROW EXECUTE FUNCTION passkey_keep_sign_in_method();--> statement-breakpoint
 CREATE FUNCTION account_keep_sign_in_method() RETURNS trigger AS $$
 BEGIN
-  PERFORM 1 FROM "user" WHERE "id" = OLD."user_id" FOR UPDATE;
+  PERFORM 1 FROM "user" WHERE "id" = OLD."user_id" FOR NO KEY UPDATE;
   IF NOT FOUND THEN
     RETURN OLD;
   END IF;

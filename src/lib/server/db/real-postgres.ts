@@ -25,7 +25,17 @@ export async function startRealPostgres() {
     isRoot ? ["runuser", ["-u", "postgres", "--", command, ...args]] : [command, args];
   const data = join(dir, "data");
   execFileSync(
-    ...asServerUser(join(bin, "initdb"), ["-D", data, "-A", "trust", "-U", "postgres"]),
+    ...asServerUser(join(bin, "initdb"), [
+      "-D",
+      data,
+      "-A",
+      "trust",
+      "-U",
+      "postgres",
+      "-E",
+      "UTF8",
+      "--no-locale",
+    ]),
     {
       stdio: "pipe",
     },
@@ -35,25 +45,32 @@ export async function startRealPostgres() {
     { stdio: "ignore", detached: true },
   );
   const pool = new pg.Pool({ host: dir, user: "postgres", database: "postgres", max: 8 });
-  for (let attempt = 0; ; attempt++) {
+  const stop = async () => {
+    await pool.end().catch(() => {});
     try {
-      await pool.query("select 1");
-      break;
-    } catch (error) {
-      if (attempt > 100) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      process.kill(-server.pid!, "SIGINT");
+      await Promise.race([
+        new Promise((resolve) => server.once("exit", resolve)),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
+    } catch {}
+    rmSync(dir, { recursive: true, force: true });
+  };
+  try {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await pool.query("select 1");
+        break;
+      } catch (error) {
+        if (attempt > 100) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
     }
+    await migrate(drizzle({ client: pool }), { migrationsFolder: "./drizzle" });
+  } catch (error) {
+    await stop();
+    throw error;
   }
   const db = drizzle({ client: pool });
-  await migrate(db, { migrationsFolder: "./drizzle" });
-  return {
-    db,
-    pool,
-    async stop() {
-      await pool.end();
-      process.kill(-server.pid!, "SIGINT");
-      await new Promise((resolve) => server.once("exit", resolve));
-      rmSync(dir, { recursive: true, force: true });
-    },
-  };
+  return { db, pool, stop };
 }

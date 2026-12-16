@@ -122,99 +122,103 @@ describe("last sign-in method guard in the database", () => {
   });
 });
 
-describe.skipIf(!realPostgresAvailable)("concurrent removals on a real Postgres", () => {
-  let server: Awaited<ReturnType<typeof startRealPostgres>>;
+describe.skipIf(!realPostgresAvailable && !process.env.CI)(
+  "concurrent removals on a real Postgres",
+  () => {
+    let server: Awaited<ReturnType<typeof startRealPostgres>>;
 
-  beforeAll(async () => {
-    server = await startRealPostgres();
-  }, 60_000);
+    beforeAll(async () => {
+      server = await startRealPostgres();
+    }, 60_000);
 
-  afterAll(async () => {
-    await server?.stop();
-  }, 30_000);
+    afterAll(async () => {
+      await server?.stop();
+    }, 30_000);
 
-  async function settle(statements: PromiseLike<unknown>[]) {
-    const results = await Promise.allSettled(statements);
-    return {
-      ok: results.filter((r) => r.status === "fulfilled").length,
-      refused: results.filter((r) => r.status === "rejected").length,
-    };
-  }
+    async function settle(statements: PromiseLike<unknown>[]) {
+      const results = await Promise.allSettled(statements);
+      return {
+        ok: results.filter((r) => r.status === "fulfilled").length,
+        refused: results.filter((r) => r.status === "rejected").length,
+      };
+    }
 
-  async function seed(id: string, passkeys: string[], password = false) {
-    await server.db.insert(user).values({ id, name: id, email: `${id}@example.com` });
-    for (const key of passkeys) await server.db.insert(passkey).values(passkeyRow(id, key));
-    if (password) await server.db.insert(account).values(passwordRow(id));
-  }
+    async function seed(id: string, passkeys: string[], password = false) {
+      await server.db.insert(user).values({ id, name: id, email: `${id}@example.com` });
+      for (const key of passkeys) await server.db.insert(passkey).values(passkeyRow(id, key));
+      if (password) await server.db.insert(account).values(passwordRow(id));
+    }
 
-  const remaining = async (id: string) =>
-    (await server.db.select().from(passkey).where(eq(passkey.userId, id))).length;
+    const remaining = async (id: string) =>
+      (await server.db.select().from(passkey).where(eq(passkey.userId, id))).length;
 
-  async function overlap(first: string, second: string) {
-    const a = await server.pool.connect();
-    const b = await server.pool.connect();
-    try {
-      await a.query("begin");
-      await b.query("begin");
-      await a.query(first);
-      const pending = b.query(second).then(
-        () => "ok",
-        () => "refused",
+    async function overlap(first: string, second: string) {
+      const a = await server.pool.connect();
+      const b = await server.pool.connect();
+      try {
+        await a.query("begin");
+        await b.query("begin");
+        await a.query(first);
+        const pending = b.query(second).then(
+          () => "ok",
+          (error: { code?: string }) =>
+            error.code === "23514" ? "refused" : `error ${error.code}`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        await a.query("commit");
+        const outcome = await pending;
+        await b.query(outcome === "ok" ? "commit" : "rollback");
+        return outcome;
+      } finally {
+        a.release();
+        b.release();
+      }
+    }
+
+    it("refuses the second of two overlapping deletes of the last two passkeys", async () => {
+      await seed("race-1", ["race-1-a", "race-1-b"]);
+      const outcome = await overlap(
+        `delete from passkey where id = 'race-1-a'`,
+        `delete from passkey where id = 'race-1-b'`,
       );
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      await a.query("commit");
-      const outcome = await pending;
-      await b.query(outcome === "ok" ? "commit" : "rollback");
-      return outcome;
-    } finally {
-      a.release();
-      b.release();
-    }
-  }
+      expect(outcome).toBe("refused");
+      expect(await remaining("race-1")).toBe(1);
+    });
 
-  it("refuses the second of two overlapping deletes of the last two passkeys", async () => {
-    await seed("race-1", ["race-1-a", "race-1-b"]);
-    const outcome = await overlap(
-      `delete from passkey where id = 'race-1-a'`,
-      `delete from passkey where id = 'race-1-b'`,
-    );
-    expect(outcome).toBe("refused");
-    expect(await remaining("race-1")).toBe(1);
-  });
+    it("refuses removing the password while the last passkey is being deleted", async () => {
+      await seed("race-2", ["race-2-a"], true);
+      const outcome = await overlap(
+        `delete from passkey where id = 'race-2-a'`,
+        `delete from account where user_id = 'race-2'`,
+      );
+      expect(outcome).toBe("refused");
+      expect(await remaining("race-2")).toBe(0);
+      expect(
+        await server.db.select().from(account).where(eq(account.userId, "race-2")),
+      ).toHaveLength(1);
+    });
 
-  it("refuses removing the password while the last passkey is being deleted", async () => {
-    await seed("race-2", ["race-2-a"], true);
-    const outcome = await overlap(
-      `delete from passkey where id = 'race-2-a'`,
-      `delete from account where user_id = 'race-2'`,
-    );
-    expect(outcome).toBe("refused");
-    expect(await remaining("race-2")).toBe(0);
-    expect(await server.db.select().from(account).where(eq(account.userId, "race-2"))).toHaveLength(
-      1,
-    );
-  });
+    it("lets exactly one of two simultaneous deletes succeed", async () => {
+      for (let round = 0; round < 10; round++) {
+        const id = `burst-${round}`;
+        await seed(id, [`${id}-a`, `${id}-b`]);
+        const outcome = await settle([
+          server.db.delete(passkey).where(eq(passkey.id, `${id}-a`)),
+          server.db.delete(passkey).where(eq(passkey.id, `${id}-b`)),
+        ]);
+        expect(outcome).toEqual({ ok: 1, refused: 1 });
+        expect(await remaining(id)).toBe(1);
+      }
+    });
 
-  it("lets exactly one of two simultaneous deletes succeed", async () => {
-    for (let round = 0; round < 10; round++) {
-      const id = `burst-${round}`;
-      await seed(id, [`${id}-a`, `${id}-b`]);
+    it("does not block deletes for different users", async () => {
+      await seed("solo-1", ["s1a", "s1b"]);
+      await seed("solo-2", ["s2a", "s2b"]);
       const outcome = await settle([
-        server.db.delete(passkey).where(eq(passkey.id, `${id}-a`)),
-        server.db.delete(passkey).where(eq(passkey.id, `${id}-b`)),
+        server.db.delete(passkey).where(eq(passkey.id, "s1a")),
+        server.db.delete(passkey).where(eq(passkey.id, "s2a")),
       ]);
-      expect(outcome).toEqual({ ok: 1, refused: 1 });
-      expect(await remaining(id)).toBe(1);
-    }
-  });
-
-  it("does not block deletes for different users", async () => {
-    await seed("solo-1", ["s1a", "s1b"]);
-    await seed("solo-2", ["s2a", "s2b"]);
-    const outcome = await settle([
-      server.db.delete(passkey).where(eq(passkey.id, "s1a")),
-      server.db.delete(passkey).where(eq(passkey.id, "s2a")),
-    ]);
-    expect(outcome).toEqual({ ok: 2, refused: 0 });
-  });
-});
+      expect(outcome).toEqual({ ok: 2, refused: 0 });
+    });
+  },
+);
