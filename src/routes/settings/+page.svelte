@@ -1,5 +1,25 @@
 <script lang="ts">
+  import { invalidateAll } from "$app/navigation";
+  import { authClient } from "#lib/auth-client.js";
+  import { requireData, type PasskeyClient, type PasskeyRow } from "#lib/passkeys.js";
+  import PasskeySettings from "./PasskeySettings.svelte";
   import SettingsSection from "./SettingsSection.svelte";
+
+  type Props = {
+    data: { passkeys: PasskeyRow[] };
+    client?: PasskeyClient;
+  };
+
+  const defaultClient: PasskeyClient = {
+    add: async (name) =>
+      requireData(await authClient.passkey.addPasskey({ name }), "Could not add the passkey"),
+    rename: async (id, name) =>
+      requireData(await authClient.passkey.updatePasskey({ id, name }), "Could not rename the passkey"),
+    remove: async (id) =>
+      requireData(await authClient.passkey.deletePasskey({ id }), "Could not remove the passkey"),
+  };
+
+  let { data, client = defaultClient }: Props = $props();
 
   const sections = [
     { id: "appearance", title: "Appearance" },
@@ -18,9 +38,10 @@
 </nav>
 
 <div class="sections">
-  {#each sections as section (section.id)}
-    <SettingsSection id={section.id} title={section.title} />
-  {/each}
+  <SettingsSection id="appearance" title="Appearance" />
+  <SettingsSection id="passkeys" title="Passkeys">
+    <PasskeySettings passkeys={data.passkeys} {client} refresh={() => invalidateAll()} />
+  </SettingsSection>
 </div>
 
 <style>

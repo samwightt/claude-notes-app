@@ -8,7 +8,7 @@ export async function resetUsers() {
 export async function addAuthenticator(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: {
       protocol: "ctap2",
       transport: "internal",
@@ -18,6 +18,17 @@ export async function addAuthenticator(page: Page) {
       automaticPresenceSimulation: true,
     },
   });
+  return { cdp, authenticatorId };
+}
+
+export async function replaceAuthenticator(
+  page: Page,
+  previous: Awaited<ReturnType<typeof addAuthenticator>>,
+) {
+  await previous.cdp.send("WebAuthn.removeVirtualAuthenticator", {
+    authenticatorId: previous.authenticatorId,
+  });
+  return addAuthenticator(page);
 }
 
 export async function createAccount(page: Page, name: string, path = "/setup") {

@@ -2,6 +2,7 @@
   import "../app.css";
   import ShortcutHelp from "#lib/actions/ShortcutHelp.svelte";
   import { handleKeydown, registry } from "#lib/actions/registry.js";
+  import Toaster from "#lib/toast/Toaster.svelte";
   import AppHeader from "#lib/layout/AppHeader.svelte";
   let { children, data } = $props();
 </script>
@@ -13,6 +14,7 @@
   {@render children()}
 </main>
 <ShortcutHelp />
+<Toaster />
 
 <style>
   main {

@@ -219,7 +219,22 @@ describe("afterRegistration", () => {
   it("creates the first user when a session is requested", async () => {
     const { adapter } = await setup();
     const user = await resolveNewUser(adapter, ctx("Sam"));
-    await afterRegistration({ context: { adapter }, body: { createSession: true } }, user, ctx("Sam"));
+    await afterRegistration(
+      { context: { adapter }, body: { createSession: true } },
+      user,
+      ctx("Sam"),
+    );
+    expect(await userCount(adapter)).toBe(1);
+  });
+});
+
+describe("afterRegistration for existing users", () => {
+  it("lets a signed-in user add a passkey without creating a session", async () => {
+    const { adapter } = await setup();
+    const sam = await register(adapter, "Sam");
+    await expect(
+      afterRegistration({ context: { adapter }, body: {} }, sam, undefined),
+    ).resolves.toBeUndefined();
     expect(await userCount(adapter)).toBe(1);
   });
 });

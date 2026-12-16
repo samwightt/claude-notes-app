@@ -1,0 +1,58 @@
+import { describe, expect, it, vi } from "vite-plus/test";
+
+const listPasskeys = vi.hoisted(() => vi.fn<(arg: unknown) => Promise<unknown[]>>());
+vi.mock("../../lib/server/auth", () => ({ auth: { api: { listPasskeys } } }));
+
+const { load } = await import("./+page.server");
+
+const run = (user: unknown) =>
+  load({ locals: { user }, request: new Request("http://x/settings") } as never) as Promise<{
+    passkeys: unknown[];
+  }>;
+
+describe("settings load", () => {
+  it("rejects signed-out requests without listing passkeys", async () => {
+    await expect(run(null)).rejects.toMatchObject({ status: 401 });
+    expect(listPasskeys).not.toHaveBeenCalled();
+  });
+
+  it("returns only display fields, oldest first", async () => {
+    listPasskeys.mockResolvedValue([
+      {
+        id: "b",
+        name: "Phone",
+        createdAt: new Date("2026-02-01"),
+        deviceType: "multiDevice",
+        backedUp: true,
+        publicKey: "secret",
+        credentialID: "c",
+      },
+      {
+        id: "a",
+        name: null,
+        createdAt: new Date("2026-01-01"),
+        deviceType: "singleDevice",
+        backedUp: false,
+        publicKey: "secret",
+        credentialID: "d",
+      },
+    ]);
+    const { passkeys } = await run({ id: "u1" });
+    expect(passkeys).toEqual([
+      {
+        id: "a",
+        name: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        deviceType: "singleDevice",
+        backedUp: false,
+      },
+      {
+        id: "b",
+        name: "Phone",
+        createdAt: "2026-02-01T00:00:00.000Z",
+        deviceType: "multiDevice",
+        backedUp: true,
+      },
+    ]);
+  });
+});
