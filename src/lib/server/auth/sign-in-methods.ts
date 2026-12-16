@@ -34,9 +34,11 @@ export async function assertCanRemovePasskey(
   throw new APIError("BAD_REQUEST", { message: lastMethodMessage });
 }
 
+export const LAST_METHOD_SQLSTATE = "MG001";
+
 export function asLastMethodError(error: unknown) {
   const code = (error as { cause?: { code?: string }; code?: string } | null) ?? {};
-  if (code.cause?.code === "23514" || code.code === "23514") {
+  if (code.cause?.code === LAST_METHOD_SQLSTATE || code.code === LAST_METHOD_SQLSTATE) {
     return new APIError("BAD_REQUEST", { message: lastMethodMessage });
   }
   return error;
