@@ -1,14 +1,17 @@
-import { error } from "@sveltejs/kit";
-import { requireUser } from "../../../lib/server/authz";
+import { error, fail } from "@sveltejs/kit";
+import { message, superValidate } from "sveltekit-superforms";
+import { valibot } from "sveltekit-superforms/adapters";
+import { authz, requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
 import { library } from "../../../lib/server/library";
 import { noteName } from "../../../lib/notes/excerpt";
 import { linkHost } from "../../../lib/link-url";
 import { PAGE_SIZE } from "../../../lib/grid/pagination";
-import type { PageServerLoad } from "./$types";
+import { addTagSchema, removeTagSchema } from "../../../lib/detail/tag-schemas";
+import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, params }) => {
-  const { items } = library(db, requireUser(locals.user).id);
+  const { items, tags } = library(db, requireUser(locals.user).id);
   const item = await items.find(params.id);
   if (
     (item?.kind !== "image" && item?.kind !== "note" && item?.kind !== "link") ||
@@ -71,9 +74,40 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       cameraMake: item.cameraMake,
       cameraModel: item.cameraModel,
     },
+    tags: await tags.forItem(item.id),
+    knownTags: (await tags.list()).map((tag) => tag.name),
+    addTagForm: await superValidate(valibot(addTagSchema)),
     newerId,
     olderId,
     strip,
     boardPage,
   };
+};
+
+async function editableLibrary(locals: App.Locals, id: string) {
+  const user = requireUser(locals.user);
+  const lib = library(db, user.id);
+  const item = await lib.items.find(id);
+  if (item?.kind !== "image") error(404, "Image not found");
+  if (!(await authz(db).canEdit(user, { type: "item", userId: item.userId }))) {
+    error(403, "You cannot edit this image.");
+  }
+  return lib;
+}
+
+export const actions: Actions = {
+  addTag: async ({ request, locals, params }) => {
+    const { tags } = await editableLibrary(locals, params.id);
+    const form = await superValidate(request, valibot(addTagSchema));
+    if (!form.valid) return fail(400, { form });
+    await tags.addToItem(params.id, form.data.name);
+    return message(form, "Added");
+  },
+  removeTag: async ({ request, locals, params }) => {
+    const { tags } = await editableLibrary(locals, params.id);
+    const form = await superValidate(request, valibot(removeTagSchema));
+    if (!form.valid) return fail(400, { form });
+    await tags.removeFromItem(params.id, form.data.tagId);
+    return message(form, "Removed");
+  },
 };

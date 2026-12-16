@@ -465,3 +465,68 @@ describe("library trash", () => {
     expect(await alice.items.listTrashed()).toEqual([]);
   });
 });
+
+describe("library item tags", () => {
+  it("adds a tag once, matching names case-insensitively and trimmed", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image" });
+    const first = await alice.tags.addToItem(item.id, "  Memes ");
+    const second = await alice.tags.addToItem(item.id, "memes");
+    expect(second?.id).toBe(first?.id);
+    expect(await alice.tags.forItem(item.id)).toEqual([{ id: first!.id, name: "Memes" }]);
+    expect(await alice.tags.list()).toHaveLength(1);
+  });
+
+  it("reuses an existing tag for another image", async () => {
+    const { alice } = await setup();
+    const a = await alice.items.insert({ kind: "image" });
+    const b = await alice.items.insert({ kind: "image" });
+    await alice.tags.addToItem(a.id, "cats");
+    await alice.tags.addToItem(b.id, "CATS");
+    expect(await alice.tags.list()).toHaveLength(1);
+    expect(await alice.tags.forItem(b.id)).toHaveLength(1);
+  });
+
+  it("ignores blank names", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image" });
+    expect(await alice.tags.addToItem(item.id, "   ")).toBeNull();
+    expect(await alice.tags.list()).toHaveLength(0);
+  });
+
+  it("removes a tag from an image without deleting the tag", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image" });
+    const tag = await alice.tags.addToItem(item.id, "x");
+    expect(await alice.tags.removeFromItem(item.id, tag!.id)).toBe(true);
+    expect(await alice.tags.forItem(item.id)).toEqual([]);
+    expect(await alice.tags.list()).toHaveLength(1);
+    expect(await alice.tags.removeFromItem(item.id, tag!.id)).toBe(false);
+  });
+
+  it("lists tags in name order", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image" });
+    await alice.tags.addToItem(item.id, "b");
+    await alice.tags.addToItem(item.id, "a");
+    expect((await alice.tags.forItem(item.id)).map((t) => t.name)).toEqual(["a", "b"]);
+  });
+
+  it("cannot read or change another user's item tags", async () => {
+    const { alice, bob } = await setup();
+    const item = await alice.items.insert({ kind: "image" });
+    const tag = await alice.tags.addToItem(item.id, "private");
+    expect(await bob.tags.addToItem(item.id, "intruder")).toBeNull();
+    expect(await bob.tags.forItem(item.id)).toEqual([]);
+    expect(await bob.tags.removeFromItem(item.id, tag!.id)).toBe(false);
+    expect(await bob.tags.list()).toHaveLength(0);
+    expect(await alice.tags.forItem(item.id)).toHaveLength(1);
+  });
+
+  it("returns nothing for ids that are not uuids", async () => {
+    const { alice } = await setup();
+    expect(await alice.tags.forItem("nope")).toEqual([]);
+    expect(await alice.tags.addToItem("nope", "x")).toBeNull();
+    expect(await alice.tags.removeFromItem("nope", "nope")).toBe(false);
+  });
+});

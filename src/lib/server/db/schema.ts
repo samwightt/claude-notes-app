@@ -107,6 +107,20 @@ export const tags = pgTable(
   (t) => [unique("tags_user_id_name_unique").on(t.userId, t.name)],
 );
 
+export const itemTags = pgTable(
+  "item_tags",
+  {
+    itemId: uuid()
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    tagId: uuid()
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.tagId] }), index("item_tags_tag_id_idx").on(t.tagId)],
+);
+
 export const itemLinks = pgTable(
   "item_links",
   {

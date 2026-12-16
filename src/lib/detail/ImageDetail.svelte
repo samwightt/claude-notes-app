@@ -2,6 +2,7 @@
   import { formatDate } from "#lib/format-date.js";
   import { goto } from "$app/navigation";
   import DetailHeader from "./DetailHeader.svelte";
+  import TagEditor from "./TagEditor.svelte";
   import type { DetailData } from "./types.js";
   import Filmstrip from "./Filmstrip.svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
@@ -103,7 +104,9 @@
         <dt>Size</dt>
         <dd>{formatBytes(item.sizeBytes)}</dd>
       {/if}
-    </dl></aside>
+    </dl>
+      <TagEditor tags={data.tags} knownTags={data.knownTags} form={data.addTagForm} />
+    </aside>
   </div>
 </section>
 

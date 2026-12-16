@@ -2,6 +2,9 @@ import { page } from "vite-plus/test/browser";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
+import { defaults } from "sveltekit-superforms";
+import { valibot } from "sveltekit-superforms/adapters";
+import { addTagSchema } from "./tag-schemas.js";
 import type { DetailData, DetailItem } from "./types.js";
 import UploadToast from "#lib/upload/UploadToast.svelte";
 import type { UploadEntry } from "#lib/upload/upload-queue.svelte.js";
@@ -13,7 +16,10 @@ const mocks = vi.hoisted(() => ({
   goto: vi.fn<(href: string) => Promise<void>>(),
   setTrashed: vi.fn<(id: string, trashed: boolean) => Promise<boolean>>(),
 }));
-vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
+vi.mock("$app/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("$app/navigation")>()),
+  goto: mocks.goto,
+}));
 vi.mock("#lib/trash/client.js", () => ({ setTrashed: mocks.setTrashed }));
 
 const base: DetailItem = {
@@ -37,6 +43,9 @@ function press(key: string) {
 
 const data = (overrides: Partial<DetailItem> = {}, nav: Partial<DetailData> = {}): DetailData => ({
   item: { ...base, ...overrides },
+  tags: [],
+  knownTags: [],
+  addTagForm: defaults({ name: "" }, valibot(addTagSchema)),
   newerId: "newer",
   olderId: "older",
   strip: ["newer", "me", "older"],
