@@ -96,7 +96,7 @@ async function taggableLibrary(locals: App.Locals, id: string) {
   const user = requireUser(locals.user);
   const lib = library(db, user.id);
   const item = await lib.items.find(id);
-  if (!item || !isBoardKind(item.kind)) error(404, "Item not found");
+  if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
   return lib;
 }
 

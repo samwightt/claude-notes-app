@@ -235,6 +235,26 @@ describe("/items/[id] tag actions", () => {
     expect(await tagsOf("alice", ids[5])).toEqual([onImage]);
   });
 
+  it("404s for a trashed note instead of claiming the tag was added", async () => {
+    const [{ id: gone }] = await db
+      .insert(items)
+      .values({ userId: "alice", kind: "note", body: "bin", deletedAt: new Date() })
+      .returning({ id: items.id });
+    await expect(act("addTag", "alice", gone, { name: "x" })).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it("leaves another user's tags alone when tagging a note", async () => {
+    await act("addTag", "alice", note, { name: "mine-only" });
+    const bobData = (await run("bob", bobImage)) as unknown as {
+      tags: unknown[];
+      knownTags: string[];
+    };
+    expect(bobData.tags).toEqual([]);
+    expect(bobData.knownTags).not.toContain("mine-only");
+  });
+
   it("denies another user's note and a missing item", async () => {
     await expect(act("addTag", "bob", note, { name: "x" })).rejects.toMatchObject({
       status: 404,
