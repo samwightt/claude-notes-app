@@ -51,7 +51,9 @@ describe("TrashList", () => {
   });
 
   it("sizes its buttons for touch only with a coarse pointer", async () => {
-    render(TrashList, { images: [{ id: "a", name: "a.png", daysLeft: 12 }] });
+    render(TrashList, {
+      items: [{ id: "a", kind: "image", name: "a.png", excerpt: null, daysLeft: 12 }],
+    });
     const button = page.getByRole("button", { name: "Restore a.png" }).element();
     await emulatePointer("fine");
     expect(button.getBoundingClientRect().height).toBeLessThan(touchTarget());
