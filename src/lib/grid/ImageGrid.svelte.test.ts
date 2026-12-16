@@ -554,6 +554,22 @@ describe("ImageGrid table view", () => {
     await expect.element(page.getByText("Group", { exact: true })).toBeVisible();
   });
 
+  it("puts the group's stacked shadow on the thumbnail, not on the row text", async () => {
+    await page.viewport(1000, 700);
+    render(ImageGrid, {
+      items: [{ id: "g", kind: "set" as const, name: "Trip", count: 3, coverId: "a" }],
+      page: 1,
+      pages: 1,
+      view: "table",
+    });
+    const li = document.querySelector("li")!;
+    const row = document.querySelector("a.set")!;
+    const thumb = document.querySelector(".thumb:not(.head .thumb)")!;
+    expect(getComputedStyle(li).filter).toBe("none");
+    expect(getComputedStyle(row).filter).toBe("none");
+    expect(getComputedStyle(thumb).filter).toContain("drop-shadow");
+  });
+
   it("hides kind and date on narrow screens", async () => {
     render(ImageGrid, { items: rows, page: 1, pages: 1, view: "table" });
     await expect.element(page.getByText("Image", { exact: true })).not.toBeVisible();
@@ -568,6 +584,16 @@ describe("ImageGrid table view", () => {
     });
     await expect.element(page.getByText("example.com", { exact: true })).toBeVisible();
     await expect.element(page.getByText("Untitled image")).toBeVisible();
+  });
+
+  it("keeps the group's stacked shadow on the tile in the grid view", async () => {
+    render(ImageGrid, {
+      items: [{ id: "g", kind: "set" as const, name: "Trip", count: 3, coverId: "a" }],
+      page: 1,
+      pages: 1,
+    });
+    expect(getComputedStyle(document.querySelector("li")!).filter).toBe("none");
+    expect(getComputedStyle(document.querySelector("a.set")!).filter).toContain("drop-shadow");
   });
 
   it("renders tiles, not rows, in the grid view", async () => {

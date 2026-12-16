@@ -39,6 +39,13 @@
       enabled: () => signedIn,
     },
     {
+      id: "nav.on-this-day",
+      label: "Go to On this day",
+      keys: ["y"],
+      run: () => navigate("/on-this-day"),
+      enabled: () => signedIn,
+    },
+    {
       id: "nav.invites",
       label: "Invite a user",
       keys: ["i"],
@@ -53,6 +60,7 @@
   {#if signedIn}
     <SearchBox {query} navigate={(href) => navigate(href)} />
     <nav aria-label="Main">
+      <a href="/on-this-day">On this day</a>
       <a href="/trash">Trash</a>
       <NotificationBell />
     </nav>

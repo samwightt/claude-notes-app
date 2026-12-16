@@ -3,7 +3,7 @@
   import "../app.css";
   import { page } from "$app/state";
   import ShortcutHelp from "#lib/actions/ShortcutHelp.svelte";
-  import { handleKeydown, registry } from "#lib/actions/registry.js";
+  import { handleKeydown, handlePaste, registry } from "#lib/actions/registry.js";
   import Toaster from "#lib/toast/Toaster.svelte";
   import ToastStack from "#lib/toast/ToastStack.svelte";
   import AppHeader from "#lib/layout/AppHeader.svelte";
@@ -17,13 +17,18 @@
   });
 </script>
 
-<svelte:window onkeydown={(event) => handleKeydown(registry, event)} />
-
-<AppHeader
-  signedIn={data.signedIn}
-  account={data.account}
-  query={page.url.pathname === "/" ? (page.url.searchParams.get("q") ?? "").trim() : ""}
+<svelte:window
+  onkeydown={(event) => handleKeydown(registry, event)}
+  onpaste={(event) => handlePaste(registry, event)}
 />
+
+{#if data.signedIn}
+  <AppHeader
+    signedIn={data.signedIn}
+    account={data.account}
+    query={page.url.pathname === "/" ? (page.url.searchParams.get("q") ?? "").trim() : ""}
+  />
+{/if}
 <main>
   {@render children()}
 </main>

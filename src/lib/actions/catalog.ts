@@ -81,6 +81,7 @@ export const actionCatalog: CatalogAction[] = [
   { id: "nav.settings", label: "Go to settings", keys: [","] },
   { id: "nav.trash", label: "Go to trash", keys: ["T"] },
   { id: "nav.invites", label: "Invite a user", keys: ["i"] },
+  { id: "nav.on-this-day", label: "Go to On this day", keys: ["y"] },
   { id: "grid.left", label: "Move left (newer page at the first item)", keys: arrowAndVim.left },
   { id: "grid.right", label: "Move right (older page at the last item)", keys: arrowAndVim.right },
   { id: "grid.up", label: "Move up a row (newer page from the top row)", keys: arrowAndVim.up },

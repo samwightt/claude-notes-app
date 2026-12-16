@@ -1,9 +1,9 @@
 import { page, userEvent } from "vite-plus/test/browser";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { openPanel } from "#lib/capture/open-panel.svelte.js";
 import type { SaveResult } from "#lib/http/save-result.js";
-import { registry } from "#lib/actions/registry.js";
+import { handlePaste, registry } from "#lib/actions/registry.js";
 import AddLink from "./AddLink.svelte";
 
 type Save = (url: string) => Promise<SaveResult>;
@@ -16,8 +16,26 @@ function setup(save = saved()) {
   return { save, toasts, onsaved };
 }
 
+const pasteListener = (event: ClipboardEvent) => handlePaste(registry, event);
+
+function paste(text: string, target: EventTarget = document.body) {
+  const data = new DataTransfer();
+  data.setData("text/plain", text);
+  const event = new ClipboardEvent("paste", {
+    clipboardData: data,
+    bubbles: true,
+    cancelable: true,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
 describe("AddLink", () => {
-  afterEach(() => (openPanel.current = null));
+  beforeEach(() => window.addEventListener("paste", pasteListener));
+  afterEach(() => {
+    openPanel.current = null;
+    window.removeEventListener("paste", pasteListener);
+  });
 
   it("registers a labelled Add a link action", async () => {
     setup();
@@ -82,5 +100,61 @@ describe("AddLink", () => {
     (document.activeElement as HTMLElement).blur();
     await button.click();
     await expect.element(input).toHaveFocus();
+  });
+
+  describe("pasting", () => {
+    it("opens the panel prefilled with the pasted URL and saves nothing yet", async () => {
+      const { save } = setup();
+      const event = paste(" https://example.com/pasted \n");
+      expect(event.defaultPrevented).toBe(true);
+      const input = page.getByRole("textbox", { name: "Link" });
+      await expect.element(input).toHaveValue("https://example.com/pasted");
+      await expect.element(input).toHaveFocus();
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it("saves with Enter and refreshes the board", async () => {
+      const { save, toasts, onsaved } = setup();
+      paste("https://example.com/pasted");
+      await expect.element(page.getByRole("textbox", { name: "Link" })).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(save).toHaveBeenCalledWith("https://example.com/pasted"));
+      await vi.waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Link saved"));
+      expect(onsaved).toHaveBeenCalled();
+    });
+
+    it("lets the user edit the URL before saving and cancel with Escape", async () => {
+      const { save } = setup();
+      paste("https://example.com/pasted");
+      const input = page.getByRole("textbox", { name: "Link" });
+      await userEvent.fill(input, "https://example.com/edited");
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(save).toHaveBeenCalledWith("https://example.com/edited"));
+      paste("https://example.com/other");
+      await expect.element(page.getByRole("textbox", { name: "Link" })).toBeVisible();
+      registry.dispatch("Escape");
+      await expect.element(page.getByRole("textbox", { name: "Link" })).not.toBeInTheDocument();
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not replace a URL the user is editing", async () => {
+      setup();
+      paste("https://example.com/first");
+      const input = page.getByRole("textbox", { name: "Link" });
+      await userEvent.fill(input, "https://example.com/edited");
+      (document.activeElement as HTMLElement).blur();
+      expect(paste("https://example.com/second").defaultPrevented).toBe(false);
+      await expect.element(input).toHaveValue("https://example.com/edited");
+    });
+
+    it("ignores prose, text fields and non-URL pastes", async () => {
+      setup();
+      expect(paste("read https://example.com later").defaultPrevented).toBe(false);
+      const typing = document.createElement("input");
+      document.body.append(typing);
+      expect(paste("https://example.com", typing).defaultPrevented).toBe(false);
+      typing.remove();
+      expect(page.getByRole("textbox", { name: "Link" }).elements()).toHaveLength(0);
+    });
   });
 });

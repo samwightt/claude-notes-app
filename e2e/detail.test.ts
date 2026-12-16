@@ -96,6 +96,11 @@ test("steps through a group from its detail view and keeps the position in the U
   await expect(page.getByText("3 of 3")).toBeVisible();
   await expect(page.getByRole("button", { name: "Next →" })).toBeDisabled();
 
+  const tags = page.getByRole("region", { name: "Tags" });
+  await tags.getByLabel("Add a tag").fill("Roadtrip");
+  await tags.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(tags.getByText("Roadtrip", { exact: true })).toBeVisible();
+
   await page.goBack();
   await expect(page.getByText("2 of 3")).toBeVisible();
   await page.keyboard.press("h");
