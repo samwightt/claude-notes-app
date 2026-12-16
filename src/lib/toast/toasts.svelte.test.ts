@@ -165,6 +165,15 @@ describe("toasts", () => {
       expect(run).toHaveBeenCalledOnce();
     });
 
+    it("keeps the liveness check given with a noted entry", () => {
+      const toasts = createToasts();
+      let showing = true;
+      toasts.note("error", "Upload failed", undefined, () => showing);
+      expect(toasts.history[0].live?.()).toBe(true);
+      showing = false;
+      expect(toasts.history[0].live?.()).toBe(false);
+    });
+
     it("tracks unread errors until marked read", () => {
       vi.useFakeTimers();
       const toasts = createToasts();
