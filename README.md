@@ -1,6 +1,6 @@
-# notes-app
+# Magpie
 
-Working name. A private, self-hosted save-anything app (MyMind alternative).
+A private, self-hosted save-anything app (MyMind alternative).
 
 ## Stack
 SvelteKit + Tailwind, Drizzle (1.0 RC) on ParadeDB, RustFS for S3 storage, graphile-worker for jobs, oxlint, Playwright. Versions via mise, packages via pnpm.
