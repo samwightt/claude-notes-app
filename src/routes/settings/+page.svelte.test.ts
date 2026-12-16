@@ -90,4 +90,11 @@ describe("settings page", () => {
     });
     await expect.element(page.getByRole("button", { name: "Remove 1Password" })).toBeEnabled();
   });
+
+  it("links to the background job status page", async () => {
+    render(SettingsPage, { data: { themeForm, passkeys, password, activity: [] } as never });
+    await expect
+      .element(page.getByRole("link", { name: "Background job status" }))
+      .toHaveAttribute("href", "/settings/status");
+  });
 });

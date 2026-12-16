@@ -211,7 +211,7 @@
           {#if item.kind === "note"}
             <span class="excerpt">{item.excerpt}</span>
           {:else}
-            <Thumbnail id={item.id} retry={items} />
+            <Thumbnail id={item.id} retry={items} failed={item.thumbnailFailed ?? false} />
           {/if}
         </a>
       {/if}
@@ -308,8 +308,12 @@
     transition: border-color var(--duration-fast) var(--ease);
   }
 
+  a:hover :global(img) {
+    filter: brightness(var(--tile-hover-brightness));
+  }
+
   a:focus-visible {
     outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
+    outline-offset: 2px;
   }
 </style>

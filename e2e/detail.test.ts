@@ -29,3 +29,25 @@ test("opens an image from the board, steps through neighbours and goes back", as
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("adds and removes tags on an image", async ({ page }) => {
+  await addAuthenticator(page);
+  await createAccount(page, "Sam");
+  await seedImages(2);
+  await page.route("**/items/*/thumbnail", (route) => route.fulfill({ status: 404 }));
+  await page.route("**/items/*/display", (route) => route.fulfill({ status: 404 }));
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "img-2.png" }).click();
+  const tags = page.getByRole("region", { name: "Tags" });
+  await tags.getByLabel("Add a tag").fill("Memes");
+  await tags.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(tags.getByText("Memes", { exact: true })).toBeVisible();
+
+  await tags.getByLabel("Add a tag").fill("memes");
+  await tags.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(tags.getByText("Memes", { exact: true })).toHaveCount(1);
+
+  await tags.getByRole("button", { name: "Remove tag Memes" }).click();
+  await expect(tags.getByText("No tags yet.")).toBeVisible();
+});

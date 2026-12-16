@@ -7,6 +7,7 @@ const row = (overrides: Partial<BoardRow>): BoardRow => ({
   title: null,
   body: null,
   originalName: null,
+  thumbnailError: null,
   url: null,
   siteName: null,
   fetchStatus: null,
@@ -21,7 +22,9 @@ describe("toBoardItem", () => {
       id: "r1",
       kind: "image",
       name: "cat.png",
+      thumbnailFailed: false,
     });
+    expect(toBoardItem(row({ thumbnailError: "bad" }))).toMatchObject({ thumbnailFailed: true });
     expect(toBoardItem(row({ title: "Cat", originalName: "cat.png" }))).toMatchObject({
       name: "Cat",
     });
