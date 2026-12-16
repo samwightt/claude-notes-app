@@ -3,11 +3,12 @@
   import { useCapturePanel } from "./use-capture-panel.svelte.js";
   import { openPanel } from "./open-panel.svelte.js";
 
-  let { onclose }: { onclose?: () => void } = $props();
+  let { onshow, onclose }: { onshow?: () => void; onclose?: () => void } = $props();
   const panel = useCapturePanel({
     id: "note",
     open: { actionId: "fixture.open", label: "Open the fixture", key: "f" },
     cancel: { actionId: "fixture.cancel", label: "Close the fixture" },
+    onshow: () => onshow?.(),
     onclose: () => onclose?.(),
   });
   const other = () => (openPanel.current = "link");

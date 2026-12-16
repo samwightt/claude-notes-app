@@ -6,14 +6,14 @@ describe("attachAction", () => {
     const destroy = vi.fn<() => void>();
     const action = vi.fn<(el: HTMLElement) => { destroy: () => void }>(() => ({ destroy }));
     const element = {} as HTMLElement;
-    const cleanup = attachAction(action)(element) as () => void;
+    const cleanup = attachAction(action)(element);
     expect(action).toHaveBeenCalledWith(element);
     cleanup();
     expect(destroy).toHaveBeenCalledOnce();
   });
 
   it("tolerates actions that return nothing", () => {
-    const cleanup = attachAction(() => {})({} as HTMLElement) as () => void;
+    const cleanup = attachAction(() => {})({} as HTMLElement);
     expect(() => cleanup()).not.toThrow();
   });
 });

@@ -1,14 +1,19 @@
-import { tick } from "svelte";
+import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { useActions } from "#lib/actions/use-actions.svelte.js";
 import { openPanel, type PanelId } from "./open-panel.svelte.js";
 
 export type CapturePanel = ReturnType<typeof useCapturePanel>;
 
-function remember(set: (element: HTMLElement | undefined) => void): Attachment<HTMLElement> {
+function remember<T extends HTMLElement>(
+  get: () => T | undefined,
+  set: (element: T | undefined) => void,
+): Attachment<T> {
   return (element) => {
     set(element);
-    return () => set(undefined);
+    return () => {
+      if (get() === element) set(undefined);
+    };
   };
 }
 
@@ -32,10 +37,16 @@ export function useCapturePanel(options: {
 
   async function close() {
     openPanel.current = null;
-    options.onclose?.();
     await tick();
     opener?.focus();
   }
+
+  let wasOpen = false;
+  $effect(() => {
+    const now = isOpen();
+    if (wasOpen && !now) untrack(() => options.onclose?.());
+    wasOpen = now;
+  });
 
   useActions(() => [
     {
@@ -62,7 +73,13 @@ export function useCapturePanel(options: {
     },
     show,
     close,
-    opener: remember((element) => (opener = element)) as Attachment<HTMLButtonElement>,
-    field: remember((element) => (field = element)) as Attachment<HTMLElement>,
+    opener: remember<HTMLButtonElement>(
+      () => opener as HTMLButtonElement | undefined,
+      (element) => (opener = element),
+    ),
+    field: remember<HTMLElement>(
+      () => field,
+      (element) => (field = element),
+    ),
   };
 }
