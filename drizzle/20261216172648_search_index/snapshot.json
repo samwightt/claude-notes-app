@@ -1,0 +1,141 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4cfec558-6664-4de7-b0a5-a45dc7da87f1",
+  "prevIds": [
+    "3ee27c77-aebd-4e88-99b6-1f2043931bdc",
+    "44468db3-6646-4fea-8513-588e4d15d6d3",
+    "2199cae7-3f4e-428e-aa2d-ce40f76eb2b3"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "items",
+        "items_search_vector_idx"
+      ],
+      "writes": [
+        "s|idx|public.items_search_vector_idx",
+        "n|idx|public.items_search_vector_idx",
+        "e|idx|public.items_search_vector_idx",
+        "n|rel|public.items_search_vector_idx"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "items",
+        "items_search_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.items_search_trgm_idx",
+        "n|idx|public.items_search_trgm_idx",
+        "e|idx|public.items_search_trgm_idx",
+        "n|rel|public.items_search_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tags",
+        "tags_name_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.tags_name_trgm_idx",
+        "n|idx|public.tags_name_trgm_idx",
+        "e|idx|public.tags_name_trgm_idx",
+        "n|rel|public.tags_name_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tags",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_search_vector_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "to_tsvector('simple', (coalesce(\"title\", '') || ' ' || coalesce(\"body\", '')))",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_search_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "(coalesce(\"title\", '') || ' ' || coalesce(\"body\", '')) gin_trgm_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tags",
+        "name": "tags_name_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "\"name\" gin_trgm_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

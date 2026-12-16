@@ -5,7 +5,8 @@ import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
 import { loadGroupView } from "../../../lib/server/group-view";
 import { toDetailItem } from "../../../lib/server/items/detail-item";
-import { isBoardKind, library } from "../../../lib/server/library";
+import { isLibraryKind, library } from "../../../lib/server/library";
+import { assertCanUseTag, QuotaError } from "#lib/server/quota.js";
 import { noteName } from "../../../lib/notes/excerpt";
 import { linkHost } from "../../../lib/link-url";
 import { PAGE_SIZE } from "../../../lib/grid/pagination";
@@ -21,16 +22,17 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     if (!group) error(404, "Item not found");
     return group;
   }
-  if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
-  const { newerId, olderId, index } = await items.neighbours(item.id);
+  if (!item || !isLibraryKind(item.kind) || item.deletedAt) error(404, "Item not found");
+  const { newerId, olderId, index, total } = await items.neighbours(item.id);
   const boardPage = Math.floor(index / PAGE_SIZE) + 1;
   const shared = {
     tags: await tags.forItem(item.id),
-    knownTags: (await tags.list()).map((tag) => tag.name),
+    knownTags: await tags.suggestions(),
     addTagForm: await superValidate(valibot(addTagSchema)),
     newerId,
     olderId,
     boardPage,
+    position: { current: index + 1, total },
   };
   if (item.kind === "link") {
     return {
@@ -85,7 +87,7 @@ async function taggableLibrary(locals: App.Locals, id: string) {
   const user = requireUser(locals.user);
   const lib = library(db, user.id);
   const item = await lib.items.find(id);
-  if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
+  if (!item || !isLibraryKind(item.kind) || item.deletedAt) error(404, "Item not found");
   return lib;
 }
 
@@ -94,6 +96,12 @@ export const actions: Actions = {
     const { tags } = await taggableLibrary(locals, params.id);
     const form = await superValidate(request, valibot(addTagSchema));
     if (!form.valid) return fail(400, { form });
+    try {
+      await assertCanUseTag(db, locals.user!.id, form.data.name);
+    } catch (e) {
+      if (e instanceof QuotaError) return message(form, e.message, { status: e.status });
+      throw e;
+    }
     await tags.addToItem(params.id, form.data.name);
     return message(form, "Added");
   },

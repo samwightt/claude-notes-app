@@ -4,7 +4,7 @@
 
   type Activity = {
     id: string;
-    method: "passkey" | "password";
+    method: "passkey" | "password" | "link";
     success: boolean;
     device: string;
     createdAt: Date;
@@ -12,7 +12,7 @@
 
   let { activity }: { activity: Activity[] } = $props();
 
-  const methodLabel = { passkey: "Passkey", password: "Password" };
+  const methodLabel = { passkey: "Passkey", password: "Password", link: "One-time link" };
 </script>
 
 <form method="POST" action="?/signOutEverywhere" use:enhance>

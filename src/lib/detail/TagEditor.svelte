@@ -6,6 +6,7 @@
   import type { SuperValidated } from "sveltekit-superforms";
   import { tagHref } from "#lib/grid/tag-filter.js";
   import { addTagSchema } from "./tag-schemas.js";
+  import TagNameField from "./TagNameField.svelte";
   import type { DetailTag } from "./types.js";
 
   type Props = {
@@ -34,7 +35,7 @@
 </script>
 
 <section aria-label="Tags">
-  <h3>Tags</h3>
+  <h3 class="field-label">Tags</h3>
   {#if tags.length}
     <ul>
       {#each tags as tag (tag.id)}
@@ -48,21 +49,16 @@
       {/each}
     </ul>
   {:else}
-    <p class="empty">No tags yet.</p>
+    <p class="empty-state">No tags yet.</p>
   {/if}
   <form class="add" method="POST" action="?/addTag" use:enhance>
-    <input
-      bind:this={field}
-      name="name"
-      aria-label="Add a tag"
-      placeholder="Add a tag"
-      list="known-tags"
-      autocomplete="off"
+    <TagNameField
+      bind:field
       bind:value={$form.name}
+      name="name"
+      label="Add a tag"
+      suggestions={suggestions}
     />
-    <datalist id="known-tags">
-      {#each suggestions as name (name)}<option value={name}></option>{/each}
-    </datalist>
     <button>Add</button>
     {#if $errors.name}<p class="error" role="alert">{$errors.name}</p>{/if}
   </form>
@@ -75,10 +71,6 @@
 
   h3 {
     margin: 0 0 var(--space-1);
-    color: var(--color-text-muted);
-    font-size: var(--font-size);
-    font-weight: normal;
-    text-transform: uppercase;
   }
 
   ul {
@@ -124,9 +116,8 @@
     font-size: var(--font-size-large);
   }
 
-  .empty {
+  .empty-state {
     margin: 0 0 var(--space-2);
-    color: var(--color-text-muted);
   }
 
   .add {
@@ -135,7 +126,7 @@
     gap: var(--space-1);
   }
 
-  input[name="name"] {
+  .add :global(input[name="name"]) {
     flex: 1;
     min-width: 0;
     min-height: var(--touch-target);

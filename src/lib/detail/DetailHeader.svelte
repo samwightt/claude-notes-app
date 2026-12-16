@@ -1,5 +1,8 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { useHints } from "#lib/actions/hints.svelte.js";
+  import type { DetailStep } from "./types.js";
+
   let {
     name,
     noun,
@@ -7,54 +10,76 @@
     olderId,
     boardHref,
     ontrash,
+    position,
+    steps,
+    actions,
   }: {
     name: string;
     noun: string;
-    newerId: string | null;
-    olderId: string | null;
+    newerId?: string | null;
+    olderId?: string | null;
     boardHref: string;
-    ontrash: () => void;
+    ontrash?: () => void;
+    position?: { current: number; total: number };
+    steps?: { newer: DetailStep; older: DetailStep };
+    actions?: Snippet;
   } = $props();
 
   const hints = useHints();
   const label = $derived(noun.charAt(0).toUpperCase() + noun.slice(1));
+  const newer = $derived<DetailStep>(
+    steps?.newer ?? {
+      href: newerId ? `/items/${newerId}` : null,
+      label: "← Newer",
+      action: "detail.newer",
+      unavailable: `This is the newest ${noun}`,
+    },
+  );
+  const older = $derived<DetailStep>(
+    steps?.older ?? {
+      href: olderId ? `/items/${olderId}` : null,
+      label: "Older →",
+      action: "detail.older",
+      unavailable: `This is the oldest ${noun}`,
+    },
+  );
 </script>
 
+{#snippet step(item: DetailStep)}
+  {#if item.href}
+    <a
+      class="button secondary"
+      href={item.href}
+      title={hints.title(item.action)}
+      aria-keyshortcuts={hints.shortcuts(item.action)}>{item.label}</a
+    >
+  {:else}
+    <button type="button" class="secondary" disabled title={item.unavailable}>{item.label}</button>
+  {/if}
+{/snippet}
+
 <header>
-  <h2>{name}</h2>
+  <div class="title">
+    <h2>{name}</h2>
+    {#if position}<span class="position">{position.current} of {position.total}</span>{/if}
+  </div>
   <nav aria-label={`${label} navigation`}>
-    {#if newerId}
-      <a
-        class="button secondary"
-        href={`/items/${newerId}`}
-        title={hints.title("detail.newer")}
-        aria-keyshortcuts={hints.shortcuts("detail.newer")}>← Newer</a
-      >
-    {:else}
-      <button type="button" class="secondary" disabled title={`This is the newest ${noun}`}
-        >← Newer</button
-      >
-    {/if}
+    {@render step(newer)}
     <a
       class="button secondary"
       href={boardHref}
       title={hints.title("detail.back")}
       aria-keyshortcuts={hints.shortcuts("detail.back")}>Board</a
     >
-    {#if olderId}
-      <a
-        class="button secondary"
-        href={`/items/${olderId}`}
-        title={hints.title("detail.older")}
-        aria-keyshortcuts={hints.shortcuts("detail.older")}>Older →</a
-      >
-    {:else}
-      <button type="button" class="secondary" disabled title={`This is the oldest ${noun}`}
-        >Older →</button
-      >
-    {/if}
+    {@render step(older)}
   </nav>
-  <button type="button" class="danger" onclick={ontrash}>Move to trash</button>
+  <div class="end">
+    {#if actions}
+      {@render actions()}
+    {:else if ontrash}
+      <button type="button" class="danger" onclick={ontrash}>Move to trash</button>
+    {/if}
+  </div>
 </header>
 
 <style>
@@ -75,6 +100,20 @@
     font-size: var(--font-size);
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .position {
+    flex: none;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
     white-space: nowrap;
   }
 
@@ -107,11 +146,11 @@
       grid-template-columns: minmax(0, 1fr) auto;
     }
 
-    h2 {
+    .title {
       grid-area: title;
     }
 
-    .danger {
+    .end {
       grid-area: trash;
     }
 

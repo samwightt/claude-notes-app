@@ -12,6 +12,7 @@
   import SelectionBar from "./SelectionBar.svelte";
   import TileActions from "./TileActions.svelte";
   import { pageHref } from "./pagination.js";
+  import type { BoardView } from "./board-view.js";
   import Thumbnail from "./Thumbnail.svelte";
   import LinkTile from "#lib/links/LinkTile.svelte";
   import type { LinkTileItem } from "#lib/links/tile.js";
@@ -23,8 +24,28 @@
     pages,
     query = "",
     knownTags = [],
-  }: { items: BoardItem[]; page: number; pages: number; query?: string; knownTags?: string[] } =
-    $props();
+    view = "grid",
+  }: {
+    items: BoardItem[];
+    page: number;
+    pages: number;
+    query?: string;
+    knownTags?: string[];
+    view?: BoardView;
+  } = $props();
+
+  const kindLabels = { image: "Image", note: "Note", link: "Link", set: "Group" } as const;
+  const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
+  function title(item: BoardItem) {
+    if (item.kind === "link") return item.title ?? item.host;
+    if (item.kind === "set") return `${item.name} (${item.count})`;
+    return item.name ?? "Untitled image";
+  }
+
+  function created(item: BoardItem) {
+    return item.createdAt ? dateFormat.format(new Date(item.createdAt)) : "";
+  }
 
   const selection = createSelection();
   let tagging = $state(false);
@@ -88,6 +109,10 @@
     return name;
   }
 
+  function groupLabel(item: Extract<BoardItem, { kind: "set" }>) {
+    return `${item.name}, ${item.count} ${item.count === 1 ? "image" : "images"}`;
+  }
+
   let list = $state<HTMLUListElement>();
   let selected = $state(-1);
 
@@ -95,6 +120,8 @@
     void page;
     selected = -1;
   });
+
+  const columns = () => (view === "table" || !list ? 1 : columnCount(list));
 
   function currentIndex() {
     if (!list?.contains(document.activeElement)) return selected;
@@ -138,14 +165,14 @@
     void items;
     untrack(() => {
       if (!landing || !list || items.length === 0) return;
-      select(landingIndex(landing, items.length, columnCount(list)));
+      select(landingIndex(landing, items.length, columns()));
       landing = null;
     });
   });
 
   function move(direction: Direction) {
     if (items.length === 0 || !list) return;
-    const result = step(currentIndex(), direction, columnCount(list), items.length);
+    const result = step(currentIndex(), direction, columns(), items.length);
     if (result.page === "newer") return newer(result.landing);
     if (result.page === "older") return older(result.landing);
     select(result.index);
@@ -212,7 +239,7 @@
       keys: ["Delete"],
       run: () => {
         const image = items[selected];
-        if (image) void trash(targets(image.id));
+        if (image && image.kind !== "set") void trash(targets(image.id));
         else if (selection.size > 0) void trash(selection.ids);
       },
       enabled: () =>
@@ -228,7 +255,7 @@
         if (item) selection.toggle(item.id);
       },
       enabled: () =>
-        selected >= 0 &&
+        (selection.size > 0 || selected >= 0) &&
         (document.activeElement === document.body || !!list?.contains(document.activeElement)),
     },
     {
@@ -304,7 +331,14 @@
   }}
 />
 
-<ul bind:this={list}>
+{#if view === "table"}
+  <div class="head" aria-hidden="true">
+    <span class="thumb"></span><span class="name">Title</span><span class="col-kind">Kind</span><span
+      class="date">Added</span
+    >
+  </div>
+{/if}
+<ul bind:this={list} class:table={view === "table"} aria-label="Library">
   {#each items as item, index (item.id)}
     <li
       class:selected={selection.has(item.id)}
@@ -321,8 +355,12 @@
           aria-label={linkLabel(item)}
           onfocus={() => (selected = index)}
         >
-          <span class="kind" aria-hidden="true">Link</span>
-          <LinkTile {item} />
+          {#if view === "table"}
+            {@render row(item)}
+          {:else}
+            <span class="kind" aria-hidden="true">Link</span>
+            <LinkTile {item} />
+          {/if}
         </a>
         <a
           class="open-original"
@@ -337,30 +375,59 @@
           data-tile
           href={`/items/${item.id}`}
           class:note={item.kind === "note"}
-          aria-label={item.kind === "note" ? undefined : (item.name ?? "Image")}
+          class:set={item.kind === "set"}
+          aria-label={item.kind === "note"
+            ? undefined
+            : item.kind === "set"
+              ? groupLabel(item)
+              : title(item)}
           onfocus={() => (selected = index)}
         >
-          {#if item.kind === "note"}
+          {#if view === "table"}
+            {@render row(item)}
+          {:else if item.kind === "note"}
             <span class="kind">Note</span>
             <span class="note-title">{item.name}</span>
             {#if item.excerpt}<span class="excerpt">{item.excerpt}</span>{/if}
+          {:else if item.kind === "set"}
+            {#if item.coverId}
+              <Thumbnail id={item.coverId} retry={items} failed={item.thumbnailFailed ?? false} />
+            {/if}
+            <span class="count" aria-hidden="true">{item.count}</span>
           {:else}
             <Thumbnail id={item.id} retry={items} failed={item.thumbnailFailed ?? false} />
           {/if}
         </a>
       {/if}
-      <TileActions
-        name={tileName(item)}
-        selected={selection.has(item.id)}
-        groupable={item.kind === "image"}
-        ontoggle={() => selection.toggle(item.id)}
-        ontrash={() => void trash(targets(item.id))}
-        ontag={() => startTagging(item.id)}
-        ongroup={() => groupWith(item.id)}
-      />
+      {#if item.kind !== "set"}
+        <TileActions
+          name={tileName(item)}
+          selected={selection.has(item.id)}
+          groupable={item.kind === "image"}
+          ontoggle={() => selection.toggle(item.id)}
+          ontrash={() => void trash(targets(item.id))}
+          ontag={() => startTagging(item.id)}
+          ongroup={() => groupWith(item.id)}
+        />
+      {/if}
     </li>
   {/each}
 </ul>
+
+{#snippet row(item: BoardItem)}
+  <span class="thumb">
+    {#if item.kind === "image"}
+      <Thumbnail id={item.id} retry={items} failed={item.thumbnailFailed ?? false} />
+    {:else if item.kind === "set" && item.coverId}
+      <Thumbnail id={item.coverId} retry={items} failed={item.thumbnailFailed ?? false} />
+    {:else}
+      <span class="glyph" aria-hidden="true">{item.kind === "note" ? "¶" : item.kind === "set" ? "▤" : "↗"}</span>
+    {/if}
+  </span>
+  <span class="name">{title(item)}</span>
+  <span class="col-kind">{kindLabels[item.kind]}</span>
+  <span class="date">{created(item)}</span>
+{/snippet}
 
 <style>
   ul {
@@ -381,6 +448,114 @@
     border-color: var(--color-accent);
     outline: 2px solid var(--color-accent);
     outline-offset: -2px;
+  }
+
+  ul.table {
+    display: flex;
+    grid-template-columns: none;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+  }
+
+  .head,
+  ul.table a:not(.open-original) {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) 56px 96px;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .head {
+    border-bottom: 1px solid var(--color-border);
+    background: var(--gradient-bar);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+  }
+
+  ul.table a:not(.open-original) {
+    aspect-ratio: auto;
+    min-height: 48px;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  ul.table a.note::after {
+    display: none;
+  }
+
+  ul.table .thumb {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+  }
+
+  .glyph {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-large);
+  }
+
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .col-kind,
+  .date {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    white-space: nowrap;
+  }
+
+  ul.table a:not(.open-original):hover,
+  ul.table a:not(.open-original):focus-visible {
+    background: var(--color-surface-raised);
+  }
+
+  ul.table li > :global(.bar) {
+    top: 0;
+    left: auto;
+    flex-wrap: nowrap;
+    padding: 0 var(--space-2);
+    border-top: 0;
+    border-left: 1px solid var(--color-border);
+    border-radius: 0;
+    background: var(--color-surface-raised);
+  }
+
+  ul.table .open-original {
+    top: 50%;
+    right: calc(96px + var(--space-4));
+    transform: translateY(-50%);
+  }
+
+  @media (max-width: 480px) {
+    .head .col-kind,
+    .head .date,
+    ul.table .col-kind,
+    ul.table .date {
+      display: none;
+    }
+
+    .head,
+    ul.table a:not(.open-original) {
+      grid-template-columns: 48px minmax(0, 1fr);
+    }
+
+    ul.table .open-original {
+      right: var(--space-2);
+    }
   }
 
   a:not(.open-original) {
@@ -483,6 +658,33 @@
       line-clamp: 10;
       -webkit-line-clamp: 10;
     }
+  }
+
+  li:has(a.set) {
+    filter: drop-shadow(var(--space-1) var(--space-1) 0 var(--color-border));
+  }
+
+  a.set {
+    position: relative;
+    box-shadow:
+      var(--shadow-inset),
+      calc(var(--space-1) * -0.5) calc(var(--space-1) * -0.5) 0 var(--color-surface-raised);
+  }
+
+  .count {
+    position: absolute;
+    right: var(--space-1);
+    bottom: var(--space-1);
+    min-width: var(--space-4);
+    padding: 0 var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--font-size-small);
+    font-weight: bold;
+    line-height: 1.5;
+    text-align: center;
   }
 
   a:hover {

@@ -10,6 +10,8 @@ import {
   isNotNull,
   isNull,
   lt,
+  ne,
+  or,
   sql,
   sum,
   type SQL,
@@ -18,25 +20,50 @@ import { isUuid } from "../validation";
 import type { Executor } from "../db/types";
 import { DEFAULT_DENSITY, type Density } from "../../density";
 import { DEFAULT_THEME, type Theme } from "../../theme";
-import { itemEvents, itemTags, items, shortcutOverrides, tags, userSettings } from "../db/schema";
+import { DEFAULT_BOARD_VIEW, type BoardView } from "../../grid/board-view";
+import {
+  itemEvents,
+  itemSearchText,
+  itemTags,
+  items,
+  shortcutOverrides,
+  tagAliases,
+  tags,
+  userSettings,
+} from "../db/schema";
 import { USER_SOURCE, type ItemEventKind } from "../../item-events";
 import type { DateFilter } from "../../grid/date-filter";
+
+export type GroupSummary = { count: number; coverId: string | null; coverFailed: boolean };
 
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewEvent = { kind: ItemEventKind; source: string; message?: string | null };
 type Runner = { execute(query: SQL): Promise<{ rows: unknown[] }> };
+type Transactable = {
+  transaction<T>(run: (tx: Executor) => Promise<T>): Promise<T>;
+};
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
 
-export const trashableKinds = ["image", "note", "link"] as const;
-export const isTrashableKind = (kind: string): kind is (typeof trashableKinds)[number] =>
-  (trashableKinds as readonly string[]).includes(kind);
+const FUZZY_THRESHOLD = "0.4";
+const MAX_SEARCH_TERMS = 8;
 
-export const boardItemKinds = ["image", "note", "link"] as const;
-export const isBoardKind = (kind: string): kind is (typeof boardItemKinds)[number] =>
-  (boardItemKinds as readonly string[]).includes(kind);
+export function searchTerms(query: string) {
+  return [...query.toLowerCase().matchAll(/[\p{L}\p{M}\p{N}]+/gu)]
+    .map((match) => match[0])
+    .slice(0, MAX_SEARCH_TERMS);
+}
 
-const boardKinds = inArray(items.kind, boardItemKinds);
-const trashKinds = inArray(items.kind, trashableKinds);
+export const libraryKinds = ["image", "note", "link"] as const;
+export const isLibraryKind = (kind: string): kind is (typeof libraryKinds)[number] =>
+  (libraryKinds as readonly string[]).includes(kind);
+
+const libraryKind = inArray(items.kind, libraryKinds);
+const liveMemberExists = sql`exists (select 1 from "items" "member" where "member"."groupId" = ${items.id} and "member"."userId" = ${items.userId} and "member"."deletedAt" is null)`;
+const boardCells = and(
+  inArray(items.kind, [...libraryKinds, "set"]),
+  isNull(items.groupId),
+  or(ne(items.kind, "set"), liveMemberExists),
+);
 
 const dateColumns = {
   uploaded: items.createdAt,
@@ -66,6 +93,8 @@ function dateOrder({ field, sort }: DateFilter) {
 export function library(db: Executor, userId: string) {
   if (!userId) throw new Error("A library needs a user id");
   const live = isNull(items.deletedAt);
+  const ownedLive = (...extra: (SQL | undefined)[]) =>
+    and(eq(items.userId, userId), live, ...extra);
   const hasTag = (name: string) =>
     exists(
       db
@@ -76,15 +105,48 @@ export function library(db: Executor, userId: string) {
           and(
             eq(itemTags.itemId, items.id),
             eq(tags.userId, userId),
-            sql`lower(${tags.name}) = lower(${name})`,
+            or(
+              sql`lower(${tags.name}) = lower(${name})`,
+              inArray(
+                tags.id,
+                db
+                  .select({ id: tagAliases.tagId })
+                  .from(tagAliases)
+                  .where(
+                    and(
+                      eq(tagAliases.userId, userId),
+                      sql`lower(${tagAliases.alias}) = lower(${name})`,
+                    ),
+                  ),
+              ),
+            ),
           ),
         ),
     );
-  const boardCondition = (filter?: DateFilter, tag?: string | null) =>
-    and(
-      eq(items.userId, userId),
-      boardKinds,
-      live,
+  const findTag = async (name: string) => {
+    const [direct] = await db
+      .select()
+      .from(tags)
+      .where(and(eq(tags.userId, userId), sql`lower(${tags.name}) = lower(${name})`))
+      .limit(1);
+    if (direct) return direct;
+    const [viaAlias] = await db
+      .select({ tag: tags })
+      .from(tagAliases)
+      .innerJoin(tags, eq(tags.id, tagAliases.tagId))
+      .where(
+        and(
+          eq(tagAliases.userId, userId),
+          eq(tags.userId, userId),
+          sql`lower(${tagAliases.alias}) = lower(${name})`,
+        ),
+      )
+      .limit(1);
+    return viaAlias?.tag ?? null;
+  };
+  const boardCondition = (filter?: DateFilter, tag?: string | null, cells = false) =>
+    ownedLive(
+      cells && !tag ? boardCells : libraryKind,
       ...(filter ? dateConditions(filter) : []),
       ...(tag ? [hasTag(tag)] : []),
     );
@@ -115,7 +177,7 @@ export function library(db: Executor, userId: string) {
     const [row] = await db
       .select({ id: items.id })
       .from(items)
-      .where(and(eq(items.userId, userId), eq(items.id, id), live))
+      .where(ownedLive(eq(items.id, id)))
       .limit(1);
     return Boolean(row);
   };
@@ -157,14 +219,9 @@ export function library(db: Executor, userId: string) {
         return db
           .select()
           .from(items)
-          .where(and(eq(items.userId, userId), live, inArray(items.id, valid)));
+          .where(ownedLive(inArray(items.id, valid)));
       },
-      list: () =>
-        db
-          .select()
-          .from(items)
-          .where(and(eq(items.userId, userId), live))
-          .orderBy(desc(items.createdAt)),
+      list: () => db.select().from(items).where(ownedLive()).orderBy(desc(items.createdAt)),
       findLinksByUrl: (normalizedUrl: string) =>
         db
           .select()
@@ -177,17 +234,83 @@ export function library(db: Executor, userId: string) {
             ),
           )
           .orderBy(desc(items.createdAt), desc(items.id)),
+      async search(query: string, { limit, offset }: { limit: number; offset: number }) {
+        const terms = searchTerms(query);
+        if (terms.length === 0) return { items: [], total: 0 };
+        const text = terms.join(" ");
+        const tsQuery = sql`to_tsquery('simple', ${terms.map((term) => `${term}:*`).join(" & ")})`;
+        const vector = sql`to_tsvector('simple', ${itemSearchText})`;
+        const tagCondition = or(
+          ...terms.flatMap((term) => [
+            sql`lower(${tags.name}) like ${`${term}%`}`,
+            sql`${term} <% ${tags.name}`,
+          ]),
+        );
+        const textMatch = and(
+          ...terms.map((term) =>
+            or(
+              sql`${vector} @@ to_tsquery('simple', ${`${term}:*`})`,
+              sql`${term} <% ${itemSearchText}`,
+            ),
+          ),
+        );
+        const textIds = db
+          .select({ id: items.id })
+          .from(items)
+          .where(and(eq(items.userId, userId), textMatch));
+        const tagIds = db
+          .select({ id: itemTags.itemId })
+          .from(itemTags)
+          .innerJoin(tags, eq(tags.id, itemTags.tagId))
+          .where(and(eq(tags.userId, userId), tagCondition));
+        const where = and(
+          eq(items.userId, userId),
+          libraryKind,
+          live,
+          inArray(items.id, textIds.union(tagIds)),
+        );
+        const tagBoost = exists(
+          db
+            .select({ one: sql`1` })
+            .from(itemTags)
+            .innerJoin(tags, eq(tags.id, itemTags.tagId))
+            .where(and(eq(itemTags.itemId, items.id), eq(tags.userId, userId), tagCondition)),
+        );
+        const score = sql`(ts_rank(${vector}, ${tsQuery}) + word_similarity(${text}, ${itemSearchText}) + case when ${tagBoost} then 0.5 else 0 end)`;
+        return (db as unknown as Transactable).transaction(async (tx) => {
+          const runner = tx as unknown as Runner;
+          const { rows: before } = await runner.execute(
+            sql`select current_setting('pg_trgm.word_similarity_threshold') as value`,
+          );
+          await runner.execute(
+            sql`select set_config('pg_trgm.word_similarity_threshold', ${FUZZY_THRESHOLD}, true)`,
+          );
+          const rows = await tx
+            .select()
+            .from(items)
+            .where(where)
+            .orderBy(desc(score), desc(items.createdAt), desc(items.id))
+            .limit(limit)
+            .offset(offset);
+          const [{ total }] = await tx.select({ total: count() }).from(items).where(where);
+          await runner.execute(
+            sql`select set_config('pg_trgm.word_similarity_threshold', ${(before[0] as { value: string }).value}, true)`,
+          );
+          return { items: rows, total };
+        });
+      },
       async countBoard(filter?: DateFilter, tag?: string | null) {
         const rows = await db
           .select({ kind: items.kind, total: count() })
           .from(items)
-          .where(boardCondition(filter, tag))
+          .where(boardCondition(filter, tag, true))
           .groupBy(items.kind);
         const totalOf = (kind: string) => rows.find((row) => row.kind === kind)?.total ?? 0;
         const images = totalOf("image");
         const notes = totalOf("note");
         const links = totalOf("link");
-        return { images, notes, links, total: images + notes + links };
+        const groups = totalOf("set");
+        return { images, notes, links, groups, total: images + notes + links + groups };
       },
       listBoard: ({
         limit,
@@ -203,20 +326,63 @@ export function library(db: Executor, userId: string) {
         db
           .select()
           .from(items)
-          .where(boardCondition(filter, tag))
+          .where(boardCondition(filter, tag, true))
           .orderBy(...(filter ? dateOrder(filter) : [desc(items.createdAt), desc(items.id)]))
           .limit(limit)
           .offset(offset),
+      async groupSummaries(groupIds: string[]) {
+        const ids = groupIds.filter(isUuid);
+        if (ids.length === 0) return new Map<string, GroupSummary>();
+        const members = and(
+          eq(items.userId, userId),
+          live,
+          eq(items.kind, "image"),
+          inArray(items.groupId, ids),
+        );
+        const counts = await db
+          .select({ groupId: items.groupId, count: count() })
+          .from(items)
+          .where(members)
+          .groupBy(items.groupId);
+        const covers = await db
+          .selectDistinctOn([items.groupId], {
+            groupId: items.groupId,
+            coverId: items.id,
+            thumbnailError: items.thumbnailError,
+          })
+          .from(items)
+          .where(members)
+          .orderBy(items.groupId, asc(items.position), asc(items.createdAt), asc(items.id));
+        return new Map<string, GroupSummary>(
+          counts.map((row) => {
+            const cover = covers.find((c) => c.groupId === row.groupId);
+            return [
+              row.groupId!,
+              {
+                count: row.count,
+                coverId: cover?.coverId ?? null,
+                coverFailed: !!cover?.thumbnailError,
+              },
+            ];
+          }),
+        );
+      },
       async neighbours(id: string) {
         const { anchor, newer, older } = await adjacent(id, boardCondition(), 1);
         const [ahead] = await db
           .select({ total: count() })
           .from(items)
           .where(and(boardCondition(), sql`${keyset} > ${anchor}`));
-        return { newerId: newer[0] ?? null, olderId: older[0] ?? null, index: ahead.total };
+        const [all] = await db.select({ total: count() }).from(items).where(boardCondition());
+        return {
+          newerId: newer[0] ?? null,
+          olderId: older[0] ?? null,
+          index: ahead.total,
+          total: all.total,
+        };
       },
       async imageStrip(id: string, radius = 5) {
-        const images = and(eq(items.userId, userId), eq(items.kind, "image"), live);
+        const images = ownedLive(eq(items.kind, "image"));
         const [current] = await db
           .select({ id: items.id })
           .from(items)
@@ -234,7 +400,7 @@ export function library(db: Executor, userId: string) {
             and(
               eq(items.userId, userId),
               eq(items.id, id),
-              trashKinds,
+              libraryKind,
               live,
               isNull(items.groupId),
             ),
@@ -247,7 +413,7 @@ export function library(db: Executor, userId: string) {
         const rows = await db
           .update(items)
           .set({ body })
-          .where(and(eq(items.userId, userId), eq(items.id, id), eq(items.kind, "note"), live))
+          .where(ownedLive(eq(items.id, id), eq(items.kind, "note")))
           .returning({ id: items.id });
         return rows.length > 0;
       },
@@ -256,7 +422,16 @@ export function library(db: Executor, userId: string) {
         const rows = await db
           .update(items)
           .set(text)
-          .where(and(eq(items.userId, userId), eq(items.id, id), eq(items.kind, "link"), live))
+          .where(ownedLive(eq(items.id, id), eq(items.kind, "link")))
+          .returning({ id: items.id });
+        return rows.length > 0;
+      },
+      async updateImageText(id: string, text: { title: string | null; body: string | null }) {
+        if (!isUuid(id)) return false;
+        const rows = await db
+          .update(items)
+          .set(text)
+          .where(and(eq(items.userId, userId), eq(items.id, id), eq(items.kind, "image"), live))
           .returning({ id: items.id });
         return rows.length > 0;
       },
@@ -266,7 +441,12 @@ export function library(db: Executor, userId: string) {
           .update(items)
           .set({ deletedAt: null })
           .where(
-            and(eq(items.userId, userId), eq(items.id, id), trashKinds, isNotNull(items.deletedAt)),
+            and(
+              eq(items.userId, userId),
+              eq(items.id, id),
+              libraryKind,
+              isNotNull(items.deletedAt),
+            ),
           )
           .returning({ id: items.id });
         return rows.length > 0;
@@ -275,12 +455,12 @@ export function library(db: Executor, userId: string) {
         db
           .select()
           .from(items)
-          .where(and(eq(items.userId, userId), trashKinds, isNotNull(items.deletedAt)))
+          .where(and(eq(items.userId, userId), libraryKind, isNotNull(items.deletedAt)))
           .orderBy(desc(items.deletedAt), desc(items.id)),
       purgeTrashedBefore: (cutoff: Date) =>
         db
           .delete(items)
-          .where(and(eq(items.userId, userId), trashKinds, lt(items.deletedAt, cutoff)))
+          .where(and(eq(items.userId, userId), libraryKind, lt(items.deletedAt, cutoff)))
           .returning(),
       async insert(values: NewItem) {
         const [row] = await db
@@ -300,6 +480,10 @@ export function library(db: Executor, userId: string) {
           .where(and(eq(itemEvents.userId, userId), eq(itemEvents.itemId, itemId)))
           .orderBy(asc(itemEvents.createdAt), asc(itemEvents.id));
       },
+    },
+    async itemCount() {
+      const [row] = await db.select({ total: count() }).from(items).where(eq(items.userId, userId));
+      return row?.total ?? 0;
     },
     async usage() {
       const [row] = await db
@@ -337,6 +521,19 @@ export function library(db: Executor, userId: string) {
           .insert(userSettings)
           .values({ userId, theme })
           .onConflictDoUpdate({ target: userSettings.userId, set: { theme } });
+      },
+      async getBoardView(): Promise<BoardView> {
+        const [row] = await db
+          .select({ boardView: userSettings.boardView })
+          .from(userSettings)
+          .where(eq(userSettings.userId, userId));
+        return row?.boardView ?? DEFAULT_BOARD_VIEW;
+      },
+      async setBoardView(boardView: BoardView) {
+        await db
+          .insert(userSettings)
+          .values({ userId, boardView })
+          .onConflictDoUpdate({ target: userSettings.userId, set: { boardView } });
       },
       async getDensity(): Promise<Density> {
         const [row] = await db
@@ -384,14 +581,67 @@ export function library(db: Executor, userId: string) {
       owned: (extra?: SQL) => and(eq(tags.userId, userId), extra),
       list: () => db.select().from(tags).where(eq(tags.userId, userId)).orderBy(tags.name),
       async insert(values: NewTag) {
+        if (await findTag(values.name.trim())) throw new Error("That name is already in use");
         const [row] = await db
           .insert(tags)
           .values({ ...values, userId })
           .returning();
         return row;
       },
+      async resolveName(rawName: string) {
+        const name = rawName.trim();
+        return (await findTag(name))?.name ?? name;
+      },
+      async suggestions() {
+        const names = await db
+          .select({ name: tags.name })
+          .from(tags)
+          .where(eq(tags.userId, userId));
+        const aliases = await db
+          .select({ name: tagAliases.alias })
+          .from(tagAliases)
+          .where(eq(tagAliases.userId, userId));
+        return [...names, ...aliases].map((row) => row.name).sort((a, b) => a.localeCompare(b));
+      },
+      aliasesFor: (tagId: string) =>
+        db
+          .select({ id: tagAliases.id, alias: tagAliases.alias })
+          .from(tagAliases)
+          .where(and(eq(tagAliases.userId, userId), eq(tagAliases.tagId, tagId)))
+          .orderBy(tagAliases.alias),
+      async addAlias(tagId: string, rawAlias: string) {
+        const alias = rawAlias.trim();
+        if (!alias) return { ok: false as const, reason: "empty" as const };
+        if (!isUuid(tagId)) return { ok: false as const, reason: "not-found" as const };
+        const [tag] = await db
+          .select({ id: tags.id })
+          .from(tags)
+          .where(and(eq(tags.userId, userId), eq(tags.id, tagId)))
+          .limit(1);
+        if (!tag) return { ok: false as const, reason: "not-found" as const };
+        if (await findTag(alias)) return { ok: false as const, reason: "taken" as const };
+        const [row] = await db
+          .insert(tagAliases)
+          .values({ userId, tagId, alias })
+          .onConflictDoNothing()
+          .returning()
+          .catch((error: unknown) => {
+            if ((error as { cause?: { code?: string } }).cause?.code === "23505") return [];
+            throw error;
+          });
+        if (!row) return { ok: false as const, reason: "taken" as const };
+        return { ok: true as const, alias: { id: row.id, alias: row.alias } };
+      },
+      async removeAlias(aliasId: string) {
+        if (!isUuid(aliasId)) return false;
+        const removed = await db
+          .delete(tagAliases)
+          .where(and(eq(tagAliases.userId, userId), eq(tagAliases.id, aliasId)))
+          .returning();
+        return removed.length > 0;
+      },
       async listWithCounts() {
-        const liveBoardItem = and(eq(items.userId, userId), live, boardKinds);
+        const liveBoardItem = ownedLive(libraryKind);
         return db
           .select({ id: tags.id, name: tags.name, count: count(items.id) })
           .from(tags)
@@ -413,15 +663,27 @@ export function library(db: Executor, userId: string) {
           )
           .orderBy(tags.name);
       },
+      async count() {
+        const [row] = await db.select({ total: count() }).from(tags).where(eq(tags.userId, userId));
+        return row?.total ?? 0;
+      },
+      async hasName(rawName: string) {
+        const [row] = await db
+          .select({ id: tags.id })
+          .from(tags)
+          .where(and(eq(tags.userId, userId), sql`lower(${tags.name}) = lower(${rawName.trim()})`))
+          .limit(1);
+        return row !== undefined;
+      },
       async addToItem(itemId: string, rawName: string) {
         const name = rawName.trim();
         if (!name || !(await itemExists(itemId))) return null;
-        await db.insert(tags).values({ name, userId }).onConflictDoNothing();
-        const [tag] = await db
-          .select()
-          .from(tags)
-          .where(and(eq(tags.userId, userId), sql`lower(${tags.name}) = lower(${name})`))
-          .limit(1);
+        let tag = await findTag(name);
+        if (!tag) {
+          await db.insert(tags).values({ name, userId }).onConflictDoNothing();
+          tag = await findTag(name);
+        }
+        if (!tag) return null;
         const linked = await db
           .insert(itemTags)
           .values({ itemId, tagId: tag.id })

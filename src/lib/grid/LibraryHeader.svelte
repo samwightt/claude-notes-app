@@ -1,9 +1,15 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import DensitySwitch from "./DensitySwitch.svelte";
   import type { Density } from "#lib/density.js";
 
-  type Props = { label?: string; onupload?: () => void; density?: Density };
-  let { label, onupload, density = $bindable() }: Props = $props();
+  type Props = {
+    label?: string;
+    onupload?: () => void;
+    density?: Density;
+    switcher?: Snippet;
+  };
+  let { label, onupload, density = $bindable(), switcher }: Props = $props();
 </script>
 
 <header>
@@ -13,6 +19,7 @@
   </h2>
   <div class="tools">
     {#if density}<DensitySwitch bind:density />{/if}
+    {@render switcher?.()}
     {#if onupload}
       <button type="button" onclick={onupload}>Upload images</button>
       <span class="hint">Paste or drop files anywhere</span>
@@ -49,6 +56,7 @@
 
   .tools {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
   }

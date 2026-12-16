@@ -53,6 +53,7 @@ const data = (
   newerId: "newer",
   olderId: "older",
   boardPage: 2,
+  position: { current: 3, total: 30 },
   ...nav,
 });
 
@@ -93,6 +94,16 @@ describe("LinkDetail", () => {
     await expect.element(page.getByText("Last fetched")).toBeVisible();
   });
 
+  it("uses the wide page layout like the image detail", async () => {
+    render(LinkDetail, { data: data() });
+    expect(document.querySelector("section.panel")?.hasAttribute("data-wide")).toBe(true);
+  });
+
+  it("shows the position next to the title", async () => {
+    render(LinkDetail, { data: data() });
+    await expect.element(page.getByText("3 of 30")).toBeVisible();
+  });
+
   it("shows the error and offers Refetch when the fetch failed", async () => {
     render(LinkDetail, {
       data: data({ status: "failed", fetchError: "HTTP 404", hasImage: false }),
@@ -102,6 +113,27 @@ describe("LinkDetail", () => {
     await page.getByRole("button", { name: "Refetch" }).click();
     expect(mocks.requestLinkRefetch).toHaveBeenCalledWith("l1");
     expect(mocks.invalidateAll).toHaveBeenCalled();
+  });
+
+  it.each(["ready", "pending", "failed"] as const)(
+    "keeps Refetch secondary and in the actions row when %s, with one primary button",
+    (status) => {
+      render(LinkDetail, { data: data({ status, fetchError: "HTTP 404" }) });
+      const refetch = page.getByRole("button", { name: "Refetch" }).element();
+      expect(refetch.classList.contains("secondary")).toBe(true);
+      expect(refetch.closest(".actions")).not.toBeNull();
+      const primaries = [...document.querySelectorAll("aside .button, aside button")].filter(
+        (el) => el.matches(".button, button:not(.secondary)") && !el.closest("form"),
+      );
+      expect(primaries).toHaveLength(1);
+    },
+  );
+
+  it("shows the failure in a bordered error notice", async () => {
+    render(LinkDetail, { data: data({ status: "failed", fetchError: "HTTP 404" }) });
+    const notice = page.getByRole("alert").element();
+    expect(getComputedStyle(notice).borderTopWidth).toBe("1px");
+    expect(notice.textContent).toContain("Could not fetch this page.");
   });
 
   it("shows a pending state and disables Refetch while fetching", async () => {

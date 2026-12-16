@@ -8,6 +8,7 @@ import {
   S3Client,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
+import { errorMessage } from "../../error-message";
 import { StorageError } from "./errors";
 import type { ObjectStorage } from "./types";
 
@@ -41,8 +42,7 @@ function isNoBucket(error: unknown) {
 
 function toStorageError(error: unknown) {
   if (error instanceof StorageError) return error;
-  const detail = error instanceof Error ? error.message : String(error);
-  return new StorageError(`Storage request failed: ${detail}`, { cause: error });
+  return new StorageError(`Storage request failed: ${errorMessage(error)}`, { cause: error });
 }
 
 export function createS3Storage(

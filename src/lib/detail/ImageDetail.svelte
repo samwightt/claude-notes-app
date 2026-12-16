@@ -7,9 +7,11 @@
   import Uploader from "#lib/upload/Uploader.svelte";
   import { createGroupUploader } from "#lib/upload/group-upload.js";
   import ImageMetadata from "./ImageMetadata.svelte";
+  import ImageText from "./ImageText.svelte";
   import ItemHistory from "./ItemHistory.svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
+  import { useDetailBack } from "./use-detail-back.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
   import { setTrashed } from "#lib/trash/client.js";
 
@@ -27,6 +29,8 @@
   async function moveToTrash() {
     if (await setTrashed(item.id, true)) await goto(boardHref);
   }
+
+  useDetailBack(() => boardHref);
 
   useActions(() => [
     {
@@ -55,12 +59,6 @@
       keys: ["a"],
       run: () => uploader?.choose(),
     },
-    {
-      id: "detail.back",
-      label: "Back to the board",
-      keys: ["Escape"],
-      run: () => void goto(boardHref),
-    },
   ]);
 </script>
 
@@ -82,6 +80,7 @@
     newerId={data.newerId}
     olderId={data.olderId}
     {boardHref}
+    position={data.position}
     ontrash={moveToTrash}
   />
   <div class="body">
@@ -92,6 +91,7 @@
       <Filmstrip ids={data.strip} currentId={item.id} />
     </div>
     <aside aria-label="Image details">
+      <ImageText id={item.id} title={item.title} description={item.description} />
       <ImageMetadata {item} />
       <div class="add">
         <button type="button" class="secondary" onclick={() => uploader?.choose()}>Add image</button>
@@ -135,7 +135,7 @@
   img {
     display: block;
     max-width: 100%;
-    max-height: calc(100vh - 120px);
+    max-height: calc(100dvh - 160px);
     object-fit: contain;
   }
 

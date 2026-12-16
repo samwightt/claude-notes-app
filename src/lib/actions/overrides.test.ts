@@ -11,6 +11,7 @@ describe("shortcut overrides", () => {
   it("completes an arrow or vim key with its partner", () => {
     expect(completePair(["ArrowLeft"])).toEqual(["ArrowLeft", "h"]);
     expect(completePair(["j"])).toEqual(["j", "ArrowDown"]);
+    expect(completePair(["Shift+ArrowLeft"])).toEqual(["Shift+ArrowLeft", "H"]);
     expect(completePair(["ArrowUp", "k"])).toEqual(["ArrowUp", "k"]);
     expect(completePair(["x"])).toEqual(["x"]);
   });
@@ -47,6 +48,7 @@ describe("shortcut overrides", () => {
     expect(pageOf("grid.left")).toBe("board");
     expect(pageOf("filmstrip.next")).toBe("detail");
     expect(pageOf("tags.add")).toBe("detail");
+    expect(pageOf("group.move-earlier")).toBe("detail");
     expect(pageOf("note.edit")).toBe("detail");
     expect(pageOf("note.new")).toBe("board");
     expect(pageOf("upload.retry")).toBe("board");

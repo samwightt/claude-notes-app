@@ -4,6 +4,7 @@ import type { HistoryEvent } from "../item-events";
 export type DetailItem = {
   id: string;
   title: string | null;
+  description: string | null;
   originalName: string | null;
   mimeType: string | null;
   sizeBytes: number | null;
@@ -16,6 +17,8 @@ export type DetailItem = {
   cameraModel: string | null;
   groupId: string | null;
 };
+
+export type DetailPosition = { current: number; total: number };
 
 export type DetailTag = { id: string; name: string };
 
@@ -32,6 +35,7 @@ export type DetailData = TagData & {
   olderId: string | null;
   strip: string[];
   boardPage: number;
+  position: DetailPosition;
 };
 
 export type GroupDetailData = {
@@ -40,4 +44,11 @@ export type GroupDetailData = {
   memberIds: string[];
   position: number;
   item: DetailItem | null;
+};
+
+export type DetailStep = {
+  href: string | null;
+  label: string;
+  action: string;
+  unavailable: string;
 };
