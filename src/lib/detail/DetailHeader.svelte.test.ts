@@ -20,17 +20,6 @@ const nav = (id: string, label: string, keys: string[]) => ({
   run: () => {},
 });
 
-describe("disabled toolbar buttons", () => {
-  it("keep the solid, gradient button look without a shadow", async () => {
-    render(DetailHeader, { ...props, newerId: null });
-    const style = getComputedStyle(page.getByRole("button", { name: "← Newer" }).element());
-    expect(style.borderStyle).toBe("solid");
-    expect(style.backgroundImage).toContain("gradient");
-    expect(style.boxShadow).toBe("none");
-    expect(style.cursor).toBe("not-allowed");
-  });
-});
-
 describe("DetailHeader on a phone", () => {
   afterEach(() => page.viewport(414, 896));
 

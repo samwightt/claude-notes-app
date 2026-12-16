@@ -22,7 +22,8 @@ describe("shared button states", () => {
     const style = getComputedStyle(disabled);
     expect(style.opacity).toBe("1");
     expect(style.cursor).toBe("not-allowed");
-    expect(style.borderTopStyle).toBe("dashed");
+    expect(style.borderTopStyle).toBe("solid");
+    expect(style.boxShadow).toBe("none");
     expect(style.backgroundImage).not.toBe(getComputedStyle(primary).backgroundImage);
     expect(style.color).not.toBe(getComputedStyle(primary).color);
   });
