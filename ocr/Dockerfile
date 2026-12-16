@@ -5,6 +5,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 ENV PIP_NO_CACHE_DIR=1 \
+    FLAGS_use_mkldnn=0 \
     PYTHONUNBUFFERED=1 \
     PADDLE_PDX_CACHE_HOME=/models \
     PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True \
@@ -13,7 +14,7 @@ ENV PIP_NO_CACHE_DIR=1 \
 WORKDIR /app
 
 # PyPI has no linux/arm64 wheel for paddlepaddle; Paddle's own index does.
-RUN pip install "paddlepaddle==3.3.1" -i https://www.paddlepaddle.org.cn/packages/stable/cpu/
+RUN pip install "paddlepaddle==3.3.1" --extra-index-url https://www.paddlepaddle.org.cn/packages/stable/cpu/
 
 COPY requirements.txt .
 RUN pip install -r requirements.txt

@@ -49,6 +49,6 @@ jobs:
             sleep 2
           done
           curl -sf --data-binary @src/lib/server/ocr/fixtures/magpie-ocr-test.png http://localhost:8866/ocr | tee result.json
-          grep -qi magpie result.json && grep -q 42 result.json
+          jq -e '.text | test("magpie"; "i") and test("42")' result.json
       - if: failure()
         run: docker logs ocr

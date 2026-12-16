@@ -7,7 +7,7 @@ export interface HttpOcrConfig {
 }
 
 export function createHttpOcr(config: HttpOcrConfig): OcrClient {
-  const endpoint = new URL("/ocr", config.url);
+  const endpoint = new URL("ocr", config.url.endsWith("/") ? config.url : `${config.url}/`);
   const doFetch = config.fetch ?? fetch;
   return {
     async recognize(image) {

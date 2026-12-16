@@ -30,6 +30,7 @@ describe("http ocr", () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
     expect(url.href).toBe("http://ocr:8866/ocr");
     expect(init.method).toBe("POST");
+    expect(init.body).toEqual(new Uint8Array([9, 8]));
   });
 
   it("throws with the status when the service fails", async () => {
