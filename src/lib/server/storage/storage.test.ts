@@ -1,7 +1,8 @@
 import { S3Client, S3ServiceException } from "@aws-sdk/client-s3";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { StorageError } from "./errors";
 import { createS3Storage } from "./s3";
-import { createMemoryStorage } from "./memory";
+import { createMemoryStorage } from "./test-helpers";
 
 const text = (s: string) => new TextEncoder().encode(s);
 
@@ -99,14 +100,45 @@ describe("s3 storage with a stubbed client", () => {
     const storage = createS3Storage(config);
     expect(await storage.get("k")).toBeNull();
     error = s3Error("NoSuchBucket", 404);
-    await expect(storage.get("k")).rejects.toThrow("NoSuchBucket");
+    await expect(storage.get("k")).rejects.toBeInstanceOf(StorageError);
+  });
+
+  it("returns null for a bare 404 and a NotFound error", async () => {
+    let error = s3Error("Weird", 404);
+    stubSend((name) => (name === "GetObjectCommand" ? error : {}));
+    const storage = createS3Storage(config);
+    expect(await storage.get("k")).toBeNull();
+    error = s3Error("NotFound", 404);
+    expect(await storage.get("k")).toBeNull();
+  });
+
+  it("wraps broken storage in a StorageError that keeps the cause", async () => {
+    const cause = s3Error("InternalError", 500);
+    stubSend((name) => (name === "GetObjectCommand" ? cause : {}));
+    const storage = createS3Storage(config);
+    const failure = await storage.get("k").catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(StorageError);
+    expect((failure as StorageError).cause).toBe(cause);
+    expect((failure as StorageError).name).toBe("StorageError");
+  });
+
+  it("wraps put and delete failures", async () => {
+    stubSend((name) => (name === "PutObjectCommand" || name === "DeleteObjectCommand" ? new Error("boom") : {}));
+    const storage = createS3Storage(config);
+    await expect(storage.put("k", text("v"))).rejects.toBeInstanceOf(StorageError);
+    await expect(storage.delete("k")).rejects.toBeInstanceOf(StorageError);
+  });
+
+  it("wraps a failed bucket setup", async () => {
+    stubSend((name) => (name === "HeadBucketCommand" ? s3Error("InternalError", 500) : {}));
+    await expect(createS3Storage(config).put("k", text("v"))).rejects.toBeInstanceOf(StorageError);
   });
 
   it("retries bucket setup after a failure", async () => {
     let failing = true;
     stubSend((name) => (name === "HeadBucketCommand" && failing ? s3Error("InternalError", 500) : {}));
     const storage = createS3Storage(config);
-    await expect(storage.put("k", text("v"))).rejects.toThrow("InternalError");
+    await expect(storage.put("k", text("v"))).rejects.toBeInstanceOf(StorageError);
     failing = false;
     await expect(storage.put("k", text("v"))).resolves.toBeUndefined();
   });

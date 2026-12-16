@@ -30,7 +30,7 @@ To bump a pinned image, edit the tag in `compose.yaml` (`postgres` to a new mino
 
 ## Storage
 
-`src/lib/server/storage` exposes `getStorage()` with `put`, `get` (web stream, `null` when missing) and `delete`. It talks to RustFS via the S3 API using `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` and `S3_BUCKET`, and creates the bucket on first use. It throws if a variable is unset; `mise` loads `.env` into the environment. Unit tests use `createMemoryStorage()` and need no Docker. To check against a real RustFS, run `mise run up` and then `S3_INTEGRATION=1 pnpm test`.
+`src/lib/server/storage` exposes `getStorage()` with `put`, `get` (web stream, `null` when missing) and `delete`. It talks to RustFS via the S3 API using `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` and `S3_BUCKET`, and creates the bucket on first use. It throws if a variable is unset; `mise` loads `.env` into the environment. Failures throw `StorageError`. Unit tests use `createMemoryStorage()` from `storage/test-helpers.ts` and need no Docker. To check against a real RustFS, run `mise run up` and then `S3_INTEGRATION=1 pnpm test`.
 
 ## OCR
 

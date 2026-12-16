@@ -12,7 +12,6 @@ export default defineConfig({
         DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:5433/postgres?sslmode=disable",
         BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-1234",
         ORIGIN: "http://localhost:4173",
-        STORAGE: "memory",
       },
     },
   ],
