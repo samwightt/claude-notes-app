@@ -1,7 +1,9 @@
 import { page, userEvent } from "vite-plus/test/browser";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
+import "../../app.css";
+import { emulatePointer, touchTarget } from "../../test/pointer";
 import { toasts } from "#lib/toast/toasts.svelte.js";
 import type { SignOutDeps } from "#lib/sign-out.js";
 import AccountMenu from "./AccountMenu.svelte";
@@ -133,5 +135,44 @@ describe("AccountMenu", () => {
     await page.getByRole("menuitem", { name: "Keyboard shortcuts" }).click();
     expect(dispatch).toHaveBeenCalledWith("?");
     await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+  });
+
+  describe("with a touch screen", () => {
+    afterEach(() => emulatePointer("fine"));
+
+    it("gives every entry the same height and no less than the touch target", async () => {
+      await emulatePointer("coarse");
+      setup({ entries: ["settings", "invites", "sign-out"] });
+      await trigger().click();
+      const heights = page
+        .getByRole("menuitem")
+        .elements()
+        .map((el) => el.getBoundingClientRect().height);
+      expect(heights).toHaveLength(3);
+      expect(new Set(heights.map(Math.round)).size).toBe(1);
+      expect(heights[0]).toBeGreaterThanOrEqual(touchTarget());
+    });
+
+    it("hides the keyboard shortcuts entry and skips it when moving", async () => {
+      await emulatePointer("coarse");
+      setup();
+      await trigger().click();
+      await expect
+        .element(page.getByRole("menuitem", { name: "Keyboard shortcuts" }))
+        .not.toBeInTheDocument();
+      await userEvent.keyboard("{ArrowDown}");
+      await expect.element(page.getByRole("menuitem", { name: "Invite" })).toHaveFocus();
+      await userEvent.keyboard("{ArrowDown}");
+      await expect.element(page.getByRole("menuitem", { name: "Sign out" })).toHaveFocus();
+    });
+
+    it("keeps the keyboard shortcuts entry with a fine pointer", async () => {
+      await emulatePointer("fine");
+      setup();
+      await trigger().click();
+      await expect
+        .element(page.getByRole("menuitem", { name: "Keyboard shortcuts" }))
+        .toBeVisible();
+    });
   });
 });

@@ -17,11 +17,12 @@
   } = $props();
 
   const hints = useHints();
+  const label = $derived(noun.charAt(0).toUpperCase() + noun.slice(1));
 </script>
 
 <header>
   <h2>{name}</h2>
-  <nav aria-label={`${noun[0].toUpperCase()}${noun.slice(1)} navigation`}>
+  <nav aria-label={`${label} navigation`}>
     {#if newerId}
       <a
         class="button secondary"

@@ -1,11 +1,11 @@
 <script lang="ts">
+  import { formatDate } from "#lib/format-date.js";
   import { enhance } from "$app/forms";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
 
   let { form, data } = $props();
 
-  const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
   let selected = $state(0);
   let revokeForms: Record<string, HTMLFormElement | undefined> = {};
 
@@ -70,8 +70,8 @@
         {#each data.invites as invite, index (invite.id)}
           <tr class:selected={index === selectedIndex} onclick={() => (selected = index)}>
             <td data-status={invite.status} class="status">{invite.status}</td>
-            <td data-label="Created"><span class="label">Created</span>{dateFormat.format(invite.createdAt)}</td>
-            <td data-label="Expires"><span class="label">Expires</span>{dateFormat.format(invite.expiresAt)}</td>
+            <td data-label="Created"><span class="label">Created</span>{formatDate("medium", invite.createdAt)}</td>
+            <td data-label="Expires"><span class="label">Expires</span>{formatDate("medium", invite.expiresAt)}</td>
             <td data-label="Used by">
               {#if invite.usedByName}<span class="label">Used by</span>{invite.usedByName}{/if}
             </td>
