@@ -1,0 +1,18 @@
+# Magpie
+
+Private, self-hosted save-anything app. SvelteKit 3, Drizzle (1.0 RC) on Postgres, Better Auth (passkeys only), graphile-worker, RustFS for storage.
+
+## Commands
+
+- `pnpm lint`, `pnpm check`, `pnpm test` (unit), `pnpm test:e2e` (Playwright). Everything goes through Vite+ (`vp`).
+- `mise run up` starts Postgres and RustFS in Docker. `mise run dev` does that and starts the dev server.
+- Lint config lives in the `lint` key of `vite.config.ts`, not a `.oxlintrc.json`.
+
+## Conventions
+
+- Styling: Svelte scoped `<style>` blocks. No Tailwind. Shared design tokens are CSS variables in `src/app.css`. Use them rather than hardcoding colors and spacing.
+- Forms: sveltekit-superforms with valibot schemas.
+- Tests: use `describe` and `it`, never `test` (enforced by lint, except in `e2e/`). Prefer unit tests; e2e tests are expensive, so keep them for flows that need a browser.
+- Unit test databases come from `createTestDb()` in `src/lib/server/db/test-helpers.ts`, which migrates once and loads a snapshot per test. e2e runs the app against a PGlite socket server (`e2e/pglite-server.ts`).
+- Do not comment code that explains itself.
+- Users are not limited to one. Sign-in is passkey only; there are no emails or passwords.

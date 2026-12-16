@@ -2,18 +2,20 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "e2e",
-  webServer: {
-    command: "vp build && vp preview --port 4173",
-    port: 4173,
-    env: {
-      DATABASE_URL: process.env.DATABASE_URL ?? "pglite://",
-      BETTER_AUTH_SECRET:
-        process.env.BETTER_AUTH_SECRET ?? "test-secret-test-secret-test-secret-1234",
-      ORIGIN: "http://localhost:4173",
+  webServer: [
+    { command: "pnpm exec tsx e2e/pglite-server.ts", port: 5433 },
+    {
+      command: "vp build && vp preview --port 4173",
+      port: 4173,
+      env: {
+        DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:5433/postgres?sslmode=disable",
+        BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-1234",
+        ORIGIN: "http://localhost:4173",
+      },
     },
-  },
+  ],
   use: {
-    launchOptions: { executablePath: process.env.PW_CHROMIUM },
     baseURL: "http://localhost:4173",
+    launchOptions: { executablePath: process.env.PW_CHROMIUM },
   },
 });

@@ -1,10 +1,26 @@
-@import "tailwindcss";
-
-@theme {
+:root {
   --font-sans: "Lucida Grande", Tahoma, Verdana, sans-serif;
+  --font-size: 11px;
   --color-brand: #3b5998;
+  --color-brand-contrast: #fff;
+  --color-page: #e9ebee;
+  --color-surface: #fff;
+  --color-border: #ccc;
+  --color-text: #1c1e21;
+  --color-error: #b3261e;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
 }
 
 body {
-  @apply bg-[#e9ebee] text-[11px] text-neutral-900;
+  margin: 0;
+  background: var(--color-page);
+  color: var(--color-text);
+  font: var(--font-size) / 1.4 var(--font-sans);
+}
+
+a {
+  color: var(--color-brand);
 }

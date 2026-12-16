@@ -1,24 +1,20 @@
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { expect, test } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { items, tags } from "./schema";
+import { createTestDb } from "./test-helpers";
 
-async function freshDb() {
-  const db = drizzle({ client: new PGlite() });
-  await migrate(db, { migrationsFolder: "./drizzle" });
-  return db;
-}
+describe("schema", () => {
+  it("stores notes", async () => {
+    const db = await createTestDb();
+    const [row] = await db.insert(items).values({ kind: "note", body: "hello" }).returning();
+    expect(row.body).toBe("hello");
+    expect(row.createdAt).toBeInstanceOf(Date);
+  });
 
-test("migrations apply and notes round-trip", async () => {
-  const db = await freshDb();
-  const [row] = await db.insert(items).values({ kind: "note", body: "hello" }).returning();
-  expect(row.body).toBe("hello");
-  expect(row.createdAt).toBeInstanceOf(Date);
-});
-
-test("tag names are unique", async () => {
-  const db = await freshDb();
-  await db.insert(tags).values({ name: "memes" });
-  await expect(db.insert(tags).values({ name: "memes" })).rejects.toThrow();
+  it("rejects duplicate tag names", async () => {
+    const db = await createTestDb();
+    await db.insert(tags).values({ name: "memes" });
+    await expect(db.insert(tags).values({ name: "memes" })).rejects.toMatchObject({
+      cause: { message: expect.stringContaining("duplicate key") },
+    });
+  });
 });
