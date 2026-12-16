@@ -1,20 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { getConfig } from "./config";
 import { library } from "./library";
 import { items } from "./db/schema";
 import { appendToGroup, GroupError } from "./groups";
 import { extractImageMetadata } from "./images/exif";
 import { sha256Hex } from "./images/hash";
-import type { Database } from "./db/types";
+import type { Database, Executor } from "./db/types";
 import { findExactDuplicates } from "./images/duplicates";
 import type { ObjectStorage } from "./storage";
 
-export const DEFAULT_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
-
 export function maxUploadBytes() {
-  const configured = Number(process.env.UPLOAD_MAX_BYTES);
-  return Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_MAX_UPLOAD_BYTES;
+  return getConfig().uploadMaxBytes;
 }
 
 export class UploadError extends Error {
@@ -125,7 +122,7 @@ export async function saveImageUpload({
 }
 
 export interface UploadIntoGroupInput extends Omit<SaveImageInput, "db"> {
-  db: PgAsyncDatabase<PgQueryResultHKT, any>;
+  db: Executor;
   targetId: string;
   afterItemId?: string | null;
 }

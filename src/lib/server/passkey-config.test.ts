@@ -23,7 +23,9 @@ async function makeAuth(rpID = "magpie.tail1234.ts.net") {
 
 describe("passkeyOptions", () => {
   it("never restricts authenticatorAttachment", () => {
-    expect(passkeyOptions("x").authenticatorSelection).not.toHaveProperty("authenticatorAttachment");
+    expect(passkeyOptions("x").authenticatorSelection).not.toHaveProperty(
+      "authenticatorAttachment",
+    );
   });
 
   it("requires discoverable credentials, since sign-in has no username", () => {

@@ -20,7 +20,11 @@ export interface S3Config {
 
 function isMissing(error: unknown) {
   if (!(error instanceof S3ServiceException) || error.name === "NoSuchBucket") return false;
-  return error.name === "NoSuchKey" || error.name === "NotFound" || error.$metadata.httpStatusCode === 404;
+  return (
+    error.name === "NoSuchKey" ||
+    error.name === "NotFound" ||
+    error.$metadata.httpStatusCode === 404
+  );
 }
 
 function isBucketRace(error: unknown) {
@@ -40,7 +44,9 @@ function toStorageError(error: unknown) {
   return new StorageError(`Storage request failed: ${detail}`, { cause: error });
 }
 
-export function createS3Storage(config: S3Config): ObjectStorage & { ensureBucket(): Promise<void> } {
+export function createS3Storage(
+  config: S3Config,
+): ObjectStorage & { ensureBucket(): Promise<void> } {
   const client = new S3Client({
     endpoint: config.endpoint,
     region: config.region ?? "us-east-1",
@@ -85,7 +91,9 @@ export function createS3Storage(config: S3Config): ObjectStorage & { ensureBucke
     ensureBucket,
     async put(key, body, contentType) {
       await run(() =>
-        client.send(new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType })),
+        client.send(
+          new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType }),
+        ),
       );
     },
     async get(key) {

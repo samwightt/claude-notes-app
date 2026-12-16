@@ -3,6 +3,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "e2e",
   workers: 1,
+  reporter: process.env.CI ? [["list"], ["github"]] : "list",
   webServer: [
     { command: "pnpm exec tsx e2e/pglite-server.ts", port: 5433 },
     { command: "pnpm exec tsx e2e/fake-s3.ts", port: 9100 },
@@ -17,6 +18,8 @@ export default defineConfig({
         S3_ACCESS_KEY: "e2e",
         S3_SECRET_KEY: "e2e",
         S3_BUCKET: "magpie-e2e",
+        PASSKEY_RP_ID: "localhost",
+        BODY_SIZE_LIMIT: "53477376",
       },
     },
   ],

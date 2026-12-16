@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { APIError, type DBAdapter } from "better-auth";
 import type { RegistrationContext } from "../../auth-context";
+import { canSignUp } from "../authz";
 
 export const inviteTtlMs = 7 * 24 * 60 * 60 * 1000;
 const maxNameLength = 100;
@@ -43,7 +44,10 @@ export async function hasUsableInvite(adapter: DBAdapter, token: string | undefi
 }
 
 export async function isSignupOpen(adapter: DBAdapter, token?: string) {
-  return !(await hasUsers(adapter)) || (await hasUsableInvite(adapter, token));
+  return canSignUp({
+    usersExist: await hasUsers(adapter),
+    hasUsableInvite: await hasUsableInvite(adapter, token),
+  });
 }
 
 export async function createInvite(adapter: DBAdapter, createdBy: string, now = new Date()) {
@@ -68,19 +72,20 @@ export async function resolveNewUser(adapter: DBAdapter, rawContext: string | nu
   return { id: randomUUID(), name };
 }
 
-const firstUserClaim = "first-user";
-
 export async function completeRegistration(
   adapter: DBAdapter,
   user: { id: string; name: string },
   rawContext: string | null | undefined,
 ) {
-  const existing = await adapter.findOne({ model: "user", where: [{ field: "id", value: user.id }] });
+  const existing = await adapter.findOne({
+    model: "user",
+    where: [{ field: "id", value: user.id }],
+  });
   if (existing) return;
 
   const { invite } = parseContext(rawContext);
   const first = !(await hasUsers(adapter));
-  if (!first && !invite) throw closed();
+  if (!canSignUp({ usersExist: !first, hasUsableInvite: invite !== undefined })) throw closed();
 
   await adapter.create({
     model: "user",
@@ -96,19 +101,10 @@ export async function completeRegistration(
   });
 
   if (first) {
-    // The fixed token hash is unique, so two concurrent first registrations cannot both commit.
-    const now = new Date();
+    await adapter.deleteMany({ model: "appSetup", where: [{ field: "firstUserId", value: null }] });
     await adapter.create({
-      model: "invite",
-      data: {
-        id: randomUUID(),
-        tokenHash: firstUserClaim,
-        createdBy: user.id,
-        createdAt: now,
-        expiresAt: now,
-        usedAt: now,
-        usedBy: user.id,
-      },
+      model: "appSetup",
+      data: { id: 1, firstUserId: user.id, claimedAt: new Date() },
       forceAllowId: true,
     });
     return;

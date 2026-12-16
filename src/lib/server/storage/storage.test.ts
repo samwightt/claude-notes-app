@@ -107,7 +107,9 @@ describe("s3 storage with a stubbed client", () => {
 
   it("checks the bucket again after it disappears", async () => {
     let lost = false;
-    const calls = stubSend((name) => (name === "PutObjectCommand" && lost ? s3Error("NoSuchBucket", 404) : {}));
+    const calls = stubSend((name) =>
+      name === "PutObjectCommand" && lost ? s3Error("NoSuchBucket", 404) : {},
+    );
     const storage = createS3Storage(config);
     await storage.put("k", text("v"));
     lost = true;
@@ -137,7 +139,9 @@ describe("s3 storage with a stubbed client", () => {
   });
 
   it("wraps put and delete failures", async () => {
-    stubSend((name) => (name === "PutObjectCommand" || name === "DeleteObjectCommand" ? new Error("boom") : {}));
+    stubSend((name) =>
+      name === "PutObjectCommand" || name === "DeleteObjectCommand" ? new Error("boom") : {},
+    );
     const storage = createS3Storage(config);
     await expect(storage.put("k", text("v"))).rejects.toBeInstanceOf(StorageError);
     await expect(storage.delete("k")).rejects.toBeInstanceOf(StorageError);
@@ -150,7 +154,9 @@ describe("s3 storage with a stubbed client", () => {
 
   it("retries bucket setup after a failure", async () => {
     let failing = true;
-    stubSend((name) => (name === "HeadBucketCommand" && failing ? s3Error("InternalError", 500) : {}));
+    stubSend((name) =>
+      name === "HeadBucketCommand" && failing ? s3Error("InternalError", 500) : {},
+    );
     const storage = createS3Storage(config);
     await expect(storage.put("k", text("v"))).rejects.toBeInstanceOf(StorageError);
     failing = false;

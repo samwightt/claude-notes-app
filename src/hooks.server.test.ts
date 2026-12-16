@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { stubConfigEnv } from "./lib/server/test-env";
 
 const getSession = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const getTheme = vi.fn<(...args: unknown[]) => Promise<string>>();
@@ -10,6 +11,7 @@ vi.mock("better-auth/svelte-kit", () => ({
   svelteKitHandler: ({ event, resolve }: { event: unknown; resolve: Function }) => resolve(event),
 }));
 
+stubConfigEnv();
 const { handle } = await import("./hooks.server");
 
 function run(path: string) {
@@ -74,5 +76,14 @@ describe("handle", () => {
       await result;
       expect(locals.user).toBe(user);
     }
+  });
+});
+
+describe("startup", () => {
+  it("refuses to load when the environment is invalid", async () => {
+    vi.resetModules();
+    stubConfigEnv({ DATABASE_URL: "" });
+    await expect(import("./hooks.server")).rejects.toThrow(/DATABASE_URL is required/);
+    vi.unstubAllEnvs();
   });
 });

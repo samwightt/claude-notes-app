@@ -69,3 +69,26 @@ describe("library", () => {
     expect(() => library(db, "")).toThrow("user id");
   });
 });
+
+describe("library image listing", () => {
+  it("counts and pages only the user's own images, newest first", async () => {
+    const { alice, bob } = await setup();
+    await alice.items.insert({ kind: "note", body: "not an image" });
+    const first = await alice.items.insert({ kind: "image", title: "first" });
+    const second = await alice.items.insert({ kind: "image", title: "second" });
+    const third = await alice.items.insert({ kind: "image", title: "third" });
+    await bob.items.insert({ kind: "image", title: "bob's" });
+
+    expect(await alice.items.countImages()).toBe(3);
+    expect(await bob.items.countImages()).toBe(1);
+
+    const all = await alice.items.listImages({ limit: 10, offset: 0 });
+    expect(all.map((row) => row.id)).toEqual([third.id, second.id, first.id]);
+
+    const paged = [
+      ...(await alice.items.listImages({ limit: 2, offset: 0 })),
+      ...(await alice.items.listImages({ limit: 2, offset: 2 })),
+    ];
+    expect(paged.map((row) => row.id)).toEqual(all.map((row) => row.id));
+  });
+});

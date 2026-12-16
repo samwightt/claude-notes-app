@@ -1,8 +1,6 @@
 import { and, desc, eq, inArray, or } from "drizzle-orm";
-import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { itemLinks, items } from "./db/schema";
-
-type Db = PgAsyncDatabase<PgQueryResultHKT>;
+import type { Executor as Db } from "./db/types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
