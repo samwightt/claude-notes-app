@@ -59,7 +59,7 @@ describe("Uploader", () => {
       .poll(() => mocks.upload.mock.calls.map(([file]) => file.name))
       .toEqual(["one.png", "two.png"]);
     expect(input.value).toBe("");
-    await expect.element(page.getByText("one.png")).toBeVisible();
+    await expect.element(page.getByText("2 uploaded")).toBeVisible();
   });
 
   it("queues files pasted outside a typing target", async () => {
@@ -174,5 +174,33 @@ describe("Uploader", () => {
     await page.getByRole("button", { name: "Retry", exact: true }).first().click();
     await expect.poll(() => mocks.upload.mock.calls.length).toBe(2);
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  });
+
+  describe("drop hint", () => {
+    const hint = "or paste, or drop files anywhere on the page";
+
+    function stubPointer(coarse: boolean) {
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: coarse && query.includes("pointer: coarse"),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+    }
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("is shown on fine pointers", async () => {
+      stubPointer(false);
+      render(Uploader);
+      await expect.element(page.getByText(hint)).toBeVisible();
+    });
+
+    it("is not rendered on touch devices", async () => {
+      stubPointer(true);
+      render(Uploader);
+      await expect.element(page.getByRole("button", { name: "Upload images" })).toBeVisible();
+      await expect.element(page.getByText(hint)).not.toBeInTheDocument();
+    });
   });
 });

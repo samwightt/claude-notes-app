@@ -181,4 +181,65 @@ describe("UploadToast", () => {
       expect(retryFailed).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe("failures and ordering", () => {
+    const labels = () => [...document.querySelectorAll("li .name")].map((n) => n.textContent);
+    const retryButton = () =>
+      [...document.querySelectorAll<HTMLButtonElement>("header button")].find((b) =>
+        b.textContent?.trim().startsWith("Retry"),
+      )!;
+
+    it("lists failed files first, then active, then one row for the successes", () => {
+      render(
+        [
+          entry(1, "done"),
+          entry(2, "done"),
+          entry(3, "uploading", { progress: 0.2 }),
+          entry(4, "error", { error: "Too big." }),
+        ],
+        { collapseAbove: 10 },
+      );
+      expect(labels()).toEqual(["f4.png", "f3.png", "2 uploaded"]);
+    });
+
+    it("keeps a single success as its own row", () => {
+      render([entry(1, "done"), entry(2, "error", { error: "x" })]);
+      expect(labels()).toEqual(["f2.png", "f1.png"]);
+    });
+
+    it("names the first failure in the collapsed summary", () => {
+      render([
+        ...Array.from({ length: 4 }, (_, i) => entry(i + 1, "done")),
+        entry(8, "error", { error: "This file type isn't supported." }),
+        entry(9, "error", { error: "Too big." }),
+      ]);
+      expect(document.querySelector(".summary")?.textContent).toBe(
+        "2 failed: f8.png: This file type isn't supported. and 1 more",
+      );
+    });
+
+    it("shows the failure summary while uploads are still running", () => {
+      render([
+        ...Array.from({ length: 4 }, (_, i) => entry(i + 1, "uploading")),
+        entry(8, "error", { error: "Too big." }),
+      ]);
+      expect(document.body.textContent).toContain("Uploading 4 of 5");
+      expect(document.querySelector(".summary")?.textContent).toBe("1 failed: f8.png: Too big.");
+    });
+
+    it("has no failure summary without failures or when expanded", () => {
+      render([entry(1, "uploading")]);
+      expect(document.querySelector(".summary")).toBeNull();
+    });
+
+    it("makes Retry secondary while uploading", () => {
+      render([entry(1, "uploading"), entry(2, "error", { error: "x" })]);
+      expect(retryButton().classList.contains("secondary")).toBe(true);
+    });
+
+    it("makes Retry primary once nothing is uploading", () => {
+      render([entry(1, "done"), entry(2, "error", { error: "x" })]);
+      expect(retryButton().classList.contains("secondary")).toBe(false);
+    });
+  });
 });

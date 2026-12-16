@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from "svelte/reactivity";
   import { invalidateAll } from "$app/navigation";
   import UploadToast from "./UploadToast.svelte";
   import { createDragTracker } from "./drag-tracker.js";
@@ -15,6 +16,8 @@
     upload: xhrUpload(),
     onSettled: () => void invalidateAll(),
   });
+
+  const touch = new MediaQuery("(pointer: coarse)");
 
   let input = $state<HTMLInputElement>();
   let dragging = $state(false);
@@ -65,7 +68,6 @@
     queue.add([...(input.files ?? [])]);
     input.value = "";
   }
-
 </script>
 
 <svelte:window
@@ -90,7 +92,9 @@
 
 <div class="toolbar">
   <button type="button" onclick={() => input?.click()}>Upload images</button>
-  <span class="hint">or paste, or drop files anywhere on the page</span>
+  {#if !touch.current}
+    <span class="hint">or paste, or drop files anywhere on the page</span>
+  {/if}
 </div>
 
 {#if dragging}
