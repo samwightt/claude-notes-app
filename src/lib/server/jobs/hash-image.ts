@@ -2,15 +2,14 @@ import { and, eq, isNull } from "drizzle-orm";
 import { items } from "../db/schema";
 import { library } from "../library";
 import { differenceHash, sha256Hex } from "../images/hash";
-import { readAll, type ThumbnailDeps } from "./thumbnail";
+import { loadOriginal, readAll, type ImageJobDeps } from "../images/loader";
 
-export async function hashImage(itemId: string, userId: string, { db, storage }: ThumbnailDeps) {
+export async function hashImage(itemId: string, userId: string, { db, storage }: ImageJobDeps) {
   const owned = library(db, userId);
-  const item = await owned.items.find(itemId);
-  if (!item || item.kind !== "image" || !item.storageKey) return false;
-
-  const original = await storage.get(item.storageKey);
-  if (!original) throw new Error(`Original ${item.storageKey} is not in storage`);
+  const loaded = await loadOriginal(itemId, userId, { db, storage });
+  if (!loaded) return false;
+  const { item, storageKey, original } = loaded;
+  if (!original) throw new Error(`Original ${storageKey} is not in storage`);
 
   const bytes = await readAll(original.body);
   const contentSha256 = item.contentSha256 ?? sha256Hex(bytes);
@@ -28,7 +27,7 @@ export async function hashImage(itemId: string, userId: string, { db, storage }:
 }
 
 export async function enqueueMissingHashes(
-  db: ThumbnailDeps["db"],
+  db: ImageJobDeps["db"],
   enqueue: (itemId: string, userId: string) => Promise<void>,
 ) {
   const rows = await db

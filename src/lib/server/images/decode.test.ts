@@ -1,7 +1,13 @@
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 import { describe, expect, it } from "vite-plus/test";
-import { needsDisplayCopy, openImage, prepareImage } from "./decode";
+import {
+  MAX_HEIC_PIXELS,
+  MAX_INPUT_PIXELS,
+  needsDisplayCopy,
+  openImage,
+  prepareImage,
+} from "./decode";
 
 const heic = async () =>
   new Uint8Array(await readFile(new URL("./fixtures/sample.heic", import.meta.url)));
@@ -52,5 +58,13 @@ describe("prepareImage", () => {
     const b = await open().resize(8, 8).png().toBuffer();
     expect((await sharp(a).metadata()).width).toBe(64);
     expect((await sharp(b).metadata()).width).toBe(8);
+  });
+
+  it("refuses a HEIC above the pixel limit", async () => {
+    await expect(prepareImage(await heic(), "image/heic", 1000)).rejects.toThrow(/too many pixels/);
+  });
+
+  it("keeps the HEIC limit below the general input limit", () => {
+    expect(MAX_HEIC_PIXELS).toBeLessThan(MAX_INPUT_PIXELS);
   });
 });

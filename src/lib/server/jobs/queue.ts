@@ -1,5 +1,6 @@
 import { makeWorkerUtils, type WorkerUtils } from "graphile-worker";
 import { getDatabaseConfig, getWorkerConfig } from "../config";
+import type { JobPayload } from "./payload";
 
 export const THUMBNAIL_TASK = "generate-thumbnail";
 export const SWEEP_TASK = "sweep-thumbnails";
@@ -14,11 +15,6 @@ export const OCR_MAX_ATTEMPTS = 12;
 export const FETCH_LINK_TASK = "fetch-link";
 export const FETCH_LINK_MAX_ATTEMPTS = 5;
 
-export interface ThumbnailPayload {
-  itemId: string;
-  userId: string;
-}
-
 let utils: Promise<WorkerUtils> | undefined;
 
 function getWorkerUtils() {
@@ -31,46 +27,24 @@ function getWorkerUtils() {
   return utils;
 }
 
-export async function enqueueThumbnail(itemId: string, userId: string) {
-  const payload: ThumbnailPayload = { itemId, userId };
-  await (
-    await getWorkerUtils()
-  ).addJob(THUMBNAIL_TASK, payload, {
-    jobKey: `${THUMBNAIL_TASK}:${itemId}`,
-    maxAttempts: THUMBNAIL_MAX_ATTEMPTS,
-  });
+function enqueuer(task: string, maxAttempts: number) {
+  return async (itemId: string, userId: string) => {
+    const payload: JobPayload = { itemId, userId };
+    await (
+      await getWorkerUtils()
+    ).addJob(task, payload, { jobKey: `${task}:${itemId}`, maxAttempts });
+  };
 }
 
-export async function enqueueHash(itemId: string, userId: string) {
-  const payload: ThumbnailPayload = { itemId, userId };
-  await (
-    await getWorkerUtils()
-  ).addJob(HASH_TASK, payload, {
-    jobKey: `${HASH_TASK}:${itemId}`,
-    maxAttempts: HASH_MAX_ATTEMPTS,
-  });
-}
+export const enqueueThumbnail = enqueuer(THUMBNAIL_TASK, THUMBNAIL_MAX_ATTEMPTS);
+export const enqueueHash = enqueuer(HASH_TASK, HASH_MAX_ATTEMPTS);
+const addOcrJob = enqueuer(OCR_TASK, OCR_MAX_ATTEMPTS);
+export const enqueueFetchLink = enqueuer(FETCH_LINK_TASK, FETCH_LINK_MAX_ATTEMPTS);
 
 export async function enqueueOcr(itemId: string, userId: string) {
   if (!getWorkerConfig().ocrUrl) return false;
-  const payload: ThumbnailPayload = { itemId, userId };
-  await (
-    await getWorkerUtils()
-  ).addJob(OCR_TASK, payload, {
-    jobKey: `${OCR_TASK}:${itemId}`,
-    maxAttempts: OCR_MAX_ATTEMPTS,
-  });
+  await addOcrJob(itemId, userId);
   return true;
-}
-
-export async function enqueueFetchLink(itemId: string, userId: string) {
-  const payload: ThumbnailPayload = { itemId, userId };
-  await (
-    await getWorkerUtils()
-  ).addJob(FETCH_LINK_TASK, payload, {
-    jobKey: `${FETCH_LINK_TASK}:${itemId}`,
-    maxAttempts: FETCH_LINK_MAX_ATTEMPTS,
-  });
 }
 
 async function hasLiveJob(jobKey: string) {
@@ -85,13 +59,16 @@ async function hasLiveJob(jobKey: string) {
   return Boolean(live.rowCount);
 }
 
-export async function repairThumbnail(itemId: string, userId: string) {
-  if (await hasLiveJob(`${THUMBNAIL_TASK}:${itemId}`)) return false;
-  await enqueueThumbnail(itemId, userId);
-  return true;
+function repairer<T>(task: string, enqueue: (itemId: string, userId: string) => Promise<T>) {
+  return async (itemId: string, userId: string) => {
+    if (await hasLiveJob(`${task}:${itemId}`)) return false;
+    return enqueue(itemId, userId);
+  };
 }
 
-export async function repairOcr(itemId: string, userId: string) {
-  if (await hasLiveJob(`${OCR_TASK}:${itemId}`)) return false;
-  return enqueueOcr(itemId, userId);
-}
+export const repairThumbnail = repairer(THUMBNAIL_TASK, async (itemId, userId) => {
+  await enqueueThumbnail(itemId, userId);
+  return true;
+});
+
+export const repairOcr = repairer(OCR_TASK, enqueueOcr);

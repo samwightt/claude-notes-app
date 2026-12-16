@@ -7,7 +7,7 @@ import { createTestDb, createTestUser } from "../db/test-helpers";
 import { createMemoryOcr } from "../ocr/memory";
 import { createMemoryStorage } from "../storage/test-helpers";
 import { OCR_INPUT_SIZE, recognizeItemText } from "./ocr";
-import { UnprocessableImageError } from "./thumbnail";
+import { UnprocessableImageError } from "../images/loader";
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
 
