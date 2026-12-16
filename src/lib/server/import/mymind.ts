@@ -1,5 +1,6 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
+import { errorMessage } from "../../error-message";
 import { NOTE_MAX_LENGTH } from "../../notes/limits";
 import { parseLinkUrl } from "../../link-url";
 import type { Database } from "../db/types";
@@ -32,10 +33,6 @@ export interface ImportSummary {
 const CARDS_FILE = "cards.csv";
 const FILE_SOURCE_PREFIX = "mymind:file:";
 const CARD_SOURCE_PREFIX = "mymind:card:";
-
-function describe(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function noteBody(card: MyMindCard) {
   return [card.title, card.text].filter(Boolean).join("\n\n");
@@ -71,7 +68,7 @@ export async function importMyMind(dir: string, deps: ImportDeps): Promise<Impor
       await owned.tags.addToItem(itemId, tagName).catch((error: unknown) => {
         summary.failed.push({
           name,
-          reason: `imported, but tag "${tagName}" failed: ${describe(error)}`,
+          reason: `imported, but tag "${tagName}" failed: ${errorMessage(error)}`,
         });
       });
     }
@@ -98,13 +95,13 @@ export async function importMyMind(dir: string, deps: ImportDeps): Promise<Impor
       await enqueueImage(saved.id, userId).catch((error: unknown) => {
         summary.failed.push({
           name: file,
-          reason: `imported, but queueing failed: ${describe(error)}`,
+          reason: `imported, but queueing failed: ${errorMessage(error)}`,
         });
       });
       done.add(source);
       summary.imported++;
     } catch (error) {
-      summary.failed.push({ name: file, reason: describe(error) });
+      summary.failed.push({ name: file, reason: errorMessage(error) });
     }
   }
 
@@ -145,7 +142,7 @@ export async function importMyMind(dir: string, deps: ImportDeps): Promise<Impor
         await Promise.resolve(enqueueLink(id, userId)).catch((error: unknown) => {
           summary.failed.push({
             name,
-            reason: `imported, but queueing the fetch failed: ${describe(error)}`,
+            reason: `imported, but queueing the fetch failed: ${errorMessage(error)}`,
           });
         });
       } else {
@@ -163,7 +160,7 @@ export async function importMyMind(dir: string, deps: ImportDeps): Promise<Impor
       done.add(source);
       summary.imported++;
     } catch (error) {
-      summary.failed.push({ name, reason: describe(error) });
+      summary.failed.push({ name, reason: errorMessage(error) });
     }
   }
   return summary;
