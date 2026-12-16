@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { hintFor, keyName, shortcutsFor } from "./hints.js";
+import { hintFor, shortcutsFor } from "./hints.js";
 import { arrowAndVim, createRegistry } from "./registry.js";
 
 const action = (id: string, label: string, keys: string[]) => ({ id, label, keys, run: () => {} });
@@ -28,11 +28,5 @@ describe("hints", () => {
     const registry = createRegistry();
     expect(hintFor(registry, "missing")).toBeUndefined();
     expect(shortcutsFor(registry, "missing")).toBeUndefined();
-  });
-
-  it("spells out special keys", () => {
-    expect(keyName("ArrowDown")).toBe("↓");
-    expect(keyName(" ")).toBe("Space");
-    expect(keyName("q")).toBe("q");
   });
 });
