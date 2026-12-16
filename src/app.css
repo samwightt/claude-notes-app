@@ -40,9 +40,20 @@
   --space-3: 12px;
   --space-4: 16px;
   --touch-target: 44px;
+
+  --duration-fast: 100ms;
+  --duration-base: 160ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
   --tile-min: 96px;
   --page-max: 1024px;
   --board-max: 1800px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
 }
 
 @media (pointer: coarse) {
@@ -85,6 +96,7 @@ input:where(:not([type="radio"], [type="checkbox"], [type="file"])):hover:not(:d
 textarea:hover:not(:disabled),
 select:hover:not(:disabled) {
   border-color: var(--color-accent);
+  transition: border-color var(--duration-fast) var(--ease);
 }
 
 input:disabled,

@@ -110,6 +110,7 @@
 
   a:hover {
     border-color: var(--color-accent);
+    transition: border-color var(--duration-fast) var(--ease);
   }
 
   a:focus-visible {
