@@ -36,6 +36,7 @@ describe("root layout", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           shortcuts: { "shortcuts.toggle": ["F1"] },
         },
