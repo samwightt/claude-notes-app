@@ -63,7 +63,7 @@
     {
       id: "board.clear-date-filter",
       label: "Clear date filter",
-      keys: ["x"],
+      keys: ["X"],
       run: clear,
       enabled: () => !!(from || to),
     },

@@ -16,7 +16,10 @@ function setup(query = "") {
 const openPanel = () => page.getByRole("button", { name: /^Dates/ }).click();
 
 const press = (key: string) =>
-  handleKeydown(registry, new KeyboardEvent("keydown", { key, cancelable: true }));
+  handleKeydown(
+    registry,
+    new KeyboardEvent("keydown", { key, shiftKey: key !== key.toLowerCase(), cancelable: true }),
+  );
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -81,7 +84,7 @@ describe("DateFilterBar", () => {
     );
     press(">");
     expect(onchange).toHaveBeenLastCalledWith("/?sort=oldest&from=2026-03-01&tz=-300");
-    press("x");
+    press("X");
     expect(onchange).toHaveBeenLastCalledWith("/?sort=oldest");
   });
 
