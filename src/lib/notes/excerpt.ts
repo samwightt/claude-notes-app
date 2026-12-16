@@ -1,6 +1,4 @@
-export const EXCERPT_LENGTH = 280;
-export const NAME_LENGTH = 60;
-export const NOTE_MAX_LENGTH = 100_000;
+import { EXCERPT_LENGTH, NAME_LENGTH } from "./limits.js";
 
 export function noteExcerpt(body: string | null, length = EXCERPT_LENGTH) {
   const text = (body ?? "").trim();

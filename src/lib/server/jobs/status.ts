@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, isNotNull, or } from "drizzle-orm";
 import type { Database } from "../db/types";
 import { items } from "../db/schema";
 import { library } from "../library";
@@ -14,6 +14,7 @@ import {
   OCR_TASK,
   THUMBNAIL_TASK,
 } from "./queue";
+import { countUserJobs, exhaustedUserJobs } from "./worker-tables";
 
 export const statusTasks = [
   { task: THUMBNAIL_TASK, label: "Thumbnails" },
@@ -34,25 +35,8 @@ export interface TaskCounts {
   exhausted: number;
 }
 
-async function rawRows<T>(db: Database, query: SQL) {
-  const run = db.execute.bind(db) as (query: SQL) => Promise<{ rows: T[] }>;
-  return (await run(query)).rows;
-}
-
 export async function jobCounts(db: Database, userId: string): Promise<TaskCounts[]> {
-  const rows = await rawRows<Omit<TaskCounts, "label">>(
-    db,
-    sql`
-    select t.identifier as task,
-      count(*) filter (where j.locked_at is null and j.attempts < j.max_attempts and j.last_error is null)::int as queued,
-      count(*) filter (where j.locked_at is not null)::int as running,
-      count(*) filter (where j.locked_at is null and j.attempts < j.max_attempts and j.last_error is not null)::int as failed,
-      count(*) filter (where j.locked_at is null and j.attempts >= j.max_attempts)::int as exhausted
-    from graphile_worker._private_jobs j
-    join graphile_worker._private_tasks t on t.id = j.task_id
-    where j.payload->>'userId' = ${userId}
-    group by t.identifier`,
-  );
+  const rows = await countUserJobs(db, userId);
   return statusTasks.map(({ task, label }) => {
     const row = rows.find((candidate) => candidate.task === task);
     return {
@@ -74,21 +58,15 @@ export interface FailedItem {
   at: Date | null;
 }
 
-async function exhaustedHashes(db: Database, userId: string) {
-  return rawRows<{ itemId: string; error: string | null; at: string | Date | null }>(
-    db,
-    sql`
-    select j.payload->>'itemId' as "itemId", j.last_error as error, j.updated_at as at
-    from graphile_worker._private_jobs j
-    join graphile_worker._private_tasks t on t.id = j.task_id
-    where t.identifier = ${HASH_TASK} and j.payload->>'userId' = ${userId}
-      and j.locked_at is null and j.attempts >= j.max_attempts`,
-  );
-}
-
 const nameOf = (item: typeof items.$inferSelect) => item.title ?? item.originalName ?? item.url;
 
-export async function listFailures(db: Database, userId: string): Promise<FailedItem[]> {
+type Item = typeof items.$inferSelect;
+interface Found {
+  failure: FailedItem;
+  item: Item;
+}
+
+async function findFailures(db: Database, userId: string): Promise<Found[]> {
   const owned = library(db, userId);
   const rows = await db
     .select()
@@ -105,38 +83,56 @@ export async function listFailures(db: Database, userId: string): Promise<Failed
         ),
       ),
     );
-  const failures: FailedItem[] = [];
+  const found: Found[] = [];
   for (const item of rows) {
     const base = { itemId: item.id, name: nameOf(item) };
     if (item.thumbnailError)
-      failures.push({
-        ...base,
-        kind: "thumbnail",
-        error: item.thumbnailError,
-        at: item.thumbnailErrorAt,
+      found.push({
+        item,
+        failure: {
+          ...base,
+          kind: "thumbnail",
+          error: item.thumbnailError,
+          at: item.thumbnailErrorAt,
+        },
       });
     if (item.ocrError)
-      failures.push({ ...base, kind: "ocr", error: item.ocrError, at: item.ocrErrorAt });
+      found.push({
+        item,
+        failure: { ...base, kind: "ocr", error: item.ocrError, at: item.ocrErrorAt },
+      });
     if (item.fetchStatus === "failed")
-      failures.push({
-        ...base,
-        kind: "link",
-        error: item.fetchError ?? "unknown error",
-        at: item.fetchedAt,
+      found.push({
+        item,
+        failure: {
+          ...base,
+          kind: "link",
+          error: item.fetchError ?? "unknown error",
+          at: item.fetchedAt,
+        },
       });
   }
-  for (const hash of await exhaustedHashes(db, userId)) {
-    const item = await owned.items.find(hash.itemId);
-    if (!item || item.deletedAt) continue;
-    failures.push({
-      itemId: item.id,
-      kind: "hash",
-      name: nameOf(item),
-      error: hash.error ?? "unknown error",
-      at: hash.at ? new Date(hash.at) : null,
+  const hashes = await exhaustedUserJobs(db, HASH_TASK, userId);
+  const hashed = await owned.items.findLive(hashes.map((hash) => hash.itemId));
+  for (const hash of hashes) {
+    const item = hashed.find((candidate) => candidate.id === hash.itemId);
+    if (!item) continue;
+    found.push({
+      item,
+      failure: {
+        itemId: item.id,
+        kind: "hash",
+        name: nameOf(item),
+        error: hash.error ?? "unknown error",
+        at: hash.at ? new Date(hash.at) : null,
+      },
     });
   }
-  return failures;
+  return found;
+}
+
+export async function listFailures(db: Database, userId: string): Promise<FailedItem[]> {
+  return (await findFailures(db, userId)).map(({ failure }) => failure);
 }
 
 export interface RetryDeps {
@@ -153,16 +149,13 @@ export const defaultRetryDeps: RetryDeps = {
   hash: enqueueHash,
 };
 
-export async function retryItem(
+async function retryLoaded(
   db: Database,
   userId: string,
-  itemId: string,
-  kind: RetryKind,
-  deps: RetryDeps = defaultRetryDeps,
+  item: Item,
+  kind: Exclude<RetryKind, "link">,
+  deps: RetryDeps,
 ) {
-  const item = await library(db, userId).items.find(itemId);
-  if (!item || item.deletedAt) return false;
-  if (kind === "link") return requestRefetch(item.id, userId, { db, enqueue: deps.link });
   if (item.kind !== "image") return false;
   if (kind === "hash") {
     await deps.hash(item.id, userId);
@@ -178,10 +171,28 @@ export async function retryItem(
   return true;
 }
 
+function retryFound(db: Database, userId: string, { failure, item }: Found, deps: RetryDeps) {
+  return failure.kind === "link"
+    ? requestRefetch(item.id, userId, { db, enqueue: deps.link })
+    : retryLoaded(db, userId, item, failure.kind, deps);
+}
+
+export async function retryItem(
+  db: Database,
+  userId: string,
+  itemId: string,
+  kind: RetryKind,
+  deps: RetryDeps = defaultRetryDeps,
+) {
+  if (kind === "link") return requestRefetch(itemId, userId, { db, enqueue: deps.link });
+  const item = await library(db, userId).items.find(itemId);
+  if (!item || item.deletedAt) return false;
+  return retryLoaded(db, userId, item, kind, deps);
+}
+
 export async function retryAll(db: Database, userId: string, deps: RetryDeps = defaultRetryDeps) {
-  let retried = 0;
-  for (const failure of await listFailures(db, userId)) {
-    if (await retryItem(db, userId, failure.itemId, failure.kind, deps)) retried++;
-  }
-  return retried;
+  const results = await Promise.all(
+    (await findFailures(db, userId)).map((found) => retryFound(db, userId, found, deps)),
+  );
+  return results.filter(Boolean).length;
 }

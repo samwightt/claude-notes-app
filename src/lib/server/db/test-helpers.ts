@@ -1,4 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { PGlite, type PGliteOptions } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
@@ -55,7 +57,11 @@ export function imageFile(name = crypto.randomUUID()) {
   return { storageKey: `images/${name}`, mimeType: "image/png" };
 }
 
-const workerMigrations = "node_modules/graphile-worker/sql";
+const workerMigrations = join(
+  dirname(createRequire(import.meta.url).resolve("graphile-worker")),
+  "..",
+  "sql",
+);
 
 /**
  * A test database that also carries graphile-worker's real schema, built from the
@@ -68,7 +74,7 @@ export async function createWorkerTestDb() {
     .filter((file) => /^\d+\.sql$/.test(file))
     .sort();
   for (const file of files) {
-    const sql = readFileSync(`${workerMigrations}/${file}`, "utf8");
+    const sql = readFileSync(join(workerMigrations, file), "utf8");
     await db.$client.exec(sql.replaceAll(":GRAPHILE_WORKER_SCHEMA", "graphile_worker"));
   }
   return db;

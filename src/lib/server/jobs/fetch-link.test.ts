@@ -295,4 +295,12 @@ describe("requestRefetch", () => {
     expect(await requestRefetch(item.id, other, { db, enqueue })).toBe(false);
     expect(enqueue).not.toHaveBeenCalled();
   });
+
+  it("refuses a trashed link", async () => {
+    const { db, userId, item } = await setup("/full");
+    await db.update(items).set({ deletedAt: new Date() }).where(eq(items.id, item.id));
+    const enqueue = vi.fn<(id: string, owner: string) => Promise<void>>();
+    expect(await requestRefetch(item.id, userId, { db, enqueue })).toBe(false);
+    expect(enqueue).not.toHaveBeenCalled();
+  });
 });
