@@ -262,6 +262,17 @@ describe("/items/[id] tag actions", () => {
     expect(bobData.knownTags).not.toContain("mine-only");
   });
 
+  it("applies the canonical tag when adding by alias and suggests aliases", async () => {
+    const { library } = await import("../../../lib/server/library");
+    const lib = library(db as never, "alice");
+    const tag = await lib.tags.insert({ name: "humor" });
+    await lib.tags.addAlias(tag.id, "lol");
+    await act("addTag", "alice", ids[7], { name: "LOL" });
+    expect((await tagsOf("alice", ids[7])).map((t) => t.name)).toEqual(["humor"]);
+    const data = (await run("alice", ids[7])) as unknown as { knownTags: string[] };
+    expect(data.knownTags).toEqual(expect.arrayContaining(["humor", "lol"]));
+  });
+
   it("denies another user's note and a missing item", async () => {
     await expect(act("addTag", "bob", note, { name: "x" })).rejects.toMatchObject({
       status: 404,

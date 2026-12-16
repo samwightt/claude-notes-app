@@ -16,7 +16,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const { items, tags } = library(db, requireUser(locals.user).id);
   const requested = parsePage(url.searchParams.get("page"));
   const filter = parseDateFilter(url.searchParams);
-  const tag = parseTagFilter(url.searchParams);
+  const requestedTag = parseTagFilter(url.searchParams);
+  const tag = requestedTag ? await tags.resolveName(requestedTag) : null;
   const { images, notes, links, groups, total } = await items.countBoard(filter, tag);
   const pages = pageCount(total);
   if (requested > pages) redirect(303, pageHref(pages, url.searchParams));
@@ -32,6 +33,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   return {
     tag,
     tags: await tags.listWithCounts(),
+    suggestions: await tags.suggestions(),
     query: new URLSearchParams([...url.searchParams].filter(([key]) => key !== "page")).toString(),
     density: await library(db, requireUser(locals.user).id).settings.getDensity(),
     page: requested,

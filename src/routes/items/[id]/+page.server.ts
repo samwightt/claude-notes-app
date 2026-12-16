@@ -26,7 +26,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const boardPage = Math.floor(index / PAGE_SIZE) + 1;
   const shared = {
     tags: await tags.forItem(item.id),
-    knownTags: (await tags.list()).map((tag) => tag.name),
+    knownTags: await tags.suggestions(),
     addTagForm: await superValidate(valibot(addTagSchema)),
     newerId,
     olderId,

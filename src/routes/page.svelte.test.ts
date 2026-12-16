@@ -21,6 +21,7 @@ const empty = {
   pages: 1,
   tag: null,
   tags: [] as { id: string; name: string; count: number }[],
+  suggestions: [] as string[],
   query: "",
   density: "comfortable",
 };
