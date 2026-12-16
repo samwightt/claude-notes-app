@@ -1,11 +1,12 @@
 import { redirect } from "@sveltejs/kit";
+import { requireUser } from "../lib/server/authz";
 import { db } from "../lib/server/db";
 import { library } from "../lib/server/library";
 import { PAGE_SIZE, pageCount, pageHref, parsePage } from "../lib/grid/pagination";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-  const { items } = library(db, locals.user!.id);
+  const { items } = library(db, requireUser(locals.user).id);
   const requested = parsePage(url.searchParams.get("page"));
   const total = await items.countImages();
   const pages = pageCount(total);
