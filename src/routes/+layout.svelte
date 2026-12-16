@@ -30,7 +30,7 @@
     padding-bottom: calc(var(--space-2) + var(--toast-clearance, 0px));
   }
 
-  main:has(:global([data-wide])) {
+  main:has(:global([data-wide], [data-centered])) {
     max-width: var(--page-wide);
     margin: 0 auto;
   }

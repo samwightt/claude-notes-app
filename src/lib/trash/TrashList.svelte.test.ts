@@ -79,4 +79,10 @@ describe("TrashList", () => {
     expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(touchTarget());
     await emulatePointer("fine");
   });
+
+  it("falls back to Untitled and warns when nothing is left", async () => {
+    render(TrashList, { images: [{ id: "a", name: null, daysLeft: 0 }] });
+    await expect.element(page.getByText("Untitled")).toBeVisible();
+    await expect.element(page.getByText("Deleting soon")).toHaveClass(/low/);
+  });
 });

@@ -89,7 +89,7 @@
     padding: var(--space-4);
   }
 
-  .zone {
+  .placeholder {
     margin: 0;
     padding: var(--space-4) var(--space-3);
     border: 2px dashed var(--color-control-border);

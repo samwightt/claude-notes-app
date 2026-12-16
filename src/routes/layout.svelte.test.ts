@@ -54,4 +54,22 @@ describe("root layout", () => {
       document.documentElement.style.removeProperty("--toast-clearance");
     }
   });
+
+  it("centers auth and error pages in the viewport", async () => {
+    await page.viewport(1920, 800);
+    const children = createRawSnippet(() => ({
+      render: () => "<section data-centered>login</section>",
+    }));
+    render(Layout, { props: { children, data: { signedIn: false, theme: "device" as const } } });
+    const main = document.querySelector("main")!;
+    expect(getComputedStyle(main).maxWidth).toBe("1800px");
+    expect(getComputedStyle(main).marginLeft).not.toBe("0px");
+  });
+
+  it("left-aligns narrow pages", async () => {
+    await page.viewport(1920, 800);
+    const children = createRawSnippet(() => ({ render: () => "<p>settings</p>" }));
+    render(Layout, { props: { children, data: { signedIn: true, theme: "device" as const } } });
+    expect(getComputedStyle(document.querySelector("main")!).marginLeft).toBe("0px");
+  });
 });
