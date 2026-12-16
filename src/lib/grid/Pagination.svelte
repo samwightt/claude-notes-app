@@ -56,7 +56,7 @@
 
   .current {
     background: var(--gradient-button);
-    border-color: var(--color-border);
+    border-color: var(--color-control-border);
     color: var(--color-accent-contrast);
     font-weight: bold;
   }

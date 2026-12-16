@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  THEME_COLORS,
   nextTheme,
   parseTheme,
   renderThemedHtml,
@@ -32,8 +33,10 @@ describe("theme helpers", () => {
   it("emits media-aware theme-color metas only for device", () => {
     expect(themeColorMeta("device").match(/<meta/g)).toHaveLength(2);
     expect(themeColorMeta("device")).toContain("prefers-color-scheme: light");
-    expect(themeColorMeta("dark")).toBe('<meta name="theme-color" content="#2b2d31">');
-    expect(themeColorMeta("light")).toBe('<meta name="theme-color" content="#d4d7db">');
+    expect(themeColorMeta("dark")).toBe(`<meta name="theme-color" content="${THEME_COLORS.dark}">`);
+    expect(themeColorMeta("light")).toBe(
+      `<meta name="theme-color" content="${THEME_COLORS.light}">`,
+    );
   });
 
   it("fills the html placeholders", () => {

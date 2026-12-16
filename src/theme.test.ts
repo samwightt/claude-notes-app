@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { THEME_COLORS } from "./lib/theme";
 import { describe, expect, it } from "vite-plus/test";
 
 const css = readFileSync("src/app.css", "utf8");
@@ -54,12 +55,28 @@ describe("theme tokens", () => {
     return Math.min(...ratios);
   };
 
+  const minBoundaryContrast = (t: Record<string, string>) =>
+    Math.min(
+      ...["--color-page", "--color-surface", "--color-surface-raised"].map((bg) =>
+        contrast(t["--color-control-border"], t[bg]),
+      ),
+    );
+
   it("meets WCAG AA contrast in the dark theme", () => {
     expect(minContrast(dark)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("meets WCAG AA contrast in the light theme", () => {
     expect(minContrast(light)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("gives control borders at least 3:1 against every surface in both themes", () => {
+    expect(minBoundaryContrast(dark)).toBeGreaterThanOrEqual(3);
+    expect(minBoundaryContrast(light)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("keeps the light page visibly distinct from its panels", () => {
+    expect(contrast(light["--color-page"], light["--color-surface"])).toBeGreaterThanOrEqual(1.35);
   });
 });
 
@@ -90,11 +107,17 @@ describe("shadow tokens", () => {
 });
 
 describe("theme resolution", () => {
+  it("keeps the theme-color meta values equal to the page token", () => {
+    expect(THEME_COLORS.light).toBe(light["--color-page"]);
+    expect(THEME_COLORS.dark).toBe(dark["--color-page"]);
+  });
+
   it("resolves distinct light and dark values from each light-dark() token", () => {
-    expect(light["--color-page"]).toBe("#d4d7db");
-    expect(dark["--color-page"]).toBe("#2b2d31");
-    expect(stops(light["--gradient-bar"])).toEqual(["#f6f7f8", "#d9dce0"]);
-    expect(stops(dark["--gradient-bar"])).toEqual(["#4d5157", "#3a3d42"]);
+    expect(light["--color-page"]).toMatch(/^#[0-9a-f]{6}$/);
+    expect(dark["--color-page"]).toMatch(/^#[0-9a-f]{6}$/);
+    expect(light["--color-page"]).not.toBe(dark["--color-page"]);
+    expect(stops(light["--gradient-bar"])).toHaveLength(2);
+    expect(stops(light["--gradient-bar"])).not.toEqual(stops(dark["--gradient-bar"]));
   });
 
   it("gives every themed color different light and dark values, except the fixed ones", () => {
