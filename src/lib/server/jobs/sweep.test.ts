@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../db/schema";
-import { createTestDb, createTestUser } from "../db/test-helpers";
+import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
 import { createMemoryStorage } from "../storage/test-helpers";
 import { displayKey, thumbnailKey } from "./keys";
 import { sweepMissingThumbnails } from "./sweep";
@@ -20,7 +20,7 @@ async function setup() {
       .values({
         userId: "u1",
         kind: "image",
-        storageKey: `k/${crypto.randomUUID()}`,
+        ...imageFile(`k/${crypto.randomUUID()}`),
         createdAt: old,
         ...values,
       })

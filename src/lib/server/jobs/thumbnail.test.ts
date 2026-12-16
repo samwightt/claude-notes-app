@@ -25,7 +25,7 @@ async function setup(width = 1600, height = 900) {
   const storage = createMemoryStorage();
   const [item] = await db
     .insert(items)
-    .values({ userId, kind: "image", storageKey: "images/a.png" })
+    .values({ userId, kind: "image", storageKey: "images/a.png", mimeType: "image/png" })
     .returning();
   await storage.put("images/a.png", await fixture(width, height), "image/png");
   return { db, storage, item, userId };
@@ -68,7 +68,7 @@ describe("generateThumbnail", () => {
     await storage.put("images/r.jpg", new Uint8Array(rotated), "image/jpeg");
     const [item] = await db
       .insert(items)
-      .values({ userId, kind: "image", storageKey: "images/r.jpg" })
+      .values({ userId, kind: "image", storageKey: "images/r.jpg", mimeType: "image/png" })
       .returning();
     await generateThumbnail(item.id, userId, { db, storage });
     const stored = await storage.get(thumbnailKey("images/r.jpg"));

@@ -14,7 +14,7 @@ import {
 } from "./groups";
 import { items } from "./db/schema";
 import { eq } from "drizzle-orm";
-import { createTestDb, createTestUser } from "./db/test-helpers";
+import { createTestDb, createTestUser, imageFile } from "./db/test-helpers";
 
 async function setup(imageCount = 3) {
   const db = await createTestDb();
@@ -24,7 +24,7 @@ async function setup(imageCount = 3) {
   for (let i = 0; i < imageCount; i++) {
     const [row] = await db
       .insert(items)
-      .values({ userId: user, kind: "image", originalName: `${i}.png` })
+      .values({ userId: user, kind: "image", ...imageFile(), originalName: `${i}.png` })
       .returning();
     images.push(row);
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createTestDb, createTestUser } from "../db/test-helpers";
+import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
 import { items, tags } from "../db/schema";
 import { library } from ".";
 
@@ -97,10 +97,10 @@ describe("library image listing", () => {
   it("counts and pages only the user's own images, newest first", async () => {
     const { alice, bob } = await setup();
     await alice.items.insert({ kind: "note", body: "not an image" });
-    const first = await alice.items.insert({ kind: "image", title: "first" });
-    const second = await alice.items.insert({ kind: "image", title: "second" });
-    const third = await alice.items.insert({ kind: "image", title: "third" });
-    await bob.items.insert({ kind: "image", title: "bob's" });
+    const first = await alice.items.insert({ kind: "image", ...imageFile(), title: "first" });
+    const second = await alice.items.insert({ kind: "image", ...imageFile(), title: "second" });
+    const third = await alice.items.insert({ kind: "image", ...imageFile(), title: "third" });
+    await bob.items.insert({ kind: "image", ...imageFile(), title: "bob's" });
 
     expect(await alice.items.countImages()).toBe(3);
     expect(await bob.items.countImages()).toBe(1);

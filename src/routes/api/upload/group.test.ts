@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../../../lib/server/db/schema";
-import { createTestDb, createTestUser } from "../../../lib/server/db/test-helpers";
+import { createTestDb, createTestUser, imageFile } from "../../../lib/server/db/test-helpers";
 import { addMember, createGroup, getGroup } from "../../../lib/server/groups";
 import { createMemoryStorage } from "../../../lib/server/storage/test-helpers";
 import { stubConfigEnv } from "../../../lib/server/test-env";
@@ -51,7 +51,7 @@ function upload(fields: Record<string, string> = {}) {
 async function image(name: string) {
   const [row] = await db
     .insert(items)
-    .values({ userId: uid, kind: "image", originalName: name })
+    .values({ userId: uid, kind: "image", ...imageFile(), originalName: name })
     .returning();
   return row;
 }
