@@ -5,6 +5,7 @@
   import type { DetailData } from "./types.js";
   import Filmstrip from "./Filmstrip.svelte";
   import ImageMetadata from "./ImageMetadata.svelte";
+  import ImageText from "./ImageText.svelte";
   import ItemHistory from "./ItemHistory.svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
@@ -71,6 +72,7 @@
       <Filmstrip ids={data.strip} currentId={item.id} />
     </div>
     <aside aria-label="Image details">
+      <ImageText id={item.id} title={item.title} description={item.description} />
       <ImageMetadata {item} />
       <ItemHistory events={data.events} />
       <TagEditor tags={data.tags} knownTags={data.knownTags} form={data.addTagForm} />

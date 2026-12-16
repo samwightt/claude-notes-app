@@ -435,6 +435,15 @@ export function library(db: Executor, userId: string) {
           .returning({ id: items.id });
         return rows.length > 0;
       },
+      async updateImageText(id: string, text: { title: string | null; body: string | null }) {
+        if (!isUuid(id)) return false;
+        const rows = await db
+          .update(items)
+          .set(text)
+          .where(and(eq(items.userId, userId), eq(items.id, id), eq(items.kind, "image"), live))
+          .returning({ id: items.id });
+        return rows.length > 0;
+      },
       async restore(id: string) {
         if (!isUuid(id)) return false;
         const rows = await db

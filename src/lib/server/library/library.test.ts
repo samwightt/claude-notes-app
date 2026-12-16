@@ -566,6 +566,29 @@ describe("library image neighbours with equal timestamps", () => {
   });
 });
 
+describe("library image text edits", () => {
+  it("stores the title and description of an owned live image", async () => {
+    const { alice, bob } = await setup();
+    const image = await alice.items.insert({ kind: "image", ...imageFile() });
+    expect(await alice.items.updateImageText(image.id, { title: "T", body: "D" })).toBe(true);
+    expect(await alice.items.find(image.id)).toMatchObject({ title: "T", body: "D" });
+    expect(await alice.items.updateImageText(image.id, { title: null, body: null })).toBe(true);
+    expect(await alice.items.find(image.id)).toMatchObject({ title: null, body: null });
+    expect(await bob.items.updateImageText(image.id, { title: "X", body: "Y" })).toBe(false);
+    expect(await alice.items.find(image.id)).toMatchObject({ title: null });
+  });
+
+  it("refuses notes, trashed images and malformed ids", async () => {
+    const { alice } = await setup();
+    const note = await alice.items.insert({ kind: "note", body: "n" });
+    const image = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.items.trash(image.id);
+    expect(await alice.items.updateImageText(note.id, { title: "x", body: null })).toBe(false);
+    expect(await alice.items.updateImageText(image.id, { title: "x", body: null })).toBe(false);
+    expect(await alice.items.updateImageText("nope", { title: "x", body: null })).toBe(false);
+  });
+});
+
 describe("library note edits", () => {
   it("updates only the owner's live notes", async () => {
     const { db, alice, bob } = await setup();
