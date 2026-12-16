@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { createTestDb, createTestUser } from "../db/test-helpers";
 import { library } from "../library";
 import { createMemoryStorage } from "../storage/test-helpers";
-import { linkFaviconKey, linkImageKey } from "../jobs/keys";
+import { linkFaviconKey, linkImageKey } from "../storage/keys";
 import { serveLinkImage } from "./serve";
 
 async function setup() {
