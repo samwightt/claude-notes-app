@@ -7,13 +7,15 @@ import Layout from "./+layout.svelte";
 describe("root layout", () => {
   it("renders the header and its children", async () => {
     const children = createRawSnippet(() => ({ render: () => "<p>child content</p>" }));
-    render(Layout, { children });
+    render(Layout, { props: { children } });
     await expect.element(page.getByText("Magpie")).toBeVisible();
     await expect.element(page.getByText("child content")).toBeVisible();
   });
 
   it("opens the shortcut help with ?", async () => {
-    render(Layout, { children: createRawSnippet(() => ({ render: () => "<p>layout child</p>" })) });
+    render(Layout, {
+      props: { children: createRawSnippet(() => ({ render: () => "<p>layout child</p>" })) },
+    });
     await page.getByText("layout child").click();
     await userEvent.keyboard("?");
     await expect.element(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
