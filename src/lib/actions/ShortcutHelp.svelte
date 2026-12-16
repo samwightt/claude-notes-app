@@ -93,7 +93,7 @@
     inset: 0;
     display: grid;
     place-items: center;
-    background: rgb(0 0 0 / 0.5);
+    background: var(--color-scrim);
   }
 
   .dialog {
