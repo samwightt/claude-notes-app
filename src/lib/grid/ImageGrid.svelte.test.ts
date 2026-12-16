@@ -158,6 +158,21 @@ describe("ImageGrid", () => {
     expect(mocks.goto).toHaveBeenLastCalledWith("/");
   });
 
+  it("ignores movement keys on an empty grid", async () => {
+    render(ImageGrid, { images: [], page: 1, pages: 1 });
+    for (const key of ["j", "k", "h", "l", "Home", "End"]) press(key);
+    expect(mocks.goto).not.toHaveBeenCalled();
+    expect(registry.list().some((action) => action.id === "grid.first")).toBe(false);
+  });
+
+  it("starts from the first image again after the page changes", async () => {
+    const view = await render(ImageGrid, { images, page: 1, pages: 2 });
+    press("End");
+    await view.rerender({ images: many.slice(0, 5), page: 2, pages: 2 });
+    press("j");
+    await expect.element(page.getByRole("link", { name: "i0.png" })).toHaveFocus();
+  });
+
   it("does not page past the ends", async () => {
     render(ImageGrid, { images, page: 1, pages: 1 });
     press("PageUp");

@@ -39,4 +39,10 @@ describe("step", () => {
     expect(step(2, "up", 1, 5)).toEqual({ index: 1 });
     expect(step(0, "down", 4, 0)).toEqual({ index: 0 });
   });
+
+  it("clamps a stale index and handles more columns than tiles", () => {
+    expect(step(30, "right", 4, 10)).toEqual({ index: 9, page: "older" });
+    expect(step(30, "left", 4, 10)).toEqual({ index: 8 });
+    expect(step(1, "down", 8, 3)).toEqual({ index: 1 });
+  });
 });

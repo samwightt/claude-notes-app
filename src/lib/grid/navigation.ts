@@ -11,6 +11,7 @@ export function step(current: number, direction: Direction, columns: number, cou
   if (count <= 0) return { index: 0 };
   const last = count - 1;
   if (current < 0) return { index: 0 };
+  current = Math.min(current, last);
   switch (direction) {
     case "left":
       return current === 0 ? { index: 0, page: "newer" } : { index: current - 1 };
