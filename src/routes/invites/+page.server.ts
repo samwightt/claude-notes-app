@@ -10,7 +10,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
-  default: async ({ locals, url }) => {
+  create: async ({ locals, url }) => {
     const user = requireUser(locals.user, "Sign in to invite someone.");
     const { token, expiresAt } = await createInvite(await getAuthAdapter(), user.id);
     return { link: `${url.origin}/setup?invite=${token}`, expiresAt: expiresAt.toISOString() };

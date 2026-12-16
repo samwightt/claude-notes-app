@@ -41,7 +41,7 @@
   <h2>Invite a user</h2>
   <div class="body">
     <p>An invite link lets one person create an account. It works once and expires in 7 days.</p>
-    <form method="POST" use:enhance>
+    <form method="POST" action="?/create" use:enhance>
       <button>Create invite link</button>
     </form>
     {#if form?.link}

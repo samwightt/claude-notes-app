@@ -14,7 +14,7 @@ vi.mock("../../lib/server/auth/registration", () => ({
 const { actions, load } = await import("./+page.server");
 
 const run = (user: unknown) =>
-  actions.default({
+  actions.create({
     locals: { user },
     url: new URL("https://magpie.example/invites"),
   } as never);
