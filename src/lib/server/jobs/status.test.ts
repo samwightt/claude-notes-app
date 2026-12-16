@@ -1,7 +1,13 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../db/schema";
-import { addTestJob, createTestUser, createWorkerTestDb, setTestJob } from "../db/test-helpers";
+import {
+  addTestJob,
+  createTestDb,
+  createTestUser,
+  createWorkerTestDb,
+  setTestJob,
+} from "../db/test-helpers";
 import { FETCH_LINK_TASK, HASH_TASK, OCR_TASK, THUMBNAIL_TASK } from "./queue";
 import { jobCounts, listFailures, retryAll, retryItem, type RetryDeps } from "./status";
 
@@ -202,5 +208,26 @@ describe("retryAll", () => {
     expect(deps.thumbnail).toHaveBeenCalledWith(mine.id, "u1");
     expect(deps.ocr).toHaveBeenCalledWith(mine.id, "u1");
     expect(deps.thumbnail).not.toHaveBeenCalledWith(theirs.id, expect.anything());
+  });
+});
+
+describe("without the worker schema", () => {
+  it("reports zero counts and still lists failures from the app tables", async () => {
+    const db = await createTestDb();
+    await createTestUser(db, "u1");
+    await db.insert(items).values({
+      userId: "u1",
+      kind: "image",
+      storageKey: "k",
+      mimeType: "image/png",
+      thumbnailError: "corrupt",
+    });
+
+    const counts = await jobCounts(db, "u1");
+    expect(counts).toHaveLength(4);
+    expect(counts.every((row) => row.queued + row.running + row.failed + row.exhausted === 0)).toBe(
+      true,
+    );
+    expect((await listFailures(db, "u1")).map((f) => f.kind)).toEqual(["thumbnail"]);
   });
 });

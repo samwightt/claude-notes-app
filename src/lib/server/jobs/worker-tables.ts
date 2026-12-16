@@ -49,3 +49,11 @@ export function exhaustedUserJobs(db: Database, task: string, userId: string) {
       and j.locked_at is null and j.attempts >= j.max_attempts`,
   );
 }
+
+export async function workerTablesExist(db: Database) {
+  const [row] = await rowsOf<{ ready: boolean }>(
+    db,
+    sql`select to_regclass('graphile_worker._private_jobs') is not null as ready`,
+  );
+  return row?.ready ?? false;
+}
