@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  asLastMethodError,
   assertCanRemovePassword,
   assertCanRemovePasskey,
   hasPassword,
@@ -172,5 +173,21 @@ describe("passkey management endpoints", () => {
     await addUser("u2", ["p2"]);
     const list = await auth.api.listPasskeys({ headers: await headersFor("u1") });
     expect(list.map((p) => p.id)).toEqual(["p1"]);
+  });
+});
+
+describe("asLastMethodError", () => {
+  it("turns the database refusal into the friendly error", () => {
+    const error = asLastMethodError({ cause: { code: "23514" } });
+    expect(error).toMatchObject({ statusCode: 400, body: { message: lastMethodMessage } });
+  });
+
+  it("also recognises a bare driver error", () => {
+    expect(asLastMethodError({ code: "23514" })).toMatchObject({ statusCode: 400 });
+  });
+
+  it("passes other errors through unchanged", () => {
+    const other = new Error("boom");
+    expect(asLastMethodError(other)).toBe(other);
   });
 });
