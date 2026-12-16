@@ -42,7 +42,7 @@ describe("settings page server", () => {
   });
 
   it("rejects signed-out requests", async () => {
-    expect(await post("dark", false)).toMatchObject({ status: 401 });
+    await expect(post("dark", false)).rejects.toMatchObject({ status: 401 });
     expect(await getTheme(testDb as never, "u")).toBe("light");
   });
 });
