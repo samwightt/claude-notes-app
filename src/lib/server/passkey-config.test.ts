@@ -15,7 +15,7 @@ async function makeAuth(rpID = "magpie.tail1234.ts.net") {
     plugins: [
       passkey({
         ...passkeyOptions(rpID),
-        registration: { requireSession: false, resolveUser: () => ({ id: "u1", name: "Sam" }) },
+        registration: { requireSession: false, resolveUser: () => ({ id: "u1", name: "Alice" }) },
       }),
     ],
   });
@@ -46,7 +46,7 @@ describe("generated WebAuthn options", () => {
     const auth = await makeAuth();
     const options = await auth.api.generatePasskeyRegistrationOptions({
       headers: new Headers(),
-      query: { context: "u1:Sam" },
+      query: { context: "u1:Alice" },
     });
     expect(options.rp).toEqual({ name: "Magpie", id: "magpie.tail1234.ts.net" });
     expect(options.authenticatorSelection).toMatchObject({ residentKey: "required" });
