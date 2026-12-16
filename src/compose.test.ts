@@ -37,7 +37,7 @@ describe('compose.yaml', () => {
 		expect(service.healthcheck?.test.length).toBeGreaterThan(1);
 	});
 
-	it.each(services)('%s takes credentials from .env with no default', (_name, service) => {
+	it.each(services.filter(([, service]) => service.environment))('%s takes credentials from .env with no default', (_name, service) => {
 		for (const value of Object.values(service.environment ?? {})) {
 			expect(value).toMatch(/^\$\{[A-Z_0-9]+:\?[^}]+\}$/);
 		}
