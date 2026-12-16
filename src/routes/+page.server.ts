@@ -3,7 +3,7 @@ import { message, superValidate } from "sveltekit-superforms";
 import { valibot } from "sveltekit-superforms/adapters";
 import { requireUser } from "../lib/server/authz";
 import { db } from "../lib/server/db";
-import { library } from "../lib/server/library";
+import { library, searchTerms } from "../lib/server/library";
 import { toBoardItem } from "../lib/grid/board-item";
 import { QuotaError } from "#lib/server/quota.js";
 import { createLink } from "../lib/server/link-items";
@@ -19,20 +19,30 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const filter = parseDateFilter(url.searchParams);
   const requestedTag = parseTagFilter(url.searchParams);
   const tag = requestedTag ? await tags.resolveName(requestedTag) : null;
-  const { images, notes, links, groups, total } = await items.countBoard(filter, tag);
+  const search = (url.searchParams.get("q") ?? "").trim();
+  const searching = searchTerms(search).length > 0;
+  const offset = (requested - 1) * PAGE_SIZE;
+  let counts = { images: 0, notes: 0, links: 0, groups: 0 };
+  let total: number;
+  let rows;
+  if (searching) {
+    const found = await items.search(search, { limit: PAGE_SIZE, offset });
+    total = found.total;
+    rows = found.items;
+  } else {
+    const { total: boardTotal, ...boardCounts } = await items.countBoard(filter, tag);
+    total = boardTotal;
+    counts = boardCounts;
+  }
   const pages = pageCount(total);
   if (requested > pages) redirect(303, pageHref(pages, url.searchParams));
-  const rows = await items.listBoard({
-    limit: PAGE_SIZE,
-    offset: (requested - 1) * PAGE_SIZE,
-    filter,
-    tag,
-  });
+  rows ??= await items.listBoard({ limit: PAGE_SIZE, offset, filter, tag });
   const summaries = await items.groupSummaries(
     rows.filter((row) => row.kind === "set").map((row) => row.id),
   );
   return {
     tag,
+    search: searching ? search : "",
     tags: await tags.listWithCounts(),
     suggestions: await tags.suggestions(),
     query: new URLSearchParams([...url.searchParams].filter(([key]) => key !== "page")).toString(),
@@ -40,7 +50,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     page: requested,
     pages,
     total,
-    counts: { images, notes, links, groups },
+    counts,
     items: rows.map((row) => toBoardItem(row, summaries.get(row.id))),
     addLinkForm: await superValidate(valibot(addLinkSchema)),
   };

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import "../app.css";
+  import { page } from "$app/state";
   import ShortcutHelp from "#lib/actions/ShortcutHelp.svelte";
   import { handleKeydown, registry } from "#lib/actions/registry.js";
   import Toaster from "#lib/toast/Toaster.svelte";
@@ -18,7 +19,11 @@
 
 <svelte:window onkeydown={(event) => handleKeydown(registry, event)} />
 
-<AppHeader signedIn={data.signedIn} account={data.account} />
+<AppHeader
+  signedIn={data.signedIn}
+  account={data.account}
+  query={page.url.pathname === "/" ? (page.url.searchParams.get("q") ?? "") : ""}
+/>
 <main>
   {@render children()}
 </main>

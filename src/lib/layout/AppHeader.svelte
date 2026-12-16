@@ -4,10 +4,12 @@
   import NotificationBell from "#lib/toast/NotificationBell.svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { authClient } from "#lib/auth-client.js";
+  import SearchBox from "#lib/search/SearchBox.svelte";
   import AccountMenu from "./AccountMenu.svelte";
 
   type Props = {
     signedIn: boolean;
+    query?: string;
     account?: { name: string; entries: ComponentProps<typeof AccountMenu>["entries"] } | null;
     navigate?: (path: string, options?: { invalidateAll: boolean }) => unknown;
     signOut?: () => ReturnType<typeof authClient.signOut>;
@@ -15,6 +17,7 @@
 
   let {
     signedIn,
+    query = "",
     account = null,
     navigate = (path, options) => goto(path, options),
     signOut = () => authClient.signOut(),
@@ -48,6 +51,7 @@
 <header>
   <a class="brand" href="/">Magpie</a>
   {#if signedIn}
+    <SearchBox {query} navigate={(href) => navigate(href)} />
     <nav aria-label="Main">
       <a href="/trash">Trash</a>
       <NotificationBell />

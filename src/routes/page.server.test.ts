@@ -87,9 +87,9 @@ describe("/ load", () => {
   });
 
   it("redirects to the root when the library is empty and a later page is asked for", async () => {
-    await createTestUser(db as never, "carol");
-    await expect(run("carol", "?page=3")).rejects.toMatchObject({ status: 303, location: "/" });
-    expect(await run("carol")).toMatchObject({ page: 1, pages: 1, total: 0, items: [] });
+    await createTestUser(db as never, "wren");
+    await expect(run("wren", "?page=3")).rejects.toMatchObject({ status: 303, location: "/" });
+    expect(await run("wren")).toMatchObject({ page: 1, pages: 1, total: 0, items: [] });
   });
 
   it("filters and sorts by date from the URL, keeping the filter on redirects", async () => {
@@ -250,5 +250,63 @@ describe("/ load tag aliases", () => {
     expect(viaAlias.tag).toBe("starred");
     expect(viaAlias.total).toBe(viaName.total);
     expect(viaAlias.items.map((i) => i.id)).toEqual(viaName.items.map((i) => i.id));
+  });
+});
+
+describe("/ load search", () => {
+  type Found = {
+    search: string;
+    total: number;
+    pages: number;
+    query: string;
+    items: { id: string; name: string | null }[];
+  };
+  const found = (userId: string, q: string) => run(userId, q) as unknown as Promise<Found>;
+
+  beforeAll(async () => {
+    await createTestUser(db as never, "ines");
+    await db.insert(items).values([
+      ...Array.from({ length: 62 }, (_, i) => ({
+        userId: "ines",
+        kind: "note" as const,
+        body: `Zebra note ${i}`,
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)),
+      })),
+      { userId: "ines", kind: "note" as const, body: "Giraffe only" },
+      { userId: "bob", kind: "note" as const, body: "Zebra from bob" },
+      { userId: "ines", kind: "note" as const, body: "Zebra trashed", deletedAt: new Date() },
+    ]);
+  });
+
+  it("returns only the matching items of the signed-in user", async () => {
+    const result = await found("ines", "?q=giraffe");
+    expect(result.search).toBe("giraffe");
+    expect(result.total).toBe(1);
+    expect(result.items).toHaveLength(1);
+  });
+
+  it("pages results and keeps the query", async () => {
+    const first = await found("ines", "?q=zebra");
+    expect(first.total).toBe(62);
+    expect(first.pages).toBe(2);
+    expect(first.items).toHaveLength(60);
+    expect(first.query).toBe("q=zebra");
+    const second = await found("ines", "?q=zebra&page=2");
+    expect(second.items).toHaveLength(2);
+    expect(second.query).toBe("q=zebra");
+  });
+
+  it("redirects a page past the end, keeping the query", async () => {
+    await expect(run("ines", "?q=zebra&page=9")).rejects.toMatchObject({
+      status: 303,
+      location: "/?q=zebra&page=2",
+    });
+  });
+
+  it("returns an empty result for no matches and ignores blank queries", async () => {
+    expect((await found("ines", "?q=nothingmatches")).total).toBe(0);
+    const blank = await found("alice", "?q=%20%20");
+    expect(blank.search).toBe("");
+    expect(blank.total).toBeGreaterThan(0);
   });
 });

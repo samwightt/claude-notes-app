@@ -64,6 +64,13 @@ export const actionCatalog: CatalogAction[] = [
     layer: "dialog",
   },
   { id: "account.menu.close", label: "Close account menu", keys: ["Escape"], layer: "dialog" },
+  { id: "search.focus", label: "Search", keys: ["/"] },
+  {
+    id: "search.clear",
+    label: "Clear the search and leave the box",
+    keys: ["Escape"],
+    layer: "form",
+  },
   { id: "nav.settings", label: "Go to settings", keys: [","] },
   { id: "nav.trash", label: "Go to trash", keys: ["T"] },
   { id: "nav.invites", label: "Invite a user", keys: ["i"] },

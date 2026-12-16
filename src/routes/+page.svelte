@@ -26,10 +26,12 @@
     density = next;
   });
   const ranged = $derived(hasDateRange(new URLSearchParams(data.query)));
-  const filtered = $derived(ranged || !!data.tag);
+  const filtered = $derived(ranged || !!data.tag || !!data.search);
   const empty = $derived(data.total === 0 && !filtered);
   const noMatchMessage = $derived(
-    ranged
+    data.search
+      ? `No results for “${data.search}”.`
+      : ranged
       ? data.tag
         ? "No items match these filters."
         : "No items match this date filter."
@@ -41,7 +43,11 @@
 
 <section class="panel" data-wide data-density={density}>
   <LibraryHeader
-    label={data.total > 0 ? rangeLabel(data.counts, data.page, PAGE_SIZE) : undefined}
+    label={data.total === 0
+      ? undefined
+      : data.search
+        ? `${data.total} ${data.total === 1 ? "result" : "results"} for “${data.search}”`
+        : rangeLabel(data.counts, data.page, PAGE_SIZE)}
     onupload={empty ? undefined : () => uploader?.choose()}
     bind:density
   />
