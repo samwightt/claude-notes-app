@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vite-plus/test";
 import { items } from "./db/schema";
 import { createTestDb } from "./db/test-helpers";
@@ -50,7 +51,11 @@ describe("saveImageUpload", () => {
   it("rejects non-images and creates nothing", async () => {
     const { db, storage } = await setup();
     await expect(
-      saveImageUpload({ db: db as never, storage, file: file("<html></html>", "x.png", "image/png") }),
+      saveImageUpload({
+        db: db as never,
+        storage,
+        file: file("<html></html>", "x.png", "image/png"),
+      }),
     ).rejects.toMatchObject({ status: 415 });
     expect(await db.select().from(items)).toHaveLength(0);
     expect(storage.keys()).toHaveLength(0);
@@ -131,5 +136,56 @@ describe("sniffImageType", () => {
     expect(sniffImageType(new Uint8Array(webp))).toBe("image/webp");
     expect(sniffImageType(new Uint8Array(avif))).toBe("image/avif");
     expect(sniffImageType(new Uint8Array([1, 2, 3]))).toBeNull();
+  });
+
+  const ftyp = (brand: string) => [
+    0,
+    0,
+    0,
+    0x1c,
+    0x66,
+    0x74,
+    0x79,
+    0x70,
+    ...[...brand].map((c) => c.charCodeAt(0)),
+  ];
+
+  it.each(["heic", "heix", "hevc", "heim"])("recognises the %s brand as HEIC", (brand) => {
+    expect(sniffImageType(new Uint8Array(ftyp(brand)))).toBe("image/heic");
+  });
+
+  it.each(["mif1", "msf1"])("recognises the %s brand as HEIF", (brand) => {
+    expect(sniffImageType(new Uint8Array(ftyp(brand)))).toBe("image/heif");
+  });
+
+  it("rejects other ISO media brands such as video", () => {
+    expect(sniffImageType(new Uint8Array(ftyp("isom")))).toBeNull();
+  });
+
+  it("recognises the real HEIC fixture", async () => {
+    expect(sniffImageType(await heicFixture())).toBe("image/heic");
+  });
+});
+
+async function heicFixture() {
+  return new Uint8Array(await readFile(new URL("./images/fixtures/sample.heic", import.meta.url)));
+}
+
+describe("saveImageUpload with HEIC", () => {
+  it("stores the untouched original with its HEIC type and reads EXIF", async () => {
+    const db = await createTestDb();
+    const storage = createMemoryStorage();
+    const bytes = await heicFixture();
+    const id = await saveImageUpload({
+      db: db as never,
+      storage,
+      file: new File([bytes], "IMG_0001.HEIC"),
+    });
+    const [item] = await db.select().from(items);
+    expect(item.id).toBe(id);
+    expect(item.mimeType).toBe("image/heic");
+    expect(item.cameraMake).toBe("TestCam");
+    const stored = await storage.get(item.storageKey!);
+    expect(new Uint8Array(await new Response(stored!.body).arrayBuffer())).toEqual(bytes);
   });
 });

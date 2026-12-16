@@ -20,6 +20,9 @@ export class UploadError extends Error {
   }
 }
 
+const HEIC_BRANDS = new Set(["heic", "heix", "heim", "heis", "hevc", "hevx", "hevm", "hevs"]);
+const HEIF_BRANDS = new Set(["mif1", "msf1"]);
+
 type Db = Pick<ReturnType<typeof drizzle>, "insert">;
 
 export function sniffImageType(bytes: Uint8Array): string | null {
@@ -33,6 +36,8 @@ export function sniffImageType(bytes: Uint8Array): string | null {
   if (startsWith([0x66, 0x74, 0x79, 0x70], 4)) {
     const brand = String.fromCharCode(...bytes.slice(8, 12));
     if (brand === "avif" || brand === "avis") return "image/avif";
+    if (HEIC_BRANDS.has(brand)) return "image/heic";
+    if (HEIF_BRANDS.has(brand)) return "image/heif";
   }
   return null;
 }
@@ -59,7 +64,7 @@ export async function saveImageUpload({
   const bytes = new Uint8Array(await file.arrayBuffer());
   const mimeType = sniffImageType(bytes);
   if (!mimeType) {
-    throw new UploadError(415, "Only PNG, JPEG, GIF, WebP and AVIF images are accepted.");
+    throw new UploadError(415, "Only PNG, JPEG, GIF, WebP, AVIF and HEIC images are accepted.");
   }
 
   const metadata = await extractImageMetadata(bytes);
@@ -68,7 +73,10 @@ export async function saveImageUpload({
   const modified = lastModified != null && lastModified > 0 ? new Date(lastModified) : null;
   const fileLastModified = modified && !Number.isNaN(modified.getTime()) ? modified : null;
   const originalName =
-    file.name.replace(/\p{Cc}/gu, "").slice(0, 255).trim() || null;
+    file.name
+      .replace(/\p{Cc}/gu, "")
+      .slice(0, 255)
+      .trim() || null;
 
   await storage.put(storageKey, bytes, mimeType);
   try {
