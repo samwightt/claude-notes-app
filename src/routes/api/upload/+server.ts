@@ -1,8 +1,8 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db } from "#lib/server/db";
-import { getStorage } from "#lib/server/storage";
-import { maxUploadBytes, saveImageUpload, UploadError } from "#lib/server/uploads";
+import { db } from "../../../lib/server/db";
+import { getStorage } from "../../../lib/server/storage";
+import { maxUploadBytes, saveImageUpload, UploadError } from "../../../lib/server/uploads";
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   if (!locals.user) error(401, "Sign in to upload.");
@@ -23,7 +23,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       lastModified: Number.isFinite(lastModified) ? lastModified : null,
     });
     return json({ id }, { status: 201 });
-  } catch (e) {
+  } catch (e: unknown) {
     if (e instanceof UploadError) error(e.status, e.message);
     throw e;
   }

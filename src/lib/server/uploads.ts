@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { drizzle } from "drizzle-orm/node-postgres";
-import type { PgDatabase } from "drizzle-orm/pg-core";
 import { items } from "./db/schema";
+import { extractImageMetadata } from "./images/exif";
 import type { ObjectStorage } from "./storage";
 
 export const DEFAULT_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -20,7 +20,7 @@ export class UploadError extends Error {
   }
 }
 
-type Db = PgDatabase<any, any, any> | ReturnType<typeof drizzle>;
+type Db = Pick<ReturnType<typeof drizzle>, "insert">;
 
 export function sniffImageType(bytes: Uint8Array): string | null {
   const startsWith = (sig: number[], offset = 0) => sig.every((b, i) => bytes[offset + i] === b);
@@ -62,6 +62,7 @@ export async function saveImageUpload({
     throw new UploadError(415, "Only PNG, JPEG, GIF, WebP and AVIF images are accepted.");
   }
 
+  const metadata = await extractImageMetadata(bytes);
   const id = randomUUID();
   const storageKey = `originals/${id}`;
   const fileLastModified =
@@ -71,7 +72,7 @@ export async function saveImageUpload({
 
   await storage.put(storageKey, bytes, mimeType);
   try {
-    const [row] = await (db as ReturnType<typeof drizzle>)
+    const [row] = await db
       .insert(items)
       .values({
         id,
@@ -81,6 +82,7 @@ export async function saveImageUpload({
         mimeType,
         sizeBytes: bytes.byteLength,
         fileLastModified,
+        ...metadata,
       })
       .returning({ id: items.id });
     return row.id;

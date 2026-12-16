@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { createMemoryStorage } from "#lib/server/storage/memory";
-import { setStorage } from "#lib/server/storage";
+import { createMemoryStorage } from "../../../lib/server/storage/memory";
+import { setStorage } from "../../../lib/server/storage";
 
-vi.mock("#lib/server/db", () => ({ db: {} }));
+vi.mock("../../../lib/server/db", () => ({ db: {} }));
 
 const { POST } = await import("./+server");
 

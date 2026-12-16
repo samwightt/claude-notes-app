@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { items } from "./db/schema";
 import { createTestDb } from "./db/test-helpers";
@@ -89,6 +90,22 @@ describe("saveImageUpload", () => {
       saveImageUpload({ db: db as never, storage, file: file(PNG, "a.png") }),
     ).rejects.toThrow("db down");
     expect(storage.keys()).toHaveLength(0);
+  });
+});
+
+describe("saveImageUpload metadata", () => {
+  it("stores extracted EXIF metadata on the item", async () => {
+    const { db, storage } = await setup();
+    const bytes = readFileSync("src/lib/server/images/fixtures/with-exif.jpg");
+    await saveImageUpload({
+      db: db as never,
+      storage,
+      file: new File([bytes], "photo.jpg", { type: "image/jpeg" }),
+    });
+    const [row] = await db.select().from(items);
+    expect(row.capturedAt).toBeInstanceOf(Date);
+    expect(row.cameraMake).toBeTruthy();
+    expect(row.latitude).not.toBeNull();
   });
 });
 
