@@ -26,6 +26,7 @@
 
 <form class="panel" method="POST" use:enhance>
   <h1>Create your account</h1>
+  <div class="body">
   <label>
     Name
     <input name="name" bind:value={$form.name} />
@@ -33,6 +34,7 @@
   {#if $errors.name}<p class="error">{$errors.name}</p>{/if}
   <button>Create with passkey</button>
   {#if error}<p class="error">{error}</p>{/if}
+  </div>
 </form>
 
 <style>
@@ -40,13 +42,21 @@
     max-width: 320px;
     margin: 64px auto;
     border: 1px solid var(--color-border);
+    border-radius: var(--radius);
     background: var(--color-surface);
-    padding: var(--space-4);
   }
 
   h1 {
-    margin: 0 0 var(--space-3);
-    font-size: 13px;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    background: var(--gradient-bar);
+    border-bottom: 1px solid var(--color-border);
+    border-radius: var(--radius) var(--radius) 0 0;
+    font-size: var(--font-size);
+  }
+
+  .body {
+    padding: var(--space-3);
   }
 
   input {
@@ -55,13 +65,9 @@
     box-sizing: border-box;
     margin: var(--space-1) 0 var(--space-2);
     padding: var(--space-1);
-    border: 1px solid var(--color-border);
   }
 
   button {
-    background: var(--color-brand);
-    color: var(--color-brand-contrast);
-    border: 0;
     padding: var(--space-1) var(--space-3);
   }
 

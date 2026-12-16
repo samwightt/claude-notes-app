@@ -13,9 +13,11 @@
 
 <div class="panel">
   <h1>Log in</h1>
-  <button onclick={signIn}>Sign in with passkey</button>
-  {#if error}<p class="error">{error}</p>{/if}
-  <p><a href="/setup">Create an account</a></p>
+  <div class="body">
+    <button onclick={signIn}>Sign in with passkey</button>
+    {#if error}<p class="error">{error}</p>{/if}
+    <p><a href="/setup">Create an account</a></p>
+  </div>
 </div>
 
 <style>
@@ -23,19 +25,24 @@
     max-width: 320px;
     margin: 64px auto;
     border: 1px solid var(--color-border);
+    border-radius: var(--radius);
     background: var(--color-surface);
-    padding: var(--space-4);
   }
 
   h1 {
-    margin: 0 0 var(--space-3);
-    font-size: 13px;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    background: var(--gradient-bar);
+    border-bottom: 1px solid var(--color-border);
+    border-radius: var(--radius) var(--radius) 0 0;
+    font-size: var(--font-size);
+  }
+
+  .body {
+    padding: var(--space-3);
   }
 
   button {
-    background: var(--color-brand);
-    color: var(--color-brand-contrast);
-    border: 0;
     padding: var(--space-1) var(--space-3);
   }
 

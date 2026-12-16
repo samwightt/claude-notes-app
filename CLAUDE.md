@@ -16,3 +16,4 @@ Private, self-hosted save-anything app. SvelteKit 3, Drizzle (1.0 RC) on Postgre
 - Unit test databases come from `createTestDb()` in `src/lib/server/db/test-helpers.ts`, which migrates once and loads a snapshot per test. e2e runs the app against a PGlite socket server (`e2e/pglite-server.ts`).
 - Do not comment code that explains itself.
 - Users are not limited to one. Sign-in is passkey only; there are no emails or passwords.
+- Look: inspired by the Web 2.0 era and Blender's UI, not a copy of Facebook or any other site. Dark, dense, discreet and professional: small type, subtle gradient title bars, thin borders, 3px radius, one warm accent color. Keep it unique. All of this is expressed through the tokens in `src/app.css`, so change the tokens rather than individual components.
