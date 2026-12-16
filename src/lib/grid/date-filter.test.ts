@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vite-plus/test";
+import { parseDateFilter } from "./date-filter";
+
+const parse = (query: string) => parseDateFilter(new URLSearchParams(query));
+
+describe("parseDateFilter", () => {
+  it("defaults to newest by upload with no range", () => {
+    expect(parse("")).toEqual({ field: "uploaded", sort: "newest", from: null, to: null });
+  });
+
+  it("reads field, sort and an inclusive day range", () => {
+    expect(parse("field=changed&sort=oldest&from=2026-03-01&to=2026-03-02")).toEqual({
+      field: "changed",
+      sort: "oldest",
+      from: new Date("2026-03-01T00:00:00Z"),
+      to: new Date("2026-03-03T00:00:00Z"),
+    });
+  });
+
+  it("accepts a single open end", () => {
+    expect(parse("to=2026-03-02")).toMatchObject({
+      from: null,
+      to: new Date("2026-03-03T00:00:00Z"),
+    });
+    expect(parse("from=2026-03-02")).toMatchObject({
+      from: new Date("2026-03-02T00:00:00Z"),
+      to: null,
+    });
+  });
+
+  it("uses the viewer's local day when tz is given", () => {
+    expect(parse("from=2026-03-01&to=2026-03-01&tz=-300")).toMatchObject({
+      from: new Date("2026-03-01T05:00:00Z"),
+      to: new Date("2026-03-02T05:00:00Z"),
+    });
+    expect(parse("from=2026-03-01&tz=540").from).toEqual(new Date("2026-02-28T15:00:00Z"));
+  });
+
+  it("falls back to defaults for invalid values", () => {
+    expect(parse("field=nope&sort=sideways&from=yesterday&to=2026-02-31&tz=99999")).toEqual({
+      field: "uploaded",
+      sort: "newest",
+      from: null,
+      to: null,
+    });
+  });
+});
