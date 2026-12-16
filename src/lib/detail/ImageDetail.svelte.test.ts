@@ -71,6 +71,10 @@ describe("image detail page", () => {
     await expect
       .element(page.getByRole("link", { name: /Plan/ }))
       .toHaveAttribute("href", "/items/n1");
+  });
+
+  it("shows the empty state when nothing is related", async () => {
+    await page.viewport(1000, 800);
     render(Page, { data: data() });
     await expect.element(page.getByText("Nothing related yet")).toBeVisible();
   });
