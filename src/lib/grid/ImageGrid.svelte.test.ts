@@ -1,5 +1,5 @@
 import { page } from "vite-plus/test/browser";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
 import "../../app.css";
@@ -26,6 +26,7 @@ function columnCount(list: Element) {
 
 describe("ImageGrid", () => {
   beforeEach(() => mocks.goto.mockReset());
+  afterEach(() => page.viewport(414, 896));
 
   it("shows at least three columns on a phone without horizontal scroll", async () => {
     await page.viewport(375, 700);

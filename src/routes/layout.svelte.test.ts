@@ -1,10 +1,12 @@
 import { page, userEvent } from "vite-plus/test/browser";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { createRawSnippet } from "svelte";
 import Layout from "./+layout.svelte";
 
 describe("root layout", () => {
+  afterEach(() => page.viewport(414, 896));
+
   it("renders the header and its children", async () => {
     const children = createRawSnippet(() => ({ render: () => "<p>child content</p>" }));
     render(Layout, { props: { children, data: { signedIn: false, theme: "device" as const } } });
@@ -24,20 +26,19 @@ describe("root layout", () => {
     await expect.element(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
   });
 
-  it("keeps text pages at the page width and lets wide pages use the board width", async () => {
+  it("keeps text pages at the page width", async () => {
     await page.viewport(1920, 800);
-    const text = createRawSnippet(() => ({ render: () => "<p>text page</p>" }));
-    const first = render(Layout, {
-      props: { children: text, data: { signedIn: false, theme: "device" as const } },
-    });
-    const textMain = document.querySelector("main")!;
-    expect(getComputedStyle(textMain).maxWidth).toBe("1024px");
-    document.body.innerHTML = "";
+    const children = createRawSnippet(() => ({ render: () => "<p>text page</p>" }));
+    render(Layout, { props: { children, data: { signedIn: false, theme: "device" as const } } });
+    expect(getComputedStyle(document.querySelector("main")!).maxWidth).toBe("1024px");
+  });
 
-    const wide = createRawSnippet(() => ({ render: () => "<section data-wide>board</section>" }));
-    const second = render(Layout, {
-      props: { children: wide, data: { signedIn: false, theme: "device" as const } },
-    });
+  it("lets wide pages use the board width", async () => {
+    await page.viewport(1920, 800);
+    const children = createRawSnippet(() => ({
+      render: () => "<section data-wide>board</section>",
+    }));
+    render(Layout, { props: { children, data: { signedIn: false, theme: "device" as const } } });
     expect(getComputedStyle(document.querySelector("main")!).maxWidth).toBe("1800px");
   });
 });
