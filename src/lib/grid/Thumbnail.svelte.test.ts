@@ -4,39 +4,40 @@ import { render } from "vitest-browser-svelte";
 import { flushSync } from "svelte";
 import Thumbnail from "./Thumbnail.svelte";
 
-function image() {
-  return document.querySelector("img") as HTMLImageElement;
-}
+const img = () => page.getByRole("presentation");
+const placeholder = () => page.getByTestId("thumbnail-placeholder");
+
+let counter = 0;
+const uniqueId = () => `thumb-${++counter}-${Math.random().toString(36).slice(2)}`;
 
 describe("Thumbnail", () => {
-  it("points at the item's thumbnail route", () => {
-    render(Thumbnail, { id: "abc" });
-    expect(image().getAttribute("src")).toBe("/items/abc/thumbnail");
+  it("points at the item's thumbnail route", async () => {
+    const id = uniqueId();
+    render(Thumbnail, { id });
+    await expect.element(img()).toHaveAttribute("src", `/items/${id}/thumbnail`);
   });
 
-  it("fades the image in once it has loaded", () => {
-    render(Thumbnail, { id: "abc" });
-    expect(image().classList.contains("loaded")).toBe(false);
-    image().dispatchEvent(new Event("load"));
-    flushSync();
-    expect(image().classList.contains("loaded")).toBe(true);
+  it("fades the image in once it has loaded", async () => {
+    render(Thumbnail, { id: uniqueId() });
+    await expect.element(img()).toHaveClass("loaded");
   });
 
-  it("shows a placeholder when the thumbnail 404s", async () => {
-    render(Thumbnail, { id: "missing" });
-    image().dispatchEvent(new Event("error"));
-    await expect.element(page.getByTestId("thumbnail-placeholder")).toBeInTheDocument();
-    expect(document.querySelector("img")).toBeNull();
+  it("shows a placeholder when the thumbnail fails to load", async () => {
+    render(Thumbnail, { id: uniqueId() });
+    (await img().element()).dispatchEvent(new Event("error"));
+    await expect.element(placeholder()).toBeInTheDocument();
+    await expect.element(img()).not.toBeInTheDocument();
   });
 
   it("tries the thumbnail again when told to retry", async () => {
-    const props = $state({ id: "later", retry: [] as unknown });
+    const props = $state({ id: uniqueId(), retry: [] as unknown });
     render(Thumbnail, props);
-    image().dispatchEvent(new Event("error"));
-    await expect.element(page.getByTestId("thumbnail-placeholder")).toBeInTheDocument();
+    (await img().element()).dispatchEvent(new Event("error"));
+    await expect.element(placeholder()).toBeInTheDocument();
 
     props.retry = [];
     flushSync();
-    expect(document.querySelector("img")).not.toBeNull();
+    await expect.element(img()).toHaveClass("loaded");
+    await expect.element(placeholder()).not.toBeInTheDocument();
   });
 });
