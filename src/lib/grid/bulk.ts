@@ -50,17 +50,14 @@ export async function tagMany(ids: string[], name: string) {
 }
 
 export async function groupImages(ids: string[]) {
-  let target = ids[0];
-  for (const imageId of ids.slice(1)) {
-    const response = await post("/api/groups/append", { targetId: target, imageId });
-    if (!response?.ok) {
-      toasts.error("Could not group the images");
-      await invalidateAll();
-      return false;
-    }
-    target = ((await response.json()) as { groupId: string }).groupId;
+  const response = await post("/api/groups/from-images", { ids });
+  if (!response?.ok) {
+    toasts.error("Could not group the images. Nothing was changed.");
+    await invalidateAll();
+    return false;
   }
-  toasts.success(`Grouped ${ids.length} images`);
+  const { grouped } = (await response.json()) as { grouped: string[] };
+  toasts.success(`Grouped ${grouped.length === 1 ? "1 image" : `${grouped.length} images`}`);
   await invalidateAll();
   return true;
 }

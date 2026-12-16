@@ -11,6 +11,7 @@ import { sha256Hex } from "./images/hash";
 import type { Database, Executor } from "./db/types";
 import { findExactDuplicates } from "./images/duplicates";
 import type { ObjectStorage } from "./storage";
+import { assertWithinQuota, QuotaError } from "./quota";
 
 export function maxUploadBytes() {
   return getConfig().uploadMaxBytes;
@@ -66,6 +67,7 @@ export interface SaveImageInput {
   file: File;
   lastModified?: number | null;
   maxBytes?: number;
+  imported?: { source: string; createdAt: Date | null };
 }
 
 export async function saveImageUpload({
@@ -75,10 +77,17 @@ export async function saveImageUpload({
   file,
   lastModified,
   maxBytes = maxUploadBytes(),
+  imported,
 }: SaveImageInput) {
   if (file.size === 0) throw new UploadError(400, "The file is empty.");
   if (file.size > maxBytes) {
     throw new UploadError(413, `The file is larger than the ${maxBytes} byte limit.`);
+  }
+  try {
+    await assertWithinQuota(db, userId, file.size);
+  } catch (error) {
+    if (error instanceof QuotaError) throw new UploadError(413, error.message);
+    throw error;
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const mimeType = sniffImageType(bytes);
@@ -111,6 +120,10 @@ export async function saveImageUpload({
       contentSha256,
       fileLastModified,
       ...metadata,
+      ...(imported && {
+        importSource: imported.source,
+        ...(imported.createdAt && { createdAt: imported.createdAt }),
+      }),
     });
     await owned.events.record(row.id, { kind: "uploaded", source: USER_SOURCE });
     const exactDuplicates = await findExactDuplicates(db, contentSha256, {

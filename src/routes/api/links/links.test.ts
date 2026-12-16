@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { stubConfigEnv } from "../../../lib/server/test-env";
 import { items } from "../../../lib/server/db/schema";
 import { createTestDb, createTestUser } from "../../../lib/server/db/test-helpers";
 import { library } from "../../../lib/server/library";
@@ -19,6 +20,8 @@ const { POST } = await import("./+server");
 let db: Awaited<ReturnType<typeof createTestDb>>;
 
 beforeEach(async () => {
+  vi.unstubAllEnvs();
+  stubConfigEnv();
   db = await createTestDb();
   await createTestUser(db, "alice");
   await createTestUser(db, "bob");
@@ -35,6 +38,19 @@ const post = (user: unknown, body: unknown) =>
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
   } as never) as Promise<Response>;
+
+describe("POST /api/links quota", () => {
+  it("refuses a link with 413 once the user reaches the item limit, without queueing a fetch", async () => {
+    stubConfigEnv({ MAX_ITEMS_PER_USER: "1" });
+    expect((await post({ id: "alice" }, { url: "https://a.example" })).status).toBe(201);
+    enqueueFetchLink.mockClear();
+    await expect(post({ id: "alice" }, { url: "https://b.example" })).rejects.toMatchObject({
+      status: 413,
+    });
+    expect(enqueueFetchLink).not.toHaveBeenCalled();
+    expect((await post({ id: "bob" }, { url: "https://c.example" })).status).toBe(201);
+  });
+});
 
 describe("POST /api/links", () => {
   it("creates a link owned by the signed-in user and queues the fetch", async () => {

@@ -53,10 +53,16 @@ const data = (overrides: Partial<DetailItem> = {}, nav: Partial<DetailData> = {}
   olderId: "older",
   strip: ["newer", "me", "older"],
   boardPage: 2,
+  position: { current: 3, total: 30 },
   ...nav,
 });
 
 describe("image detail page", () => {
+  it("shows the position next to the filename", async () => {
+    render(Page, { data: data() });
+    await expect.element(page.getByText("3 of 30")).toBeVisible();
+  });
+
   it("shows the filmstrip of neighbouring images with the current one marked", async () => {
     render(Page, { data: data() });
     await expect
@@ -261,5 +267,19 @@ describe("image detail page", () => {
     });
     await expect.element(page.getByRole("heading", { name: "History" })).toBeVisible();
     await expect.element(page.getByText("bad file")).toBeVisible();
+  });
+
+  it("styles field labels, section headings and empty states the same way", async () => {
+    render(Page, { data: data() });
+    const style = (el: Element) => {
+      const { fontSize, color, textTransform } = getComputedStyle(el);
+      return { fontSize, color, textTransform };
+    };
+    const label = style(page.getByText("File name", { exact: true }).element());
+    expect(style(page.getByRole("heading", { name: "History" }).element())).toEqual(label);
+    expect(style(page.getByRole("heading", { name: "Tags" }).element())).toEqual(label);
+    expect(style(page.getByText("Nothing recorded yet.").element())).toEqual(
+      style(page.getByText("No tags yet.").element()),
+    );
   });
 });

@@ -20,6 +20,10 @@ describe("capture key", () => {
     expect(captureKey(key({ key: "k", ctrlKey: true }))).toBeNull();
   });
 
+  it("captures shift+arrow as its own key", () => {
+    expect(captureKey(key({ key: "ArrowLeft", shiftKey: true }))).toBe("Shift+ArrowLeft");
+  });
+
   it("ignores keys pressed during composition", () => {
     expect(captureKey(key({ key: "a", isComposing: true }))).toBeNull();
   });

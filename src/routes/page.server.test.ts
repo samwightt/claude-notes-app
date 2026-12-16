@@ -137,6 +137,38 @@ describe("/ load", () => {
     expect(Object.values(byName)).toContain(`${longLine}\nrest`);
   });
 
+  it("shows a group as one cell with cover and count, and counts cells for pages", async () => {
+    await createTestUser(db as never, "gina");
+    const [set] = await db
+      .insert(items)
+      .values({ userId: "gina", kind: "set" as const, title: "Trip" })
+      .returning();
+    const members = await db
+      .insert(items)
+      .values(
+        [0, 1, 2].map((position) => ({
+          userId: "gina",
+          kind: "image" as const,
+          ...imageFile(),
+          groupId: set.id,
+          position,
+        })),
+      )
+      .returning();
+    const data = await run("gina");
+    expect(data.total).toBe(1);
+    expect(data.items).toEqual([
+      {
+        id: set.id,
+        kind: "set",
+        name: "Trip",
+        count: 3,
+        coverId: members.find((m) => m.position === 0)!.id,
+        thumbnailFailed: false,
+      },
+    ]);
+  });
+
   it("only shows the signed-in user's images", async () => {
     const data = await run("bob");
     expect(data.items.map((item) => item.name)).toEqual(["bob.png"]);
@@ -156,7 +188,7 @@ describe("/ load tag filter", () => {
       query: string;
       items: { id: string }[];
     };
-    expect(result.tag).toBe("Starred");
+    expect(result.tag).toBe("starred");
     expect(result.total).toBe(1);
     expect(result.items.map((i) => i.id)).toEqual([first.id]);
     expect(result.tags).toEqual([expect.objectContaining({ name: "starred", count: 1 })]);
@@ -200,5 +232,23 @@ describe("/ load tag filter paging", () => {
     };
     expect(result.total).toBe(0);
     expect(result.tags.find((t) => t.name === "starred")?.count).toBe(0);
+  });
+});
+
+describe("/ load tag aliases", () => {
+  it("treats an alias in the URL as the canonical tag", async () => {
+    const { library } = await import("../lib/server/library");
+    const lib = library(db as never, "alice");
+    const tag = (await lib.tags.list()).find((t) => t.name === "starred")!;
+    await lib.tags.addAlias(tag.id, "fave");
+    const viaAlias = (await run("alice", "?tag=Fave")) as unknown as {
+      tag: string;
+      total: number;
+      items: { id: string }[];
+    };
+    const viaName = (await run("alice", "?tag=starred")) as unknown as typeof viaAlias;
+    expect(viaAlias.tag).toBe("starred");
+    expect(viaAlias.total).toBe(viaName.total);
+    expect(viaAlias.items.map((i) => i.id)).toEqual(viaName.items.map((i) => i.id));
   });
 });

@@ -16,6 +16,8 @@ export type DetailItem = {
   cameraModel: string | null;
 };
 
+export type DetailPosition = { current: number; total: number };
+
 export type DetailTag = { id: string; name: string };
 
 export type TagData = {
@@ -31,6 +33,7 @@ export type DetailData = TagData & {
   olderId: string | null;
   strip: string[];
   boardPage: number;
+  position: DetailPosition;
 };
 
 export type GroupDetailData = {

@@ -1,13 +1,6 @@
-import type { Layer } from "./registry.js";
+import { arrowAndVim, shiftArrowAndVim, type Layer } from "./keys.js";
 
 export type CatalogAction = { id: string; label: string; keys: string[]; layer?: Layer };
-
-const arrowAndVim = {
-  left: ["ArrowLeft", "h"],
-  right: ["ArrowRight", "l"],
-  up: ["ArrowUp", "k"],
-  down: ["ArrowDown", "j"],
-};
 
 export const actionCatalog: CatalogAction[] = [
   { id: "note.edit", label: "Edit note", keys: ["Enter"] },
@@ -27,12 +20,31 @@ export const actionCatalog: CatalogAction[] = [
   { id: "filmstrip.next", label: "Next in filmstrip", keys: arrowAndVim.right, layer: "form" },
   { id: "group.previous", label: "Previous image in group", keys: arrowAndVim.left },
   { id: "group.next", label: "Next image in group", keys: arrowAndVim.right },
+  { id: "group.edit", label: "Edit the group", keys: ["e"] },
+  {
+    id: "group.select-previous",
+    label: "Select the previous image while editing the group",
+    keys: arrowAndVim.up,
+  },
+  {
+    id: "group.select-next",
+    label: "Select the next image while editing the group",
+    keys: arrowAndVim.down,
+  },
+  {
+    id: "group.move-earlier",
+    label: "Move the selected image earlier",
+    keys: shiftArrowAndVim.left,
+  },
+  { id: "group.move-later", label: "Move the selected image later", keys: shiftArrowAndVim.right },
+  { id: "group.remove", label: "Remove the selected image from the group", keys: ["x"] },
+  { id: "group.ungroup", label: "Ungroup (dissolve the group)", keys: ["U"] },
   { id: "shortcuts.toggle", label: "Show keyboard shortcuts", keys: ["?"] },
   { id: "shortcuts.close", label: "Close keyboard shortcuts", keys: ["Escape"], layer: "dialog" },
   { id: "note.new", label: "New note", keys: ["n"] },
   { id: "board.sort-newest", label: "Sort newest first", keys: ["<"] },
   { id: "board.sort-oldest", label: "Sort oldest first", keys: [">"] },
-  { id: "board.clear-date-filter", label: "Clear date filter", keys: ["x"] },
+  { id: "board.clear-date-filter", label: "Clear date filter", keys: ["X"] },
   { id: "note.cancel", label: "Cancel the new note", keys: ["Escape"], layer: "form" },
   { id: "upload.dismiss", label: "Dismiss upload notifications", keys: ["Escape"], layer: "toast" },
   { id: "upload.retry", label: "Retry failed uploads", keys: ["r"] },

@@ -34,12 +34,12 @@
 </script>
 
 <section aria-label="Tags">
-  <h3>Tags</h3>
+  <h3 class="field-label">Tags</h3>
   {#if tags.length}
     <ul>
       {#each tags as tag (tag.id)}
         <li>
-          <a href={tagHref(tag.name)}>{tag.name}</a>
+          <a href={tagHref(tag.name)} title={tag.name}>{tag.name}</a>
           <form method="POST" action="?/removeTag" use:kitEnhance>
             <input type="hidden" name="tagId" value={tag.id} />
             <button class="remove" aria-label={`Remove tag ${tag.name}`}>×</button>
@@ -48,7 +48,7 @@
       {/each}
     </ul>
   {:else}
-    <p class="empty">No tags yet.</p>
+    <p class="empty-state">No tags yet.</p>
   {/if}
   <form class="add" method="POST" action="?/addTag" use:enhance>
     <input
@@ -75,10 +75,6 @@
 
   h3 {
     margin: 0 0 var(--space-1);
-    color: var(--color-text-muted);
-    font-size: var(--font-size);
-    font-weight: normal;
-    text-transform: uppercase;
   }
 
   ul {
@@ -94,6 +90,9 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
+    box-sizing: border-box;
+    max-width: 100%;
+    min-height: var(--chip-height);
     padding: 0 0 0 var(--space-2);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
@@ -104,9 +103,16 @@
     display: flex;
   }
 
+  li a {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .remove {
-    min-width: var(--touch-target);
-    min-height: var(--touch-target);
+    min-width: var(--chip-height);
+    min-height: var(--chip-height);
     padding: 0;
     background: none;
     border: none;
@@ -114,9 +120,8 @@
     font-size: var(--font-size-large);
   }
 
-  .empty {
+  .empty-state {
     margin: 0 0 var(--space-2);
-    color: var(--color-text-muted);
   }
 
   .add {

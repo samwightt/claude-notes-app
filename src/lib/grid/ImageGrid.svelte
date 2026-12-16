@@ -88,6 +88,10 @@
     return name;
   }
 
+  function groupLabel(item: Extract<BoardItem, { kind: "set" }>) {
+    return `${item.name}, ${item.count} ${item.count === 1 ? "image" : "images"}`;
+  }
+
   let list = $state<HTMLUListElement>();
   let selected = $state(-1);
 
@@ -212,7 +216,7 @@
       keys: ["Delete"],
       run: () => {
         const image = items[selected];
-        if (image) void trash(targets(image.id));
+        if (image && image.kind !== "set") void trash(targets(image.id));
         else if (selection.size > 0) void trash(selection.ids);
       },
       enabled: () =>
@@ -228,7 +232,7 @@
         if (item) selection.toggle(item.id);
       },
       enabled: () =>
-        selected >= 0 &&
+        (selection.size > 0 || selected >= 0) &&
         (document.activeElement === document.body || !!list?.contains(document.activeElement)),
     },
     {
@@ -337,27 +341,39 @@
           data-tile
           href={`/items/${item.id}`}
           class:note={item.kind === "note"}
-          aria-label={item.kind === "note" ? undefined : (item.name ?? "Image")}
+          class:set={item.kind === "set"}
+          aria-label={item.kind === "note"
+            ? undefined
+            : item.kind === "set"
+              ? groupLabel(item)
+              : (item.name ?? "Image")}
           onfocus={() => (selected = index)}
         >
           {#if item.kind === "note"}
             <span class="kind">Note</span>
             <span class="note-title">{item.name}</span>
             {#if item.excerpt}<span class="excerpt">{item.excerpt}</span>{/if}
+          {:else if item.kind === "set"}
+            {#if item.coverId}
+              <Thumbnail id={item.coverId} retry={items} failed={item.thumbnailFailed ?? false} />
+            {/if}
+            <span class="count" aria-hidden="true">{item.count}</span>
           {:else}
             <Thumbnail id={item.id} retry={items} failed={item.thumbnailFailed ?? false} />
           {/if}
         </a>
       {/if}
-      <TileActions
-        name={tileName(item)}
-        selected={selection.has(item.id)}
-        groupable={item.kind === "image"}
-        ontoggle={() => selection.toggle(item.id)}
-        ontrash={() => void trash(targets(item.id))}
-        ontag={() => startTagging(item.id)}
-        ongroup={() => groupWith(item.id)}
-      />
+      {#if item.kind !== "set"}
+        <TileActions
+          name={tileName(item)}
+          selected={selection.has(item.id)}
+          groupable={item.kind === "image"}
+          ontoggle={() => selection.toggle(item.id)}
+          ontrash={() => void trash(targets(item.id))}
+          ontag={() => startTagging(item.id)}
+          ongroup={() => groupWith(item.id)}
+        />
+      {/if}
     </li>
   {/each}
 </ul>
@@ -483,6 +499,33 @@
       line-clamp: 10;
       -webkit-line-clamp: 10;
     }
+  }
+
+  li:has(a.set) {
+    filter: drop-shadow(var(--space-1) var(--space-1) 0 var(--color-border));
+  }
+
+  a.set {
+    position: relative;
+    box-shadow:
+      var(--shadow-inset),
+      calc(var(--space-1) * -0.5) calc(var(--space-1) * -0.5) 0 var(--color-surface-raised);
+  }
+
+  .count {
+    position: absolute;
+    right: var(--space-1);
+    bottom: var(--space-1);
+    min-width: var(--space-4);
+    padding: 0 var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--font-size-small);
+    font-weight: bold;
+    line-height: 1.5;
+    text-align: center;
   }
 
   a:hover {

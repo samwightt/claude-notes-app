@@ -26,20 +26,16 @@ export function inviteFromHeaders(headers: Headers | undefined) {
   return headers?.get(inviteHeader) || undefined;
 }
 
-export type SetupGate = { expected?: string; provided?: string };
+export type SetupGate = (headers: Headers | undefined) => boolean;
 
-export function setupGateFrom(expected: string | undefined, headers: Headers | undefined) {
-  return { expected, provided: headers?.get(setupTokenHeader)?.trim() || undefined };
-}
-
-export function setupTokenAccepted({ expected, provided }: SetupGate) {
-  if (!expected) return true;
-  return timingSafeEqual(
-    createHash("sha256").update(expected).digest(),
-    createHash("sha256")
-      .update(provided ?? "")
-      .digest(),
-  );
+export function createSetupGate(expected: string | undefined): SetupGate {
+  if (!expected) return () => true;
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  const wanted = digest(expected);
+  return (headers) => {
+    const provided = headers?.get(setupTokenHeader)?.trim() ?? "";
+    return timingSafeEqual(wanted, digest(provided));
+  };
 }
 
 export function hashToken(token: string) {
@@ -132,13 +128,13 @@ function assertSignupAllowed(usersExist: boolean, hasUsableInvite: boolean) {
 export async function resolveNewUser(
   adapter: DBAdapter,
   rawContext: string | null | undefined,
-  invite?: string,
-  gate: SetupGate = {},
+  invite: string | undefined,
+  setupAccepted: boolean,
 ) {
   const { name } = parseContext(rawContext);
   const usersExist = await hasUsers(adapter);
   assertSignupAllowed(usersExist, await hasUsableInvite(adapter, invite));
-  if (!usersExist && !setupTokenAccepted(gate)) throw wrongSetupToken();
+  if (!usersExist && !setupAccepted) throw wrongSetupToken();
   return { id: randomUUID(), name };
 }
 
@@ -146,9 +142,9 @@ export async function completeRegistration(
   adapter: DBAdapter,
   user: { id: string; name: string },
   rawContext: string | null | undefined,
-  invite?: string,
+  invite: string | undefined,
+  setupAccepted: boolean,
   extra: { username?: string } = {},
-  gate: SetupGate = {},
 ) {
   const existing = await adapter.findOne({
     model: "user",
@@ -159,7 +155,7 @@ export async function completeRegistration(
   parseContext(rawContext);
   const first = !(await hasUsers(adapter));
   assertSignupAllowed(!first, invite !== undefined);
-  if (first && !setupTokenAccepted(gate)) throw wrongSetupToken();
+  if (first && !setupAccepted) throw wrongSetupToken();
 
   await adapter.create({
     model: "user",
@@ -191,4 +187,22 @@ export async function completeRegistration(
     update: { usedAt: new Date(), usedBy: user.id },
   });
   if (!claimed) throw closed();
+}
+
+export class InviteLimitError extends Error {}
+
+export async function assertInviteCapacity(
+  adapter: DBAdapter,
+  createdBy: string,
+  maxPending: number,
+  now = new Date(),
+) {
+  const pending = (await listInvites(adapter, createdBy, now)).filter(
+    (invite) => invite.status === "pending",
+  );
+  if (pending.length >= maxPending) {
+    throw new InviteLimitError(
+      `You already have ${maxPending} pending invites. Revoke one or wait for them to be used or expire.`,
+    );
+  }
 }

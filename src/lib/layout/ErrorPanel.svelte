@@ -9,7 +9,7 @@
 
 <section class="panel" data-centered aria-labelledby="error-title">
   <h1 id="error-title"><span class="status">{status}</span> {copy.title}</h1>
-  <div class="body">
+  <div class="panel-body">
     <p class="message">{copy.message}</p>
     {#if detail && status !== 404 && status < 500}<p class="detail">{detail}</p>{/if}
     <div class="actions">
@@ -47,9 +47,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .body {
-    padding: var(--space-3);
-  }
 
   p {
     margin: 0 0 var(--space-3);

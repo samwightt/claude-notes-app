@@ -69,6 +69,7 @@ export const items = pgTable(
     fetchStatus: linkFetchStatus(),
     fetchError: text(),
     fetchedAt: timestamp({ withTimezone: true }),
+    importSource: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp({ withTimezone: true }),
@@ -95,6 +96,7 @@ export const items = pgTable(
     index("items_user_id_normalized_url_idx").on(t.userId, t.normalizedUrl),
     index("items_content_sha256_idx").on(t.contentSha256),
     index("items_user_id_created_at_idx").on(t.userId, t.createdAt),
+    unique("items_user_import_source_unique").on(t.userId, t.importSource),
   ],
 );
 
@@ -111,6 +113,24 @@ export const tags = pgTable(
   (t) => [
     unique("tags_user_id_name_unique").on(t.userId, t.name),
     uniqueIndex("tags_user_id_lower_name_unique").on(t.userId, sql`lower(${t.name})`),
+  ],
+);
+
+export const tagAliases = pgTable(
+  "tag_alias",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    tagId: uuid()
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+    alias: text().notNull(),
+  },
+  (t) => [
+    uniqueIndex("tag_alias_user_id_lower_alias_unique").on(t.userId, sql`lower(${t.alias})`),
+    index("tag_alias_tag_id_idx").on(t.tagId),
   ],
 );
 

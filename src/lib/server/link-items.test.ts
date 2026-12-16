@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { stubConfigEnv } from "./test-env";
 import { createTestDb, createTestUser } from "./db/test-helpers";
 import { library } from "./library";
 
@@ -10,6 +11,8 @@ const { createLink } = await import("./link-items");
 describe("createLink", () => {
   let db: Awaited<ReturnType<typeof createTestDb>>;
   beforeEach(async () => {
+    vi.unstubAllEnvs();
+    stubConfigEnv();
     db = await createTestDb();
     await createTestUser(db, "alice");
     await createTestUser(db, "bob");
