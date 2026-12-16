@@ -214,6 +214,57 @@ describe("fetchLink", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("does not overwrite a title edited while the fetch was running", async () => {
+    const { db, userId, storage, item, reload } = await setup("/full");
+    const real = testFetch();
+    const fetch: typeof real = async (url, options) => {
+      const result = await real(url, options);
+      await db.update(items).set({ title: "Edited meanwhile" }).where(eq(items.id, item.id));
+      return result;
+    };
+    await fetchLink(item.id, userId, { db, storage, fetch });
+    expect((await reload()).title).toBe("Edited meanwhile");
+  });
+
+  it("removes stored files and skips when the item is deleted mid-fetch", async () => {
+    const { db, userId, storage, item } = await setup("/full");
+    const real = testFetch();
+    const fetch: typeof real = async (url, options) => {
+      const result = await real(url, options);
+      if (options?.kind === "page") await db.delete(items).where(eq(items.id, item.id));
+      return result;
+    };
+    expect(await fetchLink(item.id, userId, { db, storage, fetch })).toBe("skipped");
+    expect(storage.keys()).toEqual([]);
+  });
+
+  it("keeps the favicon when only the preview image fails", async () => {
+    const { db, userId, storage, item, reload } = await setup("/full");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const real = testFetch();
+    const fetch: typeof real = (url, options) =>
+      url.endsWith("/photo.png") ? Promise.reject(new Error("nope")) : real(url, options);
+    await fetchLink(item.id, userId, { db, storage, fetch });
+    expect(await reload()).toMatchObject({
+      imageKey: null,
+      faviconKey: linkFaviconKey(item.id),
+      fetchStatus: "ready",
+    });
+  });
+
+  it("rethrows unexpected errors while attempts remain and fails on the last", async () => {
+    const { db, userId, storage, item, reload } = await setup("/full");
+    const fetch = vi.fn<NonNullable<Parameters<typeof fetchLink>[2]["fetch"]>>();
+    fetch.mockRejectedValue(new Error("boom"));
+    await expect(
+      fetchLink(item.id, userId, { db, storage, fetch, finalAttempt: false }),
+    ).rejects.toThrow("boom");
+    expect(await fetchLink(item.id, userId, { db, storage, fetch, finalAttempt: true })).toBe(
+      "failed",
+    );
+    expect(await reload()).toMatchObject({ fetchStatus: "failed", fetchError: "boom" });
+  });
+
   it("is idempotent", async () => {
     const { db, userId, storage, item, reload } = await setup("/full");
     await fetchLink(item.id, userId, { db, storage, fetch: testFetch() });

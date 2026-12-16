@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { items } from "../db/schema";
 import { openImage } from "../images/decode";
 import { library } from "../library";
@@ -54,11 +54,15 @@ export async function fetchLink(
   try {
     page = await fetch(item.url, { kind: "page" });
   } catch (error) {
-    if (!(error instanceof FetchError)) throw error;
-    if (error.retryable && !finalAttempt) throw error;
+    const permanent = error instanceof FetchError && !error.retryable;
+    if (!permanent && !finalAttempt) throw error;
     await db
       .update(items)
-      .set({ fetchStatus: "failed", fetchError: error.message, fetchedAt: new Date() })
+      .set({
+        fetchStatus: "failed",
+        fetchError: error instanceof Error ? error.message : String(error),
+        fetchedAt: new Date(),
+      })
       .where(owned.items.owned(eq(items.id, item.id)));
     return "failed";
   }
@@ -69,11 +73,11 @@ export async function fetchLink(
     storeImage(fetch, storage, metadata.faviconUrl, linkFaviconKey(item.id), LINK_FAVICON_SIZE),
   ]);
 
-  await db
+  const updated = await db
     .update(items)
     .set({
-      title: item.title ?? metadata.title ?? new URL(page.url).hostname,
-      body: item.body ?? metadata.description,
+      title: sql`coalesce(${items.title}, ${metadata.title ?? new URL(page.url).hostname})`,
+      body: sql`coalesce(${items.body}, ${metadata.description})`,
       siteName: metadata.siteName,
       imageKey: hasImage ? linkImageKey(item.id) : item.imageKey,
       faviconKey: hasFavicon ? linkFaviconKey(item.id) : item.faviconKey,
@@ -81,7 +85,14 @@ export async function fetchLink(
       fetchError: null,
       fetchedAt: new Date(),
     })
-    .where(owned.items.owned(eq(items.id, item.id)));
+    .where(owned.items.owned(eq(items.id, item.id)))
+    .returning({ id: items.id });
+  if (updated.length === 0) {
+    await Promise.all(
+      [linkImageKey(item.id), linkFaviconKey(item.id)].map((key) => storage.delete(key)),
+    );
+    return "skipped";
+  }
   return "ready";
 }
 
