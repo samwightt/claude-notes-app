@@ -11,6 +11,8 @@ const recognizeItemText = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const ocr = { name: "ocr" };
 vi.mock("./ocr", () => ({ recognizeItemText }));
 vi.mock("../ocr", () => ({ getOcr: () => ocr }));
+const hashImage = vi.fn<(...args: unknown[]) => Promise<boolean>>();
+vi.mock("./hash-image", () => ({ hashImage }));
 
 const { taskList } = await import("./tasks");
 const { OCR_TASK, THUMBNAIL_TASK } = await import("./queue");
@@ -60,5 +62,25 @@ describe("ocr task", () => {
   it("lets failures through so the job is retried", async () => {
     recognizeItemText.mockRejectedValue(new Error("service down"));
     await expect(ocrTask({ itemId: "abc" }, {})).rejects.toThrow("service down");
+  });
+});
+
+describe("hash task", () => {
+  const hashTask = taskList["hash-image"] as (payload: unknown, helpers: unknown) => Promise<void>;
+
+  beforeEach(() => {
+    hashImage.mockReset().mockResolvedValue(true);
+  });
+
+  it("hashes the payload's item", async () => {
+    await hashTask({ itemId: "abc" }, {});
+    expect(hashImage).toHaveBeenCalledWith("abc", { db, storage });
+  });
+
+  it("drops malformed payloads and lets failures retry", async () => {
+    await hashTask({ nope: 1 }, {});
+    expect(hashImage).not.toHaveBeenCalled();
+    hashImage.mockRejectedValue(new Error("boom"));
+    await expect(hashTask({ itemId: "abc" }, {})).rejects.toThrow("boom");
   });
 });

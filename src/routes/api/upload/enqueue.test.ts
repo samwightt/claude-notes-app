@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const enqueueThumbnail = vi.fn<(id: string) => Promise<void>>();
 const enqueueOcr = vi.fn<(id: string) => Promise<void>>();
-const saveImageUpload = vi.fn<(...args: unknown[]) => Promise<string>>();
+const enqueueHash = vi.fn<(id: string) => Promise<void>>();
+const saveImageUpload =
+  vi.fn<(...args: unknown[]) => Promise<{ id: string; exactDuplicates: string[] }>>();
 
 vi.mock("../../../lib/server/db", () => ({ db: {} }));
 vi.mock("../../../lib/server/storage", () => ({ getStorage: () => ({}) }));
-vi.mock("../../../lib/server/jobs/queue", () => ({ enqueueThumbnail, enqueueOcr }));
+vi.mock("../../../lib/server/jobs/queue", () => ({ enqueueThumbnail, enqueueHash, enqueueOcr }));
 vi.mock("../../../lib/server/uploads", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../lib/server/uploads")>()),
   saveImageUpload,
@@ -34,14 +36,16 @@ describe("POST /api/upload background jobs", () => {
   beforeEach(() => {
     enqueueThumbnail.mockReset().mockResolvedValue();
     enqueueOcr.mockReset().mockResolvedValue();
-    saveImageUpload.mockReset().mockResolvedValue("item-1");
+    enqueueHash.mockReset().mockResolvedValue();
+    saveImageUpload.mockReset().mockResolvedValue({ id: "item-1", exactDuplicates: ["old"] });
   });
 
   it("enqueues a thumbnail for the new item", async () => {
     const response = await upload();
     expect(response.status).toBe(201);
-    expect(await response.json()).toEqual({ id: "item-1" });
+    expect(await response.json()).toEqual({ id: "item-1", exactDuplicates: ["old"] });
     expect(enqueueThumbnail).toHaveBeenCalledWith("item-1");
+    expect(enqueueHash).toHaveBeenCalledWith("item-1");
   });
 
   it("still succeeds when the queue is unavailable", async () => {
@@ -58,6 +62,13 @@ describe("POST /api/upload background jobs", () => {
 
   it("still succeeds when the OCR job cannot be queued", async () => {
     enqueueOcr.mockRejectedValue(new Error("down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await upload();
+    expect(response.status).toBe(201);
+  });
+
+  it("still succeeds when hashing cannot be queued", async () => {
+    enqueueHash.mockRejectedValue(new Error("down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     const response = await upload();
     expect(response.status).toBe(201);

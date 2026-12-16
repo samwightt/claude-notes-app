@@ -2,10 +2,11 @@ import { eq } from "drizzle-orm";
 import * as v from "valibot";
 import type { Database } from "../db/types";
 import { items } from "../db/schema";
-import { needsDisplayCopy } from "../images/decode";
+import { prepareImage } from "../images/decode";
 import type { OcrClient } from "../ocr";
 import type { ObjectStorage } from "../storage";
-import { displayKey } from "./keys";
+
+export const OCR_INPUT_SIZE = 2000;
 
 export interface OcrDeps {
   db: Database;
@@ -22,11 +23,17 @@ export async function recognizeItemText(itemId: string, { db, storage, ocr }: Oc
   const [item] = await db.select().from(items).where(eq(items.id, itemId)).limit(1);
   if (!item || item.kind !== "image" || !item.storageKey) return false;
 
-  const key = needsDisplayCopy(item.mimeType) ? displayKey(item.storageKey) : item.storageKey;
-  const stored = await storage.get(key);
-  if (!stored) throw new Error(`${key} is not in storage yet`);
+  const stored = await storage.get(item.storageKey);
+  if (!stored) throw new Error(`${item.storageKey} is not in storage`);
 
-  const result = await ocr.recognize(await readAll(stored.body));
+  const open = await prepareImage(await readAll(stored.body), item.mimeType);
+  const normalized = await open()
+    .resize(OCR_INPUT_SIZE, OCR_INPUT_SIZE, { fit: "inside", withoutEnlargement: true })
+    .flatten({ background: "#ffffff" })
+    .png()
+    .toBuffer();
+
+  const result = await ocr.recognize(new Uint8Array(normalized));
   const text = typeof result?.text === "string" ? result.text.replaceAll("\0", "").trim() : null;
   if (text === null) throw new Error("OCR service returned no text field");
   await db

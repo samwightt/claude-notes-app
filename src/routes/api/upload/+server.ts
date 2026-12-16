@@ -1,7 +1,7 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db } from "../../../lib/server/db";
-import { enqueueOcr, enqueueThumbnail } from "../../../lib/server/jobs/queue";
+import { enqueueHash, enqueueOcr, enqueueThumbnail } from "../../../lib/server/jobs/queue";
 import { getStorage } from "../../../lib/server/storage";
 import { maxUploadBytes, saveImageUpload, UploadError } from "../../../lib/server/uploads";
 
@@ -31,7 +31,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   if (!(file instanceof File)) error(400, 'Send the image as a multipart "file" field.');
 
   try {
-    const id = await saveImageUpload({
+    const { id, exactDuplicates } = await saveImageUpload({
       db,
       storage: getStorage(),
       file,
@@ -43,7 +43,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     await enqueueOcr(id).catch((e: unknown) => {
       console.error(`Could not enqueue OCR for ${id}`, e);
     });
-    return json({ id }, { status: 201 });
+    await enqueueHash(id).catch((e: unknown) => {
+      console.error(`Could not enqueue hashing for ${id}`, e);
+    });
+    return json({ id, exactDuplicates }, { status: 201 });
   } catch (e: unknown) {
     if (e instanceof UploadError) error(e.status, e.message);
     throw e;

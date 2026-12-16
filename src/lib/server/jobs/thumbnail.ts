@@ -14,7 +14,7 @@ export interface ThumbnailDeps {
   storage: ObjectStorage;
 }
 
-async function readAll(body: ReadableStream<Uint8Array>) {
+export async function readAll(body: ReadableStream<Uint8Array>) {
   return new Uint8Array(await new Response(body).arrayBuffer());
 }
 

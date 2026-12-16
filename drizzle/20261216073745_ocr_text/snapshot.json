@@ -2,28 +2,46 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "67cff256-dd32-4f8a-9ab9-92554541a20a",
-  "prevIds": ["791fde8b-e160-40e2-96d1-86787e34383c"],
+  "id": "d1965466-ff5e-44d7-b338-d9f2137146fd",
+  "prevIds": [
+    "bb77162f-3a6a-4c96-8c05-6cc90da645f7"
+  ],
   "footprints": [
     {
       "statementType": "add_column",
-      "statementTarget": ["column", "public", "items", "ocrText"],
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "ocrText"
+      ],
       "writes": [
         "s|col|public.items.ocrText",
         "n|col|public.items.ocrText",
         "e|col|public.items.ocrText"
       ],
-      "reads": ["n|tbl|public.items", "n|sch|public"]
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
     },
     {
       "statementType": "add_column",
-      "statementTarget": ["column", "public", "items", "ocrAt"],
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "ocrAt"
+      ],
       "writes": [
         "s|col|public.items.ocrAt",
         "n|col|public.items.ocrAt",
         "e|col|public.items.ocrAt"
       ],
-      "reads": ["n|tbl|public.items", "n|sch|public"]
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
     }
   ],
   "deltas": [
