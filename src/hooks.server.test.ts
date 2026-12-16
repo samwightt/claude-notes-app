@@ -85,19 +85,27 @@ describe("handle", () => {
 
   it("still redirects signed-out visitors", async () => {
     getSession.mockResolvedValue(null);
-    await expect(run("/").result).rejects.toMatchObject({ status: 303, location: "/login" });
+    const response = await run("/").result;
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/login");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
   });
 
   it("returns 401 for signed-out API requests", async () => {
     getSession.mockResolvedValue(null);
-    await expect(run("/api/upload").result).rejects.toMatchObject({ status: 401 });
+    const response = await run("/api/upload").result;
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ message: "Not signed in." });
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
   it.each(["/loginfoo", "/setup-anything"])(
     "redirects signed-out visitors from %s",
     async (path) => {
       getSession.mockResolvedValue(null);
-      await expect(run(path).result).rejects.toMatchObject({ status: 303, location: "/login" });
+      const response = await run(path).result;
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe("/login");
     },
   );
 

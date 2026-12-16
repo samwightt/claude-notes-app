@@ -1,4 +1,3 @@
-import { error, redirect } from "@sveltejs/kit";
 import type { Handle } from "@sveltejs/kit/hooks";
 import { svelteKitHandler } from "better-auth/svelte-kit";
 import { building } from "$app/env";
@@ -21,8 +20,19 @@ export const handle: Handle = async ({ event, resolve }) => {
       ? library(db, session.user.id).settings.getTheme()
       : Promise.resolve(DEFAULT_THEME));
   const decision = gate(event.locals.user, event.url.pathname);
-  if (decision === "unauthorized") error(401, "Not signed in.");
-  if (decision === "login") redirect(303, "/login");
+  const origin = getConfig().auth.origin;
+  if (decision === "unauthorized") {
+    return applySecurityHeaders(
+      Response.json({ message: "Not signed in." }, { status: 401 }),
+      origin,
+    );
+  }
+  if (decision === "login") {
+    return applySecurityHeaders(
+      new Response(null, { status: 303, headers: { location: "/login" } }),
+      origin,
+    );
+  }
   const response = await svelteKitHandler({
     event,
     resolve: (e) =>
@@ -33,5 +43,5 @@ export const handle: Handle = async ({ event, resolve }) => {
     auth,
     building,
   });
-  return applySecurityHeaders(response, getConfig().auth.origin);
+  return applySecurityHeaders(response, origin);
 };
