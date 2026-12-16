@@ -204,21 +204,21 @@
         <button type="submit" disabled={!dirty || saving} aria-busy={saving}>Save changes</button>
       </form>
       <dl>
-        <dt>Address</dt>
+        <dt class="field-label">Address</dt>
         <dd class="url">
           <a href={link.url} target="_blank" rel="noopener noreferrer">{link.url}</a>
         </dd>
-        <dt>Site</dt>
+        <dt class="field-label">Site</dt>
         <dd class="site">
           {#if showFavicon}
             <img src={`/items/${link.id}/favicon`} alt="" width="16" height="16" />
           {/if}
           {link.siteName ?? link.host}
         </dd>
-        <dt>Saved</dt>
+        <dt class="field-label">Saved</dt>
         <dd><time datetime={new Date(link.createdAt).toISOString()}>{when(link.createdAt)}</time></dd>
         {#if link.fetchedAt}
-          <dt>Last fetched</dt>
+          <dt class="field-label">Last fetched</dt>
           <dd>
             <time datetime={new Date(link.fetchedAt).toISOString()}>{when(link.fetchedAt)}</time>
           </dd>
@@ -370,9 +370,6 @@
 
   dt {
     margin-top: var(--space-2);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-    text-transform: uppercase;
   }
 
   dt:first-child {

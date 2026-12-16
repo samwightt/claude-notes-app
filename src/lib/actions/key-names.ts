@@ -7,6 +7,7 @@ const keyNames: Record<string, string> = {
   " ": "Space",
 };
 
-export function keyName(key: string) {
+export function keyName(key: string): string {
+  if (key.startsWith("Shift+")) return `Shift+${keyName(key.slice(6))}`;
   return keyNames[key] ?? key;
 }

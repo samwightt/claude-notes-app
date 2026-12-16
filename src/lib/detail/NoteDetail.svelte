@@ -219,7 +219,6 @@
 
   article {
     max-width: 72ch;
-    min-height: 40vh;
     padding: var(--space-3);
   }
 
