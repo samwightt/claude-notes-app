@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ComponentProps } from "svelte";
   import type { SuperValidated } from "sveltekit-superforms";
   import type { Theme } from "../../lib/theme";
   import { invalidateAll } from "$app/navigation";
@@ -7,6 +8,7 @@
   import { requireData, type PasskeyClient, type PasskeyRow } from "#lib/passkeys.js";
   import PasskeySettings from "./PasskeySettings.svelte";
   import PasswordSettings from "./PasswordSettings.svelte";
+  import SignInActivity from "./SignInActivity.svelte";
   import SettingsSection from "./SettingsSection.svelte";
   import ThemeSetting from "./ThemeSetting.svelte";
 
@@ -15,6 +17,7 @@
       passkeys: PasskeyRow[];
       themeForm: SuperValidated<{ theme: Theme }>;
       password: { enabled: boolean; username: string | null; hasPassword: boolean };
+      activity: ComponentProps<typeof SignInActivity>["activity"];
     };
     client?: PasskeyClient;
     passwordClient?: PasswordClient;
@@ -35,6 +38,7 @@
     { id: "appearance", title: "Appearance" },
     { id: "passkeys", title: "Passkeys" },
     ...(data.password.enabled ? [{ id: "password", title: "Password" }] : []),
+    { id: "activity", title: "Sign-in activity" },
   ]);
 </script>
 
@@ -71,6 +75,9 @@
       />
     </SettingsSection>
   {/if}
+  <SettingsSection id="activity" title="Sign-in activity">
+    <SignInActivity activity={data.activity} />
+  </SettingsSection>
 </div>
 
 <style>

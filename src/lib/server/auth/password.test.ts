@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { passwordThrottle } from "../db/schema";
 import { genericSignInError, MAX_PASSWORD_LENGTH } from "../../password-policy";
+import { listSignInActivity } from "./sign-in-activity";
 import { createInvite } from "./registration";
 import { setupAuth } from "./test-helpers";
 
@@ -643,5 +644,34 @@ describe("per-account throttle on current-password checks", () => {
     });
     expect(res.status).toBe(200);
     expect(await env.db.select().from(passwordThrottle)).toHaveLength(0);
+  });
+});
+
+describe("sign-in activity", () => {
+  const chrome =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36";
+
+  it("records a successful password sign-in with the device", async () => {
+    const { auth, addUser, addPassword, db } = await setup();
+    await addUser("u1");
+    await addPassword("u1", "alice", goodPassword);
+    await auth.api.passwordSignIn({
+      body: { username: "alice", password: goodPassword },
+      headers: new Headers({ "user-agent": chrome }),
+    });
+    expect(await listSignInActivity(db, "u1")).toMatchObject([
+      { method: "password", success: true, device: "Chrome on Windows" },
+    ]);
+  });
+
+  it("records a wrong password against the account, and nothing for an unknown username", async () => {
+    const { signIn, addUser, addPassword, db } = await setup();
+    await addUser("u1");
+    await addPassword("u1", "alice", goodPassword);
+    await signIn("alice", "wrong password!!");
+    await signIn("nobody", "wrong password!!");
+    expect(await listSignInActivity(db, "u1")).toMatchObject([
+      { method: "password", success: false },
+    ]);
   });
 });
