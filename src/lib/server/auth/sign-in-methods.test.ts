@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  assertCanRemovePassword,
+  assertCanRemovePasskey,
+  hasPassword,
+  lastMethodMessage,
+  signInMethodGuard,
+} from "./sign-in-methods";
+import { setupAuth as setup } from "./test-helpers";
+
+describe("assertCanRemovePasskey", () => {
+  it("rejects removing the only passkey", async () => {
+    const { adapter, addUser } = await setup();
+    await addUser("u1", ["p1"]);
+    await expect(assertCanRemovePasskey(adapter, "u1", "p1", false)).rejects.toMatchObject({
+      statusCode: 400,
+      body: { message: lastMethodMessage },
+    });
+  });
+
+  it("allows removing one of several passkeys", async () => {
+    const { adapter, addUser } = await setup();
+    await addUser("u1", ["p1", "p2"]);
+    await expect(assertCanRemovePasskey(adapter, "u1", "p1", false)).resolves.toBeUndefined();
+  });
+
+  it("leaves ids that are not the caller's to the ownership check", async () => {
+    const { adapter, addUser } = await setup();
+    await addUser("u1", ["p1"]);
+    await addUser("u2", ["p2"]);
+    await expect(assertCanRemovePasskey(adapter, "u1", "p2", false)).resolves.toBeUndefined();
+  });
+});
+
+describe("password as a sign-in method", () => {
+  it("lets the only passkey go when a password remains and password sign-in is on", async () => {
+    const { adapter, addUser, addPassword } = await setup({ passwordAuth: true });
+    await addUser("u1", ["p1"]);
+    await addPassword("u1", "alice", "correct horse battery");
+    expect(await hasPassword(adapter, "u1")).toBe(true);
+    await expect(assertCanRemovePasskey(adapter, "u1", "p1", true)).resolves.toBeUndefined();
+  });
+
+  it("does not count a password when password sign-in is off", async () => {
+    const { adapter, addUser, addPassword } = await setup();
+    await addUser("u1", ["p1"]);
+    await addPassword("u1", "alice", "correct horse battery");
+    await expect(assertCanRemovePasskey(adapter, "u1", "p1", false)).rejects.toMatchObject({
+      body: { message: lastMethodMessage },
+    });
+  });
+
+  it("refuses to remove the password of a user without passkeys", async () => {
+    const { adapter, addUser, addPassword } = await setup({ passwordAuth: true });
+    await addUser("u1");
+    await addPassword("u1", "alice", "correct horse battery");
+    await expect(assertCanRemovePassword(adapter, "u1")).rejects.toMatchObject({
+      statusCode: 400,
+      body: { message: lastMethodMessage },
+    });
+  });
+
+  it("allows removing the password while a passkey remains", async () => {
+    const { adapter, addUser, addPassword } = await setup({ passwordAuth: true });
+    await addUser("u1", ["p1"]);
+    await addPassword("u1", "alice", "correct horse battery");
+    await expect(assertCanRemovePassword(adapter, "u1")).resolves.toBeUndefined();
+  });
+
+  it("reports no password for users who never set one", async () => {
+    const { adapter, addUser } = await setup();
+    await addUser("u1", ["p1"]);
+    expect(await hasPassword(adapter, "u1")).toBe(false);
+  });
+});
+
+describe("sign-in method guard hook", () => {
+  it("matches the passkey delete and account unlink endpoints only", () => {
+    const [passkey, unlink] = signInMethodGuard({ passwordEnabled: true }).hooks.before;
+    expect(passkey.matcher({ path: "/passkey/delete-passkey" } as never)).toBe(true);
+    expect(passkey.matcher({ path: "/passkey/update-passkey" } as never)).toBe(false);
+    expect(unlink.matcher({ path: "/unlink-account" } as never)).toBe(true);
+  });
+});
+
+describe("passkey management endpoints", () => {
+  it("deletes the last passkey when a password remains", async () => {
+    const { auth, addUser, addPassword, headersFor, remaining } = await setup({
+      passwordAuth: true,
+    });
+    await addUser("u1", ["p1"]);
+    await addPassword("u1", "alice", "correct horse battery");
+    await auth.api.deletePasskey({ headers: await headersFor("u1"), body: { id: "p1" } });
+    expect(await remaining("u1")).toBe(0);
+  });
+
+  it("blocks unlinking accounts over HTTP", async () => {
+    const { auth, addUser, headersFor } = await setup({ passwordAuth: true });
+    await addUser("u1", ["p1"]);
+    await expect(
+      auth.api.unlinkAccount({
+        headers: await headersFor("u1"),
+        body: { providerId: "credential" },
+      }),
+    ).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it("refuses to delete the last passkey and keeps it", async () => {
+    const { auth, addUser, headersFor, remaining } = await setup();
+    await addUser("u1", ["p1"]);
+    const headers = await headersFor("u1");
+    await expect(auth.api.deletePasskey({ headers, body: { id: "p1" } })).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(await remaining("u1")).toBe(1);
+  });
+
+  it("deletes a passkey when another remains", async () => {
+    const { auth, addUser, headersFor, remaining } = await setup();
+    await addUser("u1", ["p1", "p2"]);
+    const headers = await headersFor("u1");
+    await auth.api.deletePasskey({ headers, body: { id: "p1" } });
+    expect(await remaining("u1")).toBe(1);
+  });
+
+  it("does not let a user delete or rename another user's passkey", async () => {
+    const { auth, addUser, headersFor, remaining } = await setup();
+    await addUser("u1", ["p1", "p1b"]);
+    await addUser("u2", ["p2", "p2b"]);
+    const headers = await headersFor("u1");
+    await expect(auth.api.deletePasskey({ headers, body: { id: "p2" } })).rejects.toBeInstanceOf(
+      Error,
+    );
+    await expect(
+      auth.api.updatePasskey({ headers, body: { id: "p2", name: "mine now" } }),
+    ).rejects.toBeInstanceOf(Error);
+    expect(await remaining("u2")).toBe(2);
+  });
+
+  it("lists only the signed-in user's passkeys", async () => {
+    const { auth, addUser, headersFor } = await setup();
+    await addUser("u1", ["p1"]);
+    await addUser("u2", ["p2"]);
+    const list = await auth.api.listPasskeys({ headers: await headersFor("u1") });
+    expect(list.map((p) => p.id)).toEqual(["p1"]);
+  });
+});

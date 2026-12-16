@@ -1,0 +1,66 @@
+import { APIError, type BetterAuthPlugin, type DBAdapter } from "better-auth";
+import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+
+export const lastMethodMessage = "You can't remove your last sign-in method.";
+
+export async function listPasskeyIds(adapter: DBAdapter, userId: string) {
+  const rows = await adapter.findMany<{ id: string }>({
+    model: "passkey",
+    where: [{ field: "userId", value: userId }],
+  });
+  return rows.map((row) => row.id);
+}
+
+export async function hasPassword(adapter: DBAdapter, userId: string) {
+  const rows = await adapter.findMany<{ password: string | null }>({
+    model: "account",
+    where: [
+      { field: "userId", value: userId },
+      { field: "providerId", value: "credential" },
+    ],
+  });
+  return rows.some((row) => Boolean(row.password));
+}
+
+export async function assertCanRemovePasskey(
+  adapter: DBAdapter,
+  userId: string,
+  passkeyId: string,
+  passwordEnabled: boolean,
+) {
+  const own = await listPasskeyIds(adapter, userId);
+  if (own.length > 1 || !own.includes(passkeyId)) return;
+  if (passwordEnabled && (await hasPassword(adapter, userId))) return;
+  throw new APIError("BAD_REQUEST", { message: lastMethodMessage });
+}
+
+export async function assertCanRemovePassword(adapter: DBAdapter, userId: string) {
+  if ((await listPasskeyIds(adapter, userId)).length === 0) {
+    throw new APIError("BAD_REQUEST", { message: lastMethodMessage });
+  }
+}
+
+export function signInMethodGuard({ passwordEnabled }: { passwordEnabled: boolean }) {
+  return {
+    id: "sign-in-method-guard",
+    hooks: {
+      before: [
+        {
+          matcher: (ctx) => ctx.path === "/passkey/delete-passkey",
+          handler: createAuthMiddleware(async (ctx) => {
+            const session = await getSessionFromCtx(ctx);
+            const id = (ctx.body as { id?: unknown } | undefined)?.id;
+            if (!session || typeof id !== "string") return;
+            await assertCanRemovePasskey(ctx.context.adapter, session.user.id, id, passwordEnabled);
+          }),
+        },
+        {
+          matcher: (ctx) => ctx.path === "/unlink-account",
+          handler: createAuthMiddleware(async () => {
+            throw new APIError("FORBIDDEN", { message: "Accounts are managed in settings." });
+          }),
+        },
+      ],
+    },
+  } satisfies BetterAuthPlugin;
+}
