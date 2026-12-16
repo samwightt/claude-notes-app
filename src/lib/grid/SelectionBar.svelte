@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TagNameField from "#lib/detail/TagNameField.svelte";
   type Props = {
     count: number;
     groupable: boolean;
@@ -42,14 +43,12 @@
     <span class="count" role="status">{count} selected</span>
     {#if tagging}
       <form onsubmit={submit}>
-        <input
-          bind:this={field}
+        <TagNameField
+          bind:field
           bind:value={name}
-          aria-label="Tag name"
-          placeholder="Tag name"
-          list="selection-tags"
-          autocomplete="off"
-          maxlength="100"
+          label="Tag name"
+          suggestions={knownTags}
+          maxlength={100}
           onkeydown={(event) => {
             if (event.key === "Escape") {
               event.stopPropagation();
@@ -57,9 +56,6 @@
             }
           }}
         />
-        <datalist id="selection-tags">
-          {#each knownTags as tag (tag)}<option value={tag}></option>{/each}
-        </datalist>
         <button>Apply</button>
         <button type="button" class="plain" onclick={() => (tagging = false)}>Cancel</button>
       </form>
@@ -92,7 +88,7 @@
     gap: var(--space-1);
   }
 
-  input {
+  form :global(input) {
     min-height: var(--space-4);
     box-sizing: border-box;
   }
@@ -115,7 +111,7 @@
 
   @media (pointer: coarse) {
     button,
-    input {
+    form :global(input) {
       min-height: var(--touch-target);
     }
   }
