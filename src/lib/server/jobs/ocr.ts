@@ -27,9 +27,11 @@ export async function recognizeItemText(itemId: string, { db, storage, ocr }: Oc
   if (!stored) throw new Error(`${key} is not in storage yet`);
 
   const result = await ocr.recognize(await readAll(stored.body));
+  const text = typeof result?.text === "string" ? result.text.replaceAll("\0", "").trim() : null;
+  if (text === null) throw new Error("OCR service returned no text field");
   await db
     .update(items)
-    .set({ ocrText: result.text.trim(), ocrAt: new Date() })
+    .set({ ocrText: text, ocrAt: new Date() })
     .where(eq(items.id, itemId));
   return true;
 }

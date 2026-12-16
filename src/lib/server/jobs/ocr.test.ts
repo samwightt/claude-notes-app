@@ -94,4 +94,34 @@ describe("recognizeItemText", () => {
     expect(await recognizeItemText(item.id, { db, storage, ocr })).toBe(false);
     expect(ocr.calls).toHaveLength(0);
   });
+
+  it("throws when the original is missing from storage", async () => {
+    const { db, storage, item } = await setup();
+    await expect(
+      recognizeItemText(item.id, { db, storage, ocr: createMemoryOcr() }),
+    ).rejects.toThrow("not in storage");
+  });
+
+  it("overwrites earlier text when run again", async () => {
+    const { db, storage, item } = await setup();
+    await storage.put("images/a.png", bytes(1), "image/png");
+    await recognizeItemText(item.id, { db, storage, ocr: createMemoryOcr(() => "old") });
+    await recognizeItemText(item.id, { db, storage, ocr: createMemoryOcr(() => "new") });
+    expect((await row(db, item.id)).ocrText).toBe("new");
+  });
+
+  it("strips NUL characters that Postgres cannot store", async () => {
+    const { db, storage, item } = await setup();
+    await storage.put("images/a.png", bytes(1), "image/png");
+    await recognizeItemText(item.id, { db, storage, ocr: createMemoryOcr(() => "a\0b") });
+    expect((await row(db, item.id)).ocrText).toBe("ab");
+  });
+
+  it("throws on a malformed service response", async () => {
+    const { db, storage, item } = await setup();
+    await storage.put("images/a.png", bytes(1), "image/png");
+    const ocr = { recognize: async () => ({}) as never };
+    await expect(recognizeItemText(item.id, { db, storage, ocr })).rejects.toThrow("no text");
+    expect((await row(db, item.id)).ocrAt).toBeNull();
+  });
 });

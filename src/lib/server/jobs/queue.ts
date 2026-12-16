@@ -3,11 +3,13 @@ import { makeWorkerUtils, type WorkerUtils } from "graphile-worker";
 export const THUMBNAIL_TASK = "generate-thumbnail";
 export const THUMBNAIL_MAX_ATTEMPTS = 5;
 export const OCR_TASK = "recognize-text";
-export const OCR_MAX_ATTEMPTS = 8;
+export const OCR_MAX_ATTEMPTS = 12;
 
 export interface ThumbnailPayload {
   itemId: string;
 }
+
+export type OcrPayload = ThumbnailPayload;
 
 let utils: Promise<WorkerUtils> | undefined;
 
@@ -30,7 +32,7 @@ export async function enqueueThumbnail(itemId: string) {
 }
 
 export async function enqueueOcr(itemId: string) {
-  const payload: ThumbnailPayload = { itemId };
+  const payload: OcrPayload = { itemId };
   await (
     await getWorkerUtils()
   ).addJob(OCR_TASK, payload, {

@@ -58,4 +58,9 @@ describe("enqueueOcr", () => {
       { jobKey: `${OCR_TASK}:a`, maxAttempts: OCR_MAX_ATTEMPTS },
     );
   });
+
+  it("propagates queue failures to the caller", async () => {
+    addJob.mockReset().mockRejectedValue(new Error("db down"));
+    await expect(enqueueOcr("a")).rejects.toThrow("db down");
+  });
 });

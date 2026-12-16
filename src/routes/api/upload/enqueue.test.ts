@@ -30,7 +30,7 @@ async function upload() {
   return POST({ request, locals: { user: { id: "u" } } } as never);
 }
 
-describe("POST /api/upload thumbnail job", () => {
+describe("POST /api/upload background jobs", () => {
   beforeEach(() => {
     enqueueThumbnail.mockReset().mockResolvedValue();
     enqueueOcr.mockReset().mockResolvedValue();
