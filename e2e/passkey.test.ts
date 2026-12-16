@@ -52,9 +52,9 @@ test("closes signup after the first user and opens it again with an invite", asy
   strangerPage.on("request", (r) => requested.push(r.url()));
   const token = new URL(link).searchParams.get("invite")!;
   await strangerPage.goto(link);
-  await expect(strangerPage.getByLabel("Name")).toBeVisible();
+  await expect(strangerPage.getByLabel("Name", { exact: true })).toBeVisible();
   await expect(strangerPage).toHaveURL(/\/setup$/);
-  await strangerPage.getByLabel("Name").fill("Friend");
+  await strangerPage.getByLabel("Name", { exact: true }).fill("Friend");
   await strangerPage.getByRole("button", { name: "Create with passkey" }).click();
   await expect(strangerPage.getByText("Nothing saved yet.")).toBeVisible();
   const afterLoad = requested.filter((u) => !u.includes("/setup?invite="));

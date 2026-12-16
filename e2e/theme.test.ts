@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { addAuthenticator, createAccount, resetUsers } from "./helpers";
+import { createPasswordAccount, resetUsers, signInWithPassword } from "./helpers";
 
 test.beforeEach(resetUsers);
 
 test("theme setting applies server-side before paint and persists", async ({ page, context }) => {
-  await addAuthenticator(page);
-  await createAccount(page, "Sam");
+  await createPasswordAccount(page, "Sam");
   await expect(page.getByText("Nothing saved yet.")).toBeVisible();
 
   await page.goto("/settings");
@@ -26,6 +25,7 @@ test("theme setting applies server-side before paint and persists", async ({ pag
   await context.clearCookies();
   await page.goto("/login");
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
+  await signInWithPassword(page, "sam");
   await expect(page.getByText("Nothing saved yet.")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
