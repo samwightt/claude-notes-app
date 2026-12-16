@@ -46,6 +46,14 @@ describe("/?/addLink", () => {
     expect(enqueueFetchLink).toHaveBeenCalledExactlyOnceWith(link.id, "alice");
   });
 
+  it("never stores credentials from the URL", async () => {
+    await post("https://user:secret@creds.example/x");
+    const links = await linksOf("alice");
+    const saved = links.find((l) => l.url?.includes("creds.example"));
+    expect(saved?.url).toBe("https://creds.example/x");
+    expect(saved?.title).toBe("creds.example");
+  });
+
   it("rejects an invalid URL without creating or enqueuing anything", async () => {
     const before = (await linksOf("alice")).length;
     const result = await post("ftp://example.com");
@@ -69,7 +77,7 @@ describe("/?/addLink", () => {
   });
 
   it("scopes links to their owner on the board", async () => {
-    await post("https://alice-only.example");
+    await post("https://alice-only.example/");
     const board = async (userId: string) =>
       (await load({
         locals: { user: { id: userId } },
@@ -77,7 +85,7 @@ describe("/?/addLink", () => {
       } as never)) as {
         links: Array<{ url: string; title: string; status: string }>;
       };
-    expect((await board("alice")).links.map((l) => l.url)).toContain("https://alice-only.example");
+    expect((await board("alice")).links.map((l) => l.url)).toContain("https://alice-only.example/");
     expect((await board("bob")).links.map((l) => l.url)).not.toContain(
       "https://alice-only.example",
     );

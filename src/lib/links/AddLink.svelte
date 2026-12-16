@@ -33,7 +33,7 @@
         toasts.error(result.error);
         return;
       }
-      toasts.success("Link saved");
+      toasts.success(result.message ?? "Link saved");
       close();
       await onsaved?.();
     },
@@ -87,12 +87,14 @@
         placeholder="example.com/article"
         autofocus
         aria-invalid={message ? "true" : undefined}
+        aria-describedby={message ? "add-link-error" : undefined}
         bind:value={$form.url}
+        oninput={() => (serverError = null)}
       />
     </label>
     <button disabled={busy} aria-busy={busy}>Save link</button>
     <button type="button" class="secondary" onclick={close}>Cancel</button>
-    {#if message}<p class="error" role="alert">{message}</p>{/if}
+    {#if message}<p class="error" id="add-link-error" role="alert">{message}</p>{/if}
   </form>
 {:else}
   <button type="button" class="secondary" onclick={show}>Add link</button>

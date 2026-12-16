@@ -1,6 +1,6 @@
 import { deserialize } from "$app/forms";
 
-export type SaveLinkResult = { ok: true } | { ok: false; error: string };
+export type SaveLinkResult = { ok: true; message?: string } | { ok: false; error: string };
 
 export async function saveLinkRequest(url: string): Promise<SaveLinkResult> {
   const body = new FormData();
@@ -12,7 +12,10 @@ export async function saveLinkRequest(url: string): Promise<SaveLinkResult> {
       headers: { "x-sveltekit-action": "true" },
     });
     const result = deserialize(await response.text());
-    if (result.type === "success") return { ok: true };
+    if (result.type === "success") {
+      const form = (result.data as { form?: { message?: unknown } } | undefined)?.form;
+      return { ok: true, message: typeof form?.message === "string" ? form.message : undefined };
+    }
     if (result.type === "failure") {
       const errors = (result.data as { form?: { errors?: { url?: string[] } } } | undefined)?.form
         ?.errors;

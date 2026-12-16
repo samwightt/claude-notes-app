@@ -239,6 +239,8 @@ describe("library image neighbours with equal timestamps", () => {
       { id: mine.id },
     ]);
     expect(await bob.items.listLinks()).toHaveLength(1);
+    await alice.items.trash(mine.id);
+    expect(await alice.items.listLinks()).toHaveLength(1);
     expect(await bob.items.findLinksByUrl("https://example.com/b")).toEqual([]);
   });
 });

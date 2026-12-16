@@ -18,10 +18,20 @@ describe("saveLinkRequest", () => {
 
   it("posts the url to the addLink action", async () => {
     fetchMock.mockResolvedValue(action({ type: "success", status: 200, data: {} }));
-    expect(await saveLinkRequest("https://a.example")).toEqual({ ok: true });
+    expect(await saveLinkRequest("https://a.example")).toEqual({ ok: true, message: undefined });
     const [target, init] = fetchMock.mock.calls[0] ?? [];
     expect(target).toBe("/?/addLink");
     expect(((init as RequestInit).body as FormData).get("url")).toBe("https://a.example");
+  });
+
+  it("passes on the server message", async () => {
+    fetchMock.mockResolvedValue(
+      action({ type: "success", status: 200, data: { form: { message: "Saved, but late" } } }),
+    );
+    expect(await saveLinkRequest("https://a.example")).toEqual({
+      ok: true,
+      message: "Saved, but late",
+    });
   });
 
   it("returns the field error from a failure", async () => {
