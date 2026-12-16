@@ -1057,9 +1057,9 @@ describe("tag name and alias uniqueness in the database", () => {
     const { db, alice } = await setup();
     const humor = await alice.tags.insert({ name: "humor" });
     await alice.tags.addAlias(humor.id, "lol");
-    await expect(db.insert(tags).values({ userId: "alice", name: "LOL" })).rejects.toThrow(
-      "is already an alias",
-    );
+    await expect(db.insert(tags).values({ userId: "alice", name: "LOL" })).rejects.toMatchObject({
+      cause: { message: expect.stringContaining("is already an alias") },
+    });
   });
 
   it("refuses an alias that is already a tag name, even bypassing the library", async () => {
