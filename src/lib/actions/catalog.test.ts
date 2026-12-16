@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { actionCatalog } from "./catalog";
+import { actionCatalog, scopeLabels, scopeOf } from "./catalog";
 import { arrowAndVim, layers } from "./keys";
 import * as registryModule from "./registry";
 
@@ -46,6 +46,13 @@ describe("action catalog", () => {
 
   it("has one entry per id", () => {
     expect(ids.length).toBe(new Set(ids).size);
+  });
+
+  it("labels the scope of every action, so none falls back to General", () => {
+    const prefixes = new Set(ids.map((id) => id.split(".")[0]));
+    expect([...prefixes].filter((prefix) => !(prefix in scopeLabels))).toEqual([]);
+    expect(ids.filter((id) => scopeOf(id) === "General")).toEqual([]);
+    expect(Object.keys(scopeLabels).filter((prefix) => !prefixes.has(prefix))).toEqual([]);
   });
 
   it("lists every action that components register", () => {

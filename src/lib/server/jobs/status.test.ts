@@ -209,6 +209,13 @@ describe("retryAll", () => {
     expect(deps.ocr).toHaveBeenCalledWith(mine.id, "u1");
     expect(deps.thumbnail).not.toHaveBeenCalledWith(theirs.id, expect.anything());
   });
+
+  it("retries at most the given number of failures in one go", async () => {
+    const { db, image, deps } = await setup();
+    for (let i = 0; i < 5; i++) await image("u1", { thumbnailError: "x" });
+    expect(await retryAll(db, "u1", deps, 3)).toBe(3);
+    expect(deps.thumbnail).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe("without the worker schema", () => {

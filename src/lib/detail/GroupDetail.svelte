@@ -7,20 +7,39 @@
   import { swipe } from "#lib/gestures/swipe.js";
   import Thumbnail from "#lib/grid/Thumbnail.svelte";
   import { toasts } from "#lib/toast/toasts.svelte.js";
+  import DetailHeader from "./DetailHeader.svelte";
   import Filmstrip from "./Filmstrip.svelte";
   import { moveMember, moveTarget, nextSelection, removeMember, ungroup } from "./group-edit.js";
   import ImageMetadata from "./ImageMetadata.svelte";
-  import type { GroupDetailData } from "./types.js";
+  import type { DetailStep, GroupDetailData } from "./types.js";
+  import { useDetailBack } from "./use-detail-back.svelte.js";
 
   let { data }: { data: GroupDetailData } = $props();
 
   const hints = useHints();
+
   const count = $derived(data.memberIds.length);
   const name = $derived(data.group.title ?? "Untitled group");
   const imageName = $derived(data.item?.title ?? data.item?.originalName ?? "Image");
   const hasPrevious = $derived(data.position > 1);
   const hasNext = $derived(data.position < count);
   const hrefAt = (position: number) => `/items/${data.group.id}?n=${position}`;
+  const steps = $derived<{ newer: DetailStep; older: DetailStep }>({
+    newer: {
+      href: hasPrevious ? hrefAt(data.position - 1) : null,
+      label: "← Previous",
+      action: "group.previous",
+      unavailable: "This is the first image",
+    },
+    older: {
+      href: hasNext ? hrefAt(data.position + 1) : null,
+      label: "Next →",
+      action: "group.next",
+      unavailable: "This is the last image",
+    },
+  });
+
+  useDetailBack(() => pageHref(1));
 
   function step(delta: -1 | 1) {
     const target = data.position + delta;
@@ -141,56 +160,31 @@
       enabled: () => hasNext,
       run: () => step(1),
     },
-    {
-      id: "detail.back",
-      label: "Back to the board",
-      keys: ["Escape"],
-      run: () => void goto(pageHref(1)),
-    },
   ]);
 </script>
+
+{#snippet editButton()}
+  <button
+    type="button"
+    class="secondary"
+    aria-pressed={editing}
+    title={hints.title("group.edit")}
+    aria-keyshortcuts={hints.shortcuts("group.edit")}
+    onclick={toggleEditing}>{editing ? "Done" : "Edit group"}</button
+  >
+{/snippet}
 
 <svelte:head><title>{name}</title></svelte:head>
 
 <section class="panel" data-wide>
-  <header>
-    <h2>{name}</h2>
-    <nav aria-label="Group navigation">
-      <button
-        type="button"
-        class="secondary"
-        disabled={!hasPrevious}
-        title={hints.title("group.previous")}
-        aria-keyshortcuts={hints.shortcuts("group.previous")}
-        onclick={() => step(-1)}>← Previous</button
-      >
-      <span class="position" aria-live="polite">{data.item ? data.position : 0} / {count}</span>
-      <button
-        type="button"
-        class="secondary"
-        disabled={!hasNext}
-        title={hints.title("group.next")}
-        aria-keyshortcuts={hints.shortcuts("group.next")}
-        onclick={() => step(1)}>Next →</button
-      >
-    </nav>
-    {#if count > 0}
-      <button
-        type="button"
-        class="secondary"
-        aria-pressed={editing}
-        title={hints.title("group.edit")}
-        aria-keyshortcuts={hints.shortcuts("group.edit")}
-        onclick={toggleEditing}>{editing ? "Done" : "Edit group"}</button
-      >
-    {/if}
-    <a
-      class="button secondary"
-      href={pageHref(1)}
-      title={hints.title("detail.back")}
-      aria-keyshortcuts={hints.shortcuts("detail.back")}>Board</a
-    >
-  </header>
+  <DetailHeader
+    {name}
+    noun="group"
+    boardHref={pageHref(1)}
+    position={data.item ? { current: data.position, total: count } : undefined}
+    {steps}
+    actions={count > 0 ? editButton : undefined}
+  />
   <div class="body">
     <div class="main">
       {#if editing}
@@ -259,7 +253,7 @@
           {/each}
         </ol>
       {:else if data.item}
-        <div class="stage" use:swipe={{ onleft: () => step(1), onright: () => step(-1) }}>
+        <div class="stage" {@attach swipe({ onleft: () => step(1), onright: () => step(-1) })}>
           <img src={`/items/${data.item.id}/display`} alt={imageName} />
         </div>
         <Filmstrip ids={data.memberIds} currentId={data.item.id} hrefFor={(_, i) => hrefAt(i + 1)} />
@@ -286,33 +280,9 @@
     background: var(--color-surface);
   }
 
-  header {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-2);
-    border-bottom: 1px solid var(--color-border);
-  }
 
-  h2 {
-    flex: 1;
-    margin: 0;
-    font-size: var(--font-size-title);
-  }
 
-  nav {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-  }
 
-  .position {
-    min-width: 4ch;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-text-muted);
-  }
 
   .body {
     display: grid;
@@ -422,10 +392,6 @@
       min-width: var(--touch-target);
     }
 
-    nav button {
-      min-width: var(--touch-target);
-      min-height: var(--touch-target);
-    }
   }
 
   @media (max-width: 640px) {

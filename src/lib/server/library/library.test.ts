@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
-import { items, tags } from "../db/schema";
-import { eq } from "drizzle-orm";
+import { items, tagAliases, tags } from "../db/schema";
+import { eq, sql } from "drizzle-orm";
 import { isTrashableKind, library } from ".";
 
 async function setup() {
@@ -135,6 +135,28 @@ describe("library settings", () => {
     await bob.settings.setTheme("light");
     expect(await alice.settings.getTheme()).toBe("dark");
     expect(await bob.settings.getTheme()).toBe("light");
+  });
+});
+
+describe("library board view setting", () => {
+  it("defaults to grid and stores the view per user without touching the theme", async () => {
+    const { alice, bob } = await setup();
+    expect(await alice.settings.getBoardView()).toBe("grid");
+    await alice.settings.setTheme("dark");
+    await alice.settings.setBoardView("table");
+    await bob.settings.setBoardView("grid");
+    expect(await alice.settings.getBoardView()).toBe("table");
+    expect(await alice.settings.getTheme()).toBe("dark");
+    expect(await bob.settings.getBoardView()).toBe("grid");
+    await alice.settings.setBoardView("grid");
+    expect(await alice.settings.getBoardView()).toBe("grid");
+  });
+
+  it("keeps the board view when the theme changes", async () => {
+    const { alice } = await setup();
+    await alice.settings.setBoardView("table");
+    await alice.settings.setTheme("light");
+    expect(await alice.settings.getBoardView()).toBe("table");
   });
 });
 
@@ -947,6 +969,138 @@ describe("library tag filter", () => {
   });
 });
 
+describe("library search", () => {
+  const page = { limit: 20, offset: 0 };
+
+  async function seeded() {
+    const { db, alice, bob } = await setup();
+    const kitchen = await alice.items.insert({
+      kind: "note",
+      title: "Kitchen plans",
+      body: "Replace the cabinets and repaint the walls",
+      createdAt: at(1),
+    });
+    const garden = await alice.items.insert({
+      kind: "note",
+      body: "Tomatoes need staking before July",
+      createdAt: at(2),
+    });
+    return { db, alice, bob, kitchen, garden };
+  }
+
+  const ids = async (library: Awaited<ReturnType<typeof setup>>["alice"], query: string) =>
+    (await library.items.search(query, page)).items.map((item) => item.id);
+
+  it("finds a word in a note's body or title", async () => {
+    const { alice, kitchen, garden } = await seeded();
+    expect(await ids(alice, "cabinets")).toEqual([kitchen.id]);
+    expect(await ids(alice, "kitchen")).toEqual([kitchen.id]);
+    expect(await ids(alice, "tomatoes")).toEqual([garden.id]);
+  });
+
+  it("matches prefixes and every word of the query", async () => {
+    const { alice, kitchen } = await seeded();
+    expect(await ids(alice, "cabin")).toEqual([kitchen.id]);
+    expect(await ids(alice, "repaint walls")).toEqual([kitchen.id]);
+    expect(await ids(alice, "repaint tomatoes")).toEqual([]);
+  });
+
+  it("finds an item despite a one-letter typo", async () => {
+    const { alice, kitchen, garden } = await seeded();
+    expect(await ids(alice, "kitchn")).toEqual([kitchen.id]);
+    expect(await ids(alice, "tomatos")).toEqual([garden.id]);
+  });
+
+  it("finds items by their tag names", async () => {
+    const { alice, garden } = await seeded();
+    const image = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(3) });
+    await alice.tags.addToItem(image.id, "Memes");
+    await alice.tags.addToItem(garden.id, "memes");
+    expect(new Set(await ids(alice, "memes"))).toEqual(new Set([image.id, garden.id]));
+    expect(new Set(await ids(alice, "meme"))).toEqual(new Set([image.id, garden.id]));
+    expect(await ids(alice, "mems")).toHaveLength(2);
+  });
+
+  it("ranks better matches first and breaks ties with newest first", async () => {
+    const { alice } = await setup();
+    const weak = await alice.items.insert({
+      kind: "note",
+      body: "a long note that mentions recipes once among many other unrelated words",
+      createdAt: at(5),
+    });
+    const strong = await alice.items.insert({
+      kind: "note",
+      title: "recipes",
+      body: "recipes",
+      createdAt: at(1),
+    });
+    expect(await ids(alice, "recipes")).toEqual([strong.id, weak.id]);
+
+    const older = await alice.items.insert({ kind: "note", body: "zebra", createdAt: at(10) });
+    const newer = await alice.items.insert({ kind: "note", body: "zebra", createdAt: at(11) });
+    expect(await ids(alice, "zebra")).toEqual([newer.id, older.id]);
+  });
+
+  it("paginates and reports the total", async () => {
+    const { alice } = await setup();
+    const made = [];
+    for (let i = 0; i < 5; i++) {
+      made.push(await alice.items.insert({ kind: "note", body: "pagination", createdAt: at(i) }));
+    }
+    const first = await alice.items.search("pagination", { limit: 2, offset: 0 });
+    const last = await alice.items.search("pagination", { limit: 2, offset: 4 });
+    expect(first.total).toBe(5);
+    expect(first.items.map((item) => item.id)).toEqual([made[4].id, made[3].id]);
+    expect(last.items.map((item) => item.id)).toEqual([made[0].id]);
+  });
+
+  it("leaves out trashed items and other users' items", async () => {
+    const { alice, bob, kitchen } = await seeded();
+    await bob.items.insert({ kind: "note", body: "cabinets at bobs place" });
+    expect(await ids(alice, "cabinets")).toEqual([kitchen.id]);
+    expect(await ids(bob, "kitchen")).toEqual([]);
+    await alice.items.trash(kitchen.id);
+    expect(await ids(alice, "cabinets")).toEqual([]);
+  });
+
+  it("does not match another user's tags", async () => {
+    const { alice, bob } = await seeded();
+    const theirs = await bob.items.insert({ kind: "note", body: "unrelated" });
+    await bob.tags.addToItem(theirs.id, "secrets");
+    expect(await ids(alice, "secrets")).toEqual([]);
+    expect(await ids(bob, "secrets")).toEqual([theirs.id]);
+  });
+
+  it("returns nothing for an empty or symbol-only query", async () => {
+    const { alice } = await seeded();
+    expect(await alice.items.search("   ", page)).toEqual({ items: [], total: 0 });
+    expect(await alice.items.search("!!! ???", page)).toEqual({ items: [], total: 0 });
+  });
+
+  it("restores the fuzzy threshold when run inside a larger transaction", async () => {
+    const { db, kitchen } = await seeded();
+    await db.transaction(async (tx) => {
+      const setting = async () =>
+        (
+          await tx.execute(
+            sql`select current_setting('pg_trgm.word_similarity_threshold') as value`,
+          )
+        ).rows[0] as { value: string };
+      const before = await setting();
+      const scoped = library(tx as never, "alice");
+      expect((await scoped.items.search("kitchn", page)).items.map((i) => i.id)).toEqual([
+        kitchen.id,
+      ]);
+      expect(await setting()).toEqual(before);
+    });
+  });
+
+  it("treats query operators as plain text", async () => {
+    const { alice, kitchen } = await seeded();
+    expect(await ids(alice, "kitchen | & ! ( ) :*")).toEqual([kitchen.id]);
+  });
+});
+
 describe("library bulk tagging", () => {
   it("tags many items at once and counts only the ones that are tagged", async () => {
     const { alice, bob } = await setup();
@@ -956,5 +1110,138 @@ describe("library bulk tagging", () => {
     expect(await alice.tags.addToItems([a.id, b.id, a.id, other.id, "nope"], "Bulk")).toBe(2);
     expect(await alice.tags.listWithCounts()).toMatchObject([{ name: "Bulk", count: 2 }]);
     expect(await bob.tags.forItem(other.id)).toEqual([]);
+  });
+});
+
+describe("library tag aliases", () => {
+  async function withHumor() {
+    const { db, alice, bob } = await setup();
+    const humor = await alice.tags.insert({ name: "humor" });
+    const added = await alice.tags.addAlias(humor.id, " LOL ");
+    return { db, alice, bob, humor, added };
+  }
+
+  it("stores a trimmed alias for a tag and lists it", async () => {
+    const { alice, humor, added } = await withHumor();
+    expect(added).toMatchObject({ ok: true, alias: { alias: "LOL" } });
+    expect(await alice.tags.aliasesFor(humor.id)).toMatchObject([{ alias: "LOL" }]);
+  });
+
+  it("applies the canonical tag when an alias is used, once, even with both names", async () => {
+    const { alice, humor } = await withHumor();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.tags.addToItem(item.id, "lol");
+    await alice.tags.addToItem(item.id, "Humor");
+    expect(await alice.tags.forItem(item.id)).toEqual([{ id: humor.id, name: "humor" }]);
+    expect(await alice.tags.list()).toHaveLength(1);
+  });
+
+  it("filters by an alias exactly like the canonical tag", async () => {
+    const { alice, humor } = await withHumor();
+    const a = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.tags.addToItem(a.id, "humor");
+    const byAlias = await alice.items.listBoard({ limit: 10, offset: 0, tag: "lol" });
+    const byName = await alice.items.listBoard({ limit: 10, offset: 0, tag: humor.name });
+    expect(byAlias.map((r) => r.id)).toEqual([a.id]);
+    expect(byAlias.map((r) => r.id)).toEqual(byName.map((r) => r.id));
+    expect(await alice.items.countBoard(undefined, "LoL")).toMatchObject({ total: 1 });
+  });
+
+  it("resolves an alias to its canonical name and leaves other names alone", async () => {
+    const { alice } = await withHumor();
+    expect(await alice.tags.resolveName(" lol ")).toBe("humor");
+    expect(await alice.tags.resolveName("Humor")).toBe("humor");
+    expect(await alice.tags.resolveName("unknown ")).toBe("unknown");
+  });
+
+  it("rejects an alias that equals a tag name or another alias, in any case", async () => {
+    const { alice, humor } = await withHumor();
+    const cats = await alice.tags.insert({ name: "Cats" });
+    expect(await alice.tags.addAlias(humor.id, "CATS")).toEqual({ ok: false, reason: "taken" });
+    expect(await alice.tags.addAlias(humor.id, "humor")).toEqual({ ok: false, reason: "taken" });
+    expect(await alice.tags.addAlias(cats.id, "lol")).toEqual({ ok: false, reason: "taken" });
+    expect(await alice.tags.addAlias(cats.id, "  ")).toEqual({ ok: false, reason: "empty" });
+    expect(await alice.tags.aliasesFor(cats.id)).toEqual([]);
+  });
+
+  it("refuses to create a tag named like an alias", async () => {
+    const { alice } = await withHumor();
+    await expect(alice.tags.insert({ name: "lol" })).rejects.toThrow("already in use");
+  });
+
+  it("removes an alias without touching the tag", async () => {
+    const { alice, humor, added } = await withHumor();
+    if (!added.ok) throw new Error("setup");
+    expect(await alice.tags.removeAlias(added.alias.id)).toBe(true);
+    expect(await alice.tags.removeAlias(added.alias.id)).toBe(false);
+    expect(await alice.tags.aliasesFor(humor.id)).toEqual([]);
+    expect(await alice.tags.list()).toHaveLength(1);
+    expect(await alice.tags.resolveName("lol")).toBe("lol");
+  });
+
+  it("deletes a tag's aliases with the tag", async () => {
+    const { db, alice, humor } = await withHumor();
+    await db.delete(tags).where(eq(tags.id, humor.id));
+    expect(await db.select().from(tagAliases)).toEqual([]);
+    expect(await alice.tags.resolveName("lol")).toBe("lol");
+  });
+
+  it("offers tag names and aliases as suggestions", async () => {
+    const { alice } = await withHumor();
+    await alice.tags.insert({ name: "cats" });
+    expect(await alice.tags.suggestions()).toEqual(["cats", "humor", "LOL"]);
+  });
+
+  it("keeps one user's aliases from affecting another's tags", async () => {
+    const { alice, bob, humor } = await withHumor();
+    const item = await bob.items.insert({ kind: "image", ...imageFile() });
+    expect(await bob.tags.resolveName("lol")).toBe("lol");
+    await bob.tags.addToItem(item.id, "lol");
+    expect((await bob.tags.forItem(item.id)).map((t) => t.name)).toEqual(["lol"]);
+    expect(await bob.tags.addAlias(humor.id, "x")).toEqual({ ok: false, reason: "not-found" });
+    expect(await bob.tags.removeAlias((await alice.tags.aliasesFor(humor.id))[0].id)).toBe(false);
+    expect(await bob.tags.aliasesFor(humor.id)).toEqual([]);
+    expect(await bob.items.countBoard(undefined, "humor")).toMatchObject({ total: 0 });
+  });
+});
+
+describe("tag name and alias uniqueness in the database", () => {
+  it("refuses a tag whose name is already an alias, even bypassing the library", async () => {
+    const { db, alice } = await setup();
+    const humor = await alice.tags.insert({ name: "humor" });
+    await alice.tags.addAlias(humor.id, "lol");
+    await expect(db.insert(tags).values({ userId: "alice", name: "LOL" })).rejects.toMatchObject({
+      cause: { message: expect.stringContaining("is already an alias") },
+    });
+  });
+
+  it("refuses an alias that is already a tag name, even bypassing the library", async () => {
+    const { db, alice } = await setup();
+    const humor = await alice.tags.insert({ name: "humor" });
+    await alice.tags.insert({ name: "Cats" });
+    await expect(
+      db.insert(tagAliases).values({ userId: "alice", tagId: humor.id, alias: "cats" }),
+    ).rejects.toMatchObject({
+      cause: { message: expect.stringContaining("is already a tag name") },
+    });
+  });
+
+  it("keeps the rule per user, so another user can use the same name", async () => {
+    const { alice, bob } = await setup();
+    const humor = await alice.tags.insert({ name: "humor" });
+    await alice.tags.addAlias(humor.id, "lol");
+    const theirs = await bob.tags.insert({ name: "lol" });
+    expect(theirs.userId).toBe("bob");
+  });
+
+  it("does not let another user's alias filter or tag their items", async () => {
+    const { alice, bob } = await setup();
+    const humor = await alice.tags.insert({ name: "humor" });
+    await alice.tags.addAlias(humor.id, "lol");
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.tags.addToItem(item.id, "humor");
+    expect(await bob.items.countBoard(undefined, "lol")).toMatchObject({ total: 0 });
+    expect(await alice.items.countBoard(undefined, "lol")).toMatchObject({ total: 1 });
   });
 });

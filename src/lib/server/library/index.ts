@@ -20,7 +20,17 @@ import { isUuid } from "../validation";
 import type { Executor } from "../db/types";
 import { DEFAULT_DENSITY, type Density } from "../../density";
 import { DEFAULT_THEME, type Theme } from "../../theme";
-import { itemEvents, itemTags, items, shortcutOverrides, tags, userSettings } from "../db/schema";
+import { DEFAULT_BOARD_VIEW, type BoardView } from "../../grid/board-view";
+import {
+  itemEvents,
+  itemSearchText,
+  itemTags,
+  items,
+  shortcutOverrides,
+  tagAliases,
+  tags,
+  userSettings,
+} from "../db/schema";
 import { USER_SOURCE, type ItemEventKind } from "../../item-events";
 import type { DateFilter } from "../../grid/date-filter";
 
@@ -29,7 +39,19 @@ export type GroupSummary = { count: number; coverId: string | null; coverFailed:
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewEvent = { kind: ItemEventKind; source: string; message?: string | null };
 type Runner = { execute(query: SQL): Promise<{ rows: unknown[] }> };
+type Transactable = {
+  transaction<T>(run: (tx: Executor) => Promise<T>): Promise<T>;
+};
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
+
+const FUZZY_THRESHOLD = "0.4";
+const MAX_SEARCH_TERMS = 8;
+
+export function searchTerms(query: string) {
+  return [...query.toLowerCase().matchAll(/[\p{L}\p{M}\p{N}]+/gu)]
+    .map((match) => match[0])
+    .slice(0, MAX_SEARCH_TERMS);
+}
 
 export const trashableKinds = ["image", "note", "link"] as const;
 export const isTrashableKind = (kind: string): kind is (typeof trashableKinds)[number] =>
@@ -86,10 +108,45 @@ export function library(db: Executor, userId: string) {
           and(
             eq(itemTags.itemId, items.id),
             eq(tags.userId, userId),
-            sql`lower(${tags.name}) = lower(${name})`,
+            or(
+              sql`lower(${tags.name}) = lower(${name})`,
+              inArray(
+                tags.id,
+                db
+                  .select({ id: tagAliases.tagId })
+                  .from(tagAliases)
+                  .where(
+                    and(
+                      eq(tagAliases.userId, userId),
+                      sql`lower(${tagAliases.alias}) = lower(${name})`,
+                    ),
+                  ),
+              ),
+            ),
           ),
         ),
     );
+  const findTag = async (name: string) => {
+    const [direct] = await db
+      .select()
+      .from(tags)
+      .where(and(eq(tags.userId, userId), sql`lower(${tags.name}) = lower(${name})`))
+      .limit(1);
+    if (direct) return direct;
+    const [viaAlias] = await db
+      .select({ tag: tags })
+      .from(tagAliases)
+      .innerJoin(tags, eq(tags.id, tagAliases.tagId))
+      .where(
+        and(
+          eq(tagAliases.userId, userId),
+          eq(tags.userId, userId),
+          sql`lower(${tagAliases.alias}) = lower(${name})`,
+        ),
+      )
+      .limit(1);
+    return viaAlias?.tag ?? null;
+  };
   const boardCondition = (filter?: DateFilter, tag?: string | null, cells = false) =>
     and(
       eq(items.userId, userId),
@@ -187,6 +244,71 @@ export function library(db: Executor, userId: string) {
             ),
           )
           .orderBy(desc(items.createdAt), desc(items.id)),
+      async search(query: string, { limit, offset }: { limit: number; offset: number }) {
+        const terms = searchTerms(query);
+        if (terms.length === 0) return { items: [], total: 0 };
+        const text = terms.join(" ");
+        const tsQuery = sql`to_tsquery('simple', ${terms.map((term) => `${term}:*`).join(" & ")})`;
+        const vector = sql`to_tsvector('simple', ${itemSearchText})`;
+        const tagCondition = or(
+          ...terms.flatMap((term) => [
+            sql`lower(${tags.name}) like ${`${term}%`}`,
+            sql`${term} <% ${tags.name}`,
+          ]),
+        );
+        const textMatch = and(
+          ...terms.map((term) =>
+            or(
+              sql`${vector} @@ to_tsquery('simple', ${`${term}:*`})`,
+              sql`${term} <% ${itemSearchText}`,
+            ),
+          ),
+        );
+        const textIds = db
+          .select({ id: items.id })
+          .from(items)
+          .where(and(eq(items.userId, userId), textMatch));
+        const tagIds = db
+          .select({ id: itemTags.itemId })
+          .from(itemTags)
+          .innerJoin(tags, eq(tags.id, itemTags.tagId))
+          .where(and(eq(tags.userId, userId), tagCondition));
+        const where = and(
+          eq(items.userId, userId),
+          boardKinds,
+          live,
+          inArray(items.id, textIds.union(tagIds)),
+        );
+        const tagBoost = exists(
+          db
+            .select({ one: sql`1` })
+            .from(itemTags)
+            .innerJoin(tags, eq(tags.id, itemTags.tagId))
+            .where(and(eq(itemTags.itemId, items.id), eq(tags.userId, userId), tagCondition)),
+        );
+        const score = sql`(ts_rank(${vector}, ${tsQuery}) + word_similarity(${text}, ${itemSearchText}) + case when ${tagBoost} then 0.5 else 0 end)`;
+        return (db as unknown as Transactable).transaction(async (tx) => {
+          const runner = tx as unknown as Runner;
+          const { rows: before } = await runner.execute(
+            sql`select current_setting('pg_trgm.word_similarity_threshold') as value`,
+          );
+          await runner.execute(
+            sql`select set_config('pg_trgm.word_similarity_threshold', ${FUZZY_THRESHOLD}, true)`,
+          );
+          const rows = await tx
+            .select()
+            .from(items)
+            .where(where)
+            .orderBy(desc(score), desc(items.createdAt), desc(items.id))
+            .limit(limit)
+            .offset(offset);
+          const [{ total }] = await tx.select({ total: count() }).from(items).where(where);
+          await runner.execute(
+            sql`select set_config('pg_trgm.word_similarity_threshold', ${(before[0] as { value: string }).value}, true)`,
+          );
+          return { items: rows, total };
+        });
+      },
       async countBoard(filter?: DateFilter, tag?: string | null) {
         const rows = await db
           .select({ kind: items.kind, total: count() })
@@ -355,6 +477,10 @@ export function library(db: Executor, userId: string) {
           .orderBy(asc(itemEvents.createdAt), asc(itemEvents.id));
       },
     },
+    async itemCount() {
+      const [row] = await db.select({ total: count() }).from(items).where(eq(items.userId, userId));
+      return row?.total ?? 0;
+    },
     async usage() {
       const [row] = await db
         .select({
@@ -391,6 +517,19 @@ export function library(db: Executor, userId: string) {
           .insert(userSettings)
           .values({ userId, theme })
           .onConflictDoUpdate({ target: userSettings.userId, set: { theme } });
+      },
+      async getBoardView(): Promise<BoardView> {
+        const [row] = await db
+          .select({ boardView: userSettings.boardView })
+          .from(userSettings)
+          .where(eq(userSettings.userId, userId));
+        return row?.boardView ?? DEFAULT_BOARD_VIEW;
+      },
+      async setBoardView(boardView: BoardView) {
+        await db
+          .insert(userSettings)
+          .values({ userId, boardView })
+          .onConflictDoUpdate({ target: userSettings.userId, set: { boardView } });
       },
       async getDensity(): Promise<Density> {
         const [row] = await db
@@ -438,11 +577,64 @@ export function library(db: Executor, userId: string) {
       owned: (extra?: SQL) => and(eq(tags.userId, userId), extra),
       list: () => db.select().from(tags).where(eq(tags.userId, userId)).orderBy(tags.name),
       async insert(values: NewTag) {
+        if (await findTag(values.name.trim())) throw new Error("That name is already in use");
         const [row] = await db
           .insert(tags)
           .values({ ...values, userId })
           .returning();
         return row;
+      },
+      async resolveName(rawName: string) {
+        const name = rawName.trim();
+        return (await findTag(name))?.name ?? name;
+      },
+      async suggestions() {
+        const names = await db
+          .select({ name: tags.name })
+          .from(tags)
+          .where(eq(tags.userId, userId));
+        const aliases = await db
+          .select({ name: tagAliases.alias })
+          .from(tagAliases)
+          .where(eq(tagAliases.userId, userId));
+        return [...names, ...aliases].map((row) => row.name).sort((a, b) => a.localeCompare(b));
+      },
+      aliasesFor: (tagId: string) =>
+        db
+          .select({ id: tagAliases.id, alias: tagAliases.alias })
+          .from(tagAliases)
+          .where(and(eq(tagAliases.userId, userId), eq(tagAliases.tagId, tagId)))
+          .orderBy(tagAliases.alias),
+      async addAlias(tagId: string, rawAlias: string) {
+        const alias = rawAlias.trim();
+        if (!alias) return { ok: false as const, reason: "empty" as const };
+        if (!isUuid(tagId)) return { ok: false as const, reason: "not-found" as const };
+        const [tag] = await db
+          .select({ id: tags.id })
+          .from(tags)
+          .where(and(eq(tags.userId, userId), eq(tags.id, tagId)))
+          .limit(1);
+        if (!tag) return { ok: false as const, reason: "not-found" as const };
+        if (await findTag(alias)) return { ok: false as const, reason: "taken" as const };
+        const [row] = await db
+          .insert(tagAliases)
+          .values({ userId, tagId, alias })
+          .onConflictDoNothing()
+          .returning()
+          .catch((error: unknown) => {
+            if ((error as { cause?: { code?: string } }).cause?.code === "23505") return [];
+            throw error;
+          });
+        if (!row) return { ok: false as const, reason: "taken" as const };
+        return { ok: true as const, alias: { id: row.id, alias: row.alias } };
+      },
+      async removeAlias(aliasId: string) {
+        if (!isUuid(aliasId)) return false;
+        const removed = await db
+          .delete(tagAliases)
+          .where(and(eq(tagAliases.userId, userId), eq(tagAliases.id, aliasId)))
+          .returning();
+        return removed.length > 0;
       },
       async listWithCounts() {
         const liveBoardItem = and(eq(items.userId, userId), live, boardKinds);
@@ -467,15 +659,27 @@ export function library(db: Executor, userId: string) {
           )
           .orderBy(tags.name);
       },
+      async count() {
+        const [row] = await db.select({ total: count() }).from(tags).where(eq(tags.userId, userId));
+        return row?.total ?? 0;
+      },
+      async hasName(rawName: string) {
+        const [row] = await db
+          .select({ id: tags.id })
+          .from(tags)
+          .where(and(eq(tags.userId, userId), sql`lower(${tags.name}) = lower(${rawName.trim()})`))
+          .limit(1);
+        return row !== undefined;
+      },
       async addToItem(itemId: string, rawName: string) {
         const name = rawName.trim();
         if (!name || !(await itemExists(itemId))) return null;
-        await db.insert(tags).values({ name, userId }).onConflictDoNothing();
-        const [tag] = await db
-          .select()
-          .from(tags)
-          .where(and(eq(tags.userId, userId), sql`lower(${tags.name}) = lower(${name})`))
-          .limit(1);
+        let tag = await findTag(name);
+        if (!tag) {
+          await db.insert(tags).values({ name, userId }).onConflictDoNothing();
+          tag = await findTag(name);
+        }
+        if (!tag) return null;
         const linked = await db
           .insert(itemTags)
           .values({ itemId, tagId: tag.id })

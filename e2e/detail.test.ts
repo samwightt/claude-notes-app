@@ -86,20 +86,20 @@ test("steps through a group from its detail view and keeps the position in the U
 
   await page.goto(`/items/${groupId}`);
   await expect(page.getByRole("heading", { name: "Road trip" })).toBeVisible();
-  await expect(page.getByText("1 / 3")).toBeVisible();
+  await expect(page.getByText("1 of 3")).toBeVisible();
 
   await page.keyboard.press("l");
   await expect(page).toHaveURL(new RegExp(`/items/${groupId}\\?n=2$`));
-  await expect(page.getByText("2 / 3")).toBeVisible();
+  await expect(page.getByText("2 of 3")).toBeVisible();
 
-  await page.getByRole("button", { name: "Next →" }).click();
-  await expect(page.getByText("3 / 3")).toBeVisible();
+  await page.getByRole("link", { name: "Next →" }).click();
+  await expect(page.getByText("3 of 3")).toBeVisible();
   await expect(page.getByRole("button", { name: "Next →" })).toBeDisabled();
 
   await page.goBack();
-  await expect(page.getByText("2 / 3")).toBeVisible();
+  await expect(page.getByText("2 of 3")).toBeVisible();
   await page.keyboard.press("h");
-  await expect(page.getByText("1 / 3")).toBeVisible();
+  await expect(page.getByText("1 of 3")).toBeVisible();
 });
 
 test("reorders, removes and ungroups images in edit mode", async ({ page }) => {
@@ -110,7 +110,7 @@ test("reorders, removes and ungroups images in edit mode", async ({ page }) => {
   await page.route("**/items/*/display", (route) => route.fulfill({ status: 404 }));
 
   await page.goto(`/items/${groupId}`);
-  await expect(page.getByText("1 / 3")).toBeVisible();
+  await expect(page.getByText("1 of 3")).toBeVisible();
   await page.keyboard.press("e");
   const rows = page.getByRole("list", { name: "Images in the group" }).getByRole("listitem");
   await expect(rows).toHaveCount(3);

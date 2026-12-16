@@ -91,6 +91,7 @@ export const actionCatalog: CatalogAction[] = [
   { id: "grid.open-original", label: "Open selected link in a new tab", keys: ["o"] },
   { id: "grid.newer", label: "Newer page", keys: ["PageUp"] },
   { id: "grid.older", label: "Older page", keys: ["PageDown"] },
+  { id: "board.view.toggle", label: "Switch between grid and table view", keys: ["v"] },
   { id: "link.open", label: "Open link in a new tab", keys: ["o"] },
   { id: "link.copy", label: "Copy link address", keys: ["c"] },
   { id: "link.refetch", label: "Refetch link details", keys: ["f"] },
@@ -127,3 +128,26 @@ export const actionCatalog: CatalogAction[] = [
   { id: "invites.previous", label: "Select previous invite", keys: arrowAndVim.up },
   { id: "invites.revoke", label: "Revoke selected invite", keys: ["x"] },
 ];
+
+export const scopeLabels: Record<string, string> = {
+  detail: "Image",
+  note: "Notes",
+  notifications: "Notifications",
+  nav: "Navigation",
+  grid: "Board",
+  board: "Board",
+  group: "Groups",
+  link: "Links",
+  upload: "Uploads",
+  toast: "Toasts",
+  settings: "Settings",
+  shortcuts: "Help",
+  filmstrip: "Filmstrip",
+  trash: "Trash",
+  account: "Account",
+  tags: "Tags",
+  invites: "Invites",
+  "name-form": "Settings",
+};
+
+export const scopeOf = (id: string) => scopeLabels[id.split(".")[0]] ?? "General";

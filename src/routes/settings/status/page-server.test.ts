@@ -12,6 +12,8 @@ vi.mock("../../../lib/server/jobs/queue", async (importOriginal) => ({
   enqueueThumbnail,
 }));
 
+const { stubConfigEnv } = await import("../../../lib/server/test-env");
+stubConfigEnv();
 const { actions, load } = await import("./+page.server");
 
 const image = async (userId: string) =>
@@ -109,5 +111,14 @@ describe("job status page server", () => {
     expect(result.retried).toBeGreaterThanOrEqual(1);
     expect(enqueueThumbnail).toHaveBeenCalledWith(mine.id, "u1");
     expect(enqueueThumbnail).not.toHaveBeenCalledWith(theirs.id, "u2");
+  });
+
+  it("retries no more than RETRY_ALL_LIMIT failures per click", async () => {
+    await image("u1");
+    await image("u1");
+    stubConfigEnv({ RETRY_ALL_LIMIT: "1" });
+    const result = (await post("retryAll", "u1")) as { retried: number };
+    expect(result.retried).toBe(1);
+    stubConfigEnv();
   });
 });
