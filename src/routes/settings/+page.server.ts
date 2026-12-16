@@ -6,7 +6,7 @@ import { listSignInActivity } from "../../lib/server/auth/sign-in-activity";
 import { hasPassword } from "../../lib/server/auth/sign-in-methods";
 import { getConfig } from "../../lib/server/config";
 import { themeSchema } from "../../lib/theme";
-import { shortcutSchema } from "../../lib/actions/overrides";
+import { shortcutSchema } from "../../lib/actions/shortcut-schema";
 import { requireUser } from "../../lib/server/authz";
 import { db } from "../../lib/server/db";
 import { library } from "../../lib/server/library";

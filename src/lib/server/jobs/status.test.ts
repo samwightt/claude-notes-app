@@ -97,7 +97,7 @@ describe("listFailures", () => {
 
     const failures = await listFailures(db, "u1");
     expect(failures.map((f) => [f.kind, f.error]).sort()).toEqual([
-      ["hash", "no original"],
+      ["hash", "Unexpected error. See the server log."],
       ["link", "HTTP 500"],
       ["ocr", "ocr down"],
       ["thumbnail", "corrupt"],

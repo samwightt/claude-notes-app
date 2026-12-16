@@ -44,7 +44,13 @@
   {:else if data.items.length === 0}
     <p class="none">Nothing is tagged “{data.tag}”.</p>
   {:else}
-    <ImageGrid items={data.items} page={data.page} pages={data.pages} query={data.query} />
+    <ImageGrid
+      items={data.items}
+      page={data.page}
+      pages={data.pages}
+      query={data.query}
+      knownTags={data.tags.map((tag) => tag.name)}
+    />
     <Pagination page={data.page} pages={data.pages} query={data.query} />
   {/if}
 </section>

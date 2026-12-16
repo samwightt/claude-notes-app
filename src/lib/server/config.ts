@@ -11,7 +11,11 @@ export const DEFAULT_RETRY_ALL_LIMIT = 50;
 export const MIN_SECRET_LENGTH = 32;
 export const MIN_SETUP_TOKEN_LENGTH = 16;
 export const MIN_CREDENTIAL_LENGTH = 8;
-export const EXAMPLE_CREDENTIALS = ["magpie", "rustfsadmin", "postgres", "password", "minioadmin"];
+export const EXAMPLE_CREDENTIALS = {
+  databasePassword: ["magpie", "postgres", "password"],
+  s3AccessKey: ["rustfsadmin", "minioadmin"],
+  s3SecretKey: ["rustfsadmin", "minioadmin"],
+} as const;
 export const PLACEHOLDER_SECRET = "change-me-to-a-long-random-string";
 
 const required = (name: string) =>
@@ -170,8 +174,10 @@ export class ConfigError extends Error {
   }
 }
 
+const knownExampleCredentials: readonly string[] = Object.values(EXAMPLE_CREDENTIALS).flat();
+
 function isExampleCredential(value: string) {
-  return EXAMPLE_CREDENTIALS.includes(value.toLowerCase());
+  return knownExampleCredentials.includes(value.toLowerCase());
 }
 
 function databasePassword(databaseUrl: string) {
@@ -188,26 +194,56 @@ function databasePassword(databaseUrl: string) {
   }
 }
 
-export function credentialProblems(
-  env: { DATABASE_URL: string; S3_ACCESS_KEY: string; S3_SECRET_KEY: string },
-  nodeEnv: string | undefined,
-) {
-  if (nodeEnv !== "production") return [];
-  const problems: string[] = [];
-  const password = databasePassword(env.DATABASE_URL);
-  if (!password) problems.push("DATABASE_URL must include a password in production");
-  else if (isExampleCredential(password)) {
-    problems.push("DATABASE_URL still uses the example password from .env.example");
-  } else if (password.length < MIN_CREDENTIAL_LENGTH) {
-    problems.push(`The DATABASE_URL password must be at least ${MIN_CREDENTIAL_LENGTH} characters`);
+export function databaseCredentialProblems(databaseUrl: string) {
+  const password = databasePassword(databaseUrl);
+  if (!password) return ["DATABASE_URL must include a password in production"];
+  if (isExampleCredential(password)) {
+    return ["DATABASE_URL still uses the example password from .env.example"];
   }
-  if (isExampleCredential(env.S3_ACCESS_KEY)) {
+  if (password.length < MIN_CREDENTIAL_LENGTH) {
+    return [`The DATABASE_URL password must be at least ${MIN_CREDENTIAL_LENGTH} characters`];
+  }
+  return [];
+}
+
+export function storageCredentialProblems({
+  accessKey,
+  secretKey,
+}: {
+  accessKey: string;
+  secretKey: string;
+}) {
+  const problems: string[] = [];
+  if (isExampleCredential(accessKey)) {
     problems.push("S3_ACCESS_KEY is still the example value from .env.example");
   }
-  if (isExampleCredential(env.S3_SECRET_KEY)) {
+  if (isExampleCredential(secretKey)) {
     problems.push("S3_SECRET_KEY is still the example value from .env.example");
-  } else if (env.S3_SECRET_KEY.length < MIN_CREDENTIAL_LENGTH) {
+  } else if (secretKey.length < MIN_CREDENTIAL_LENGTH) {
     problems.push(`S3_SECRET_KEY must be at least ${MIN_CREDENTIAL_LENGTH} characters`);
+  }
+  return problems;
+}
+
+type ProductionEnv = {
+  NODE_ENV?: string;
+  DATABASE_URL: string;
+  S3_ACCESS_KEY?: string;
+  S3_SECRET_KEY?: string;
+  CLIENT_IP_HEADER?: string;
+};
+
+export function productionProblems(scope: "database" | "worker" | "web", e: ProductionEnv) {
+  if (e.NODE_ENV !== "production") return [];
+  const problems = databaseCredentialProblems(e.DATABASE_URL);
+  if (scope === "database") return problems;
+  problems.push(
+    ...storageCredentialProblems({ accessKey: e.S3_ACCESS_KEY!, secretKey: e.S3_SECRET_KEY! }),
+  );
+  if (scope === "web" && e.CLIENT_IP_HEADER === undefined) {
+    problems.push(
+      "CLIENT_IP_HEADER is required in production: name the header your proxy sets (for example x-forwarded-for) or none",
+    );
   }
   return problems;
 }
@@ -227,10 +263,7 @@ function safeParse<TSchema extends v.GenericSchema>(
 
 export function parseDatabaseConfig(env: Record<string, string | undefined>): DatabaseConfig {
   const { DATABASE_URL } = safeParse(databaseSchema, env);
-  const problems = credentialProblems(
-    { DATABASE_URL, S3_ACCESS_KEY: "-", S3_SECRET_KEY: "-".repeat(MIN_CREDENTIAL_LENGTH) },
-    env.NODE_ENV,
-  );
+  const problems = productionProblems("database", { DATABASE_URL, NODE_ENV: env.NODE_ENV });
   if (problems.length > 0) throw new ConfigError(problems);
   return { databaseUrl: DATABASE_URL };
 }
@@ -252,7 +285,7 @@ function toWorkerConfig(e: v.InferOutput<typeof workerSchema>): WorkerConfig {
 
 export function parseWorkerConfig(env: Record<string, string | undefined>): WorkerConfig {
   const parsed = safeParse(workerSchema, env);
-  const problems = credentialProblems(parsed, env.NODE_ENV);
+  const problems = productionProblems("worker", { ...parsed, NODE_ENV: env.NODE_ENV });
   if (problems.length > 0) throw new ConfigError(problems);
   return toWorkerConfig(parsed);
 }
@@ -277,12 +310,7 @@ export function parseConfig(
         problems.push(`BETTER_AUTH_SECRET must be at least ${MIN_SECRET_LENGTH} characters`);
       }
     }
-    if (result.output.NODE_ENV === "production" && result.output.CLIENT_IP_HEADER === undefined) {
-      problems.push(
-        "CLIENT_IP_HEADER is required in production: name the header your proxy sets (for example x-forwarded-for) or none",
-      );
-    }
-    problems.push(...credentialProblems(result.output, result.output.NODE_ENV));
+    problems.push(...productionProblems("web", result.output));
     if (bodyLimit <= uploadMax) {
       problems.push(
         `BODY_SIZE_LIMIT (${bodyLimit}) must be larger than UPLOAD_MAX_BYTES (${uploadMax}) to leave room for multipart overhead`,
