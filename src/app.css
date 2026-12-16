@@ -16,6 +16,7 @@
   --font-size: 11px;
   --font-size-title: 12px;
   --font-size-large: 16px;
+  --font-size-display: 24px;
 
   --color-page: light-dark(#c6cad0, #2b2d31);
   --color-surface: light-dark(#eceef0, #383b40);
