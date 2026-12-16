@@ -1,5 +1,5 @@
-import { and, eq, lt, or } from "drizzle-orm";
-import type { Database } from "../db/types";
+import { and, eq, lt, ne, or } from "drizzle-orm";
+import type { Database, Executor } from "../db/types";
 import { passwordThrottle } from "../db/schema";
 
 export const THROTTLE_WINDOW_MS = 15 * 60_000;
@@ -12,11 +12,12 @@ export type Reservation = { allowed: true } | { allowed: false; retryAfterSecond
 
 const keyFor = (username: string) => username.slice(0, MAX_KEY_LENGTH);
 
-async function prune(db: Database, now: number) {
+async function prune(db: Executor, now: number, keep: string) {
   await db
     .delete(passwordThrottle)
     .where(
       and(
+        ne(passwordThrottle.key, keep),
         lt(passwordThrottle.lockedUntil, now),
         or(
           and(
@@ -35,8 +36,8 @@ export async function reserveAttempt(
   now = Date.now(),
 ): Promise<Reservation> {
   const key = keyFor(username);
-  await prune(db, now);
   return db.transaction(async (tx) => {
+    await prune(tx, now, key);
     await tx
       .insert(passwordThrottle)
       .values({ key, windowStart: now })

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { passwordThrottle } from "../db/schema";
 import { createTestDb } from "../db/test-helpers";
 import {
   THROTTLE_MAX_ATTEMPTS,
@@ -103,5 +104,13 @@ describe("password throttle", () => {
     const base = "a".repeat(64);
     await exhaust(db, base + "x", t0);
     expect((await reserveAttempt(db, base + "y", t0)).allowed).toBe(false);
+  });
+
+  it("drops stale rows for other usernames", async () => {
+    const db = await createTestDb();
+    await reserveAttempt(db, "old", t0);
+    await reserveAttempt(db, "new", t0 + THROTTLE_WINDOW_MS + 1);
+    const rows = await db.select().from(passwordThrottle);
+    expect(rows.map((r) => r.key)).toEqual(["new"]);
   });
 });
