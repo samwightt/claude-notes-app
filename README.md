@@ -25,3 +25,7 @@ Needs `BETTER_AUTH_SECRET`, `ORIGIN` and `PASSKEY_RP_ID` (see `.env.example`); f
 ## Uploads
 
 `POST /api/upload` takes multipart `file` (PNG, JPEG, GIF, WebP or AVIF, detected from content) and optional `lastModified` (ms) and returns `{ id }`. Signed-out requests get 401. The request must carry a `Content-Length` header (chunked uploads get 411), so the size can be checked before the body is read; a declared length over `UPLOAD_MAX_BYTES` plus 64 KiB of multipart overhead gets 413. A missing, empty or non-numeric `lastModified` is ignored. `UPLOAD_MAX_BYTES` (default 50 MiB) caps the file; set `BODY_SIZE_LIMIT` slightly above it, since adapter-node defaults to 512K and would reject normal photos. If a reverse proxy streams request bodies without buffering (for example nginx with `proxy_request_buffering off`), it forwards chunked requests and uploads will fail with 411.
+
+## Duplicates
+
+Every image gets a SHA-256 of the original at upload and a 64-bit difference hash (dHash) from the `hash-image` worker job. Duplicates are never blocked: `POST /api/upload` always creates the item and returns `{ id, exactDuplicates }`, the ids of earlier items with identical bytes. `GET /api/items/:id/duplicates` returns `{ exact, near }`, where near matches are within `DUPLICATE_MAX_DISTANCE` bits (default 6 of 64, integer 0 to 64), closest first. The worker queues hashing for any existing images that lack hashes each time it starts.
