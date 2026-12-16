@@ -19,14 +19,17 @@ export function xhrUpload(url = "/api/upload"): Uploader {
         if (event.lengthComputable) onProgress(event.loaded / event.total);
       };
       xhr.onerror = () => reject(new Error("The network request failed."));
+      xhr.onabort = () => reject(new Error("The upload was cancelled."));
+      xhr.ontimeout = () => reject(new Error("The upload timed out."));
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) return resolve();
-        let message = `Upload failed (${xhr.status}).`;
+        let message =
+          xhr.status === 413 ? "The file is too large." : `Upload failed (${xhr.status}).`;
         try {
-          const body = JSON.parse(xhr.responseText) as { message?: unknown };
-          if (typeof body.message === "string") message = body.message;
+          const body = JSON.parse(xhr.responseText) as { message?: unknown } | null;
+          if (typeof body?.message === "string") message = body.message;
         } catch {
-          // keep the status message
+          message = message.trim();
         }
         reject(new Error(message));
       };
@@ -79,7 +82,13 @@ export function createUploadQueue(options: {
       void run(job).finally(() => {
         running--;
         if (pending.length > 0) pump();
-        else if (running === 0) options.onSettled?.();
+        else if (running === 0) {
+          try {
+            options.onSettled?.();
+          } catch {
+            return;
+          }
+        }
       });
     }
   }

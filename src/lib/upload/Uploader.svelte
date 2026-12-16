@@ -1,5 +1,6 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
+  import { createDragTracker } from "./drag-tracker.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { isTypingTarget } from "#lib/actions/registry.js";
   import {
@@ -16,7 +17,7 @@
 
   let input = $state<HTMLInputElement>();
   let dragging = $state(false);
-  let depth = 0;
+  const drag = createDragTracker((active) => (dragging = active));
 
   useActions(() => [
     {
@@ -38,8 +39,7 @@
   function onDragEnter(event: DragEvent) {
     if (!hasFiles(event.dataTransfer)) return;
     event.preventDefault();
-    depth++;
-    dragging = true;
+    drag.enter();
   }
 
   function onDragOver(event: DragEvent) {
@@ -49,16 +49,13 @@
   }
 
   function onDragLeave(event: DragEvent) {
-    if (!hasFiles(event.dataTransfer)) return;
-    depth = Math.max(0, depth - 1);
-    if (depth === 0) dragging = false;
+    drag.leave(event.relatedTarget);
   }
 
   function onDrop(event: DragEvent) {
     if (!hasFiles(event.dataTransfer)) return;
     event.preventDefault();
-    depth = 0;
-    dragging = false;
+    drag.reset();
     queue.add(filesFromTransfer(event.dataTransfer));
   }
 
@@ -79,6 +76,8 @@
   ondragover={onDragOver}
   ondragleave={onDragLeave}
   ondrop={onDrop}
+  ondragend={drag.reset}
+  onblur={drag.reset}
 />
 
 <input
@@ -97,7 +96,7 @@
 </div>
 
 {#if dragging}
-  <div class="drop" role="presentation">Drop images to upload</div>
+  <div class="drop" role="presentation" aria-hidden="true">Drop images to upload</div>
 {/if}
 
 {#if queue.entries.length > 0}
@@ -113,7 +112,7 @@
         {:else if entry.status === "queued"}
           <span class="state">Waiting</span>
         {:else}
-          <progress max="1" value={entry.progress}></progress>
+          <progress aria-label="Uploading {entry.name}" max="1" value={entry.progress}></progress>
         {/if}
       </li>
     {/each}
@@ -149,9 +148,9 @@
     place-items: center;
     border: 2px dashed var(--color-accent);
     border-radius: var(--radius);
-    background: rgb(28 29 32 / 0.85);
+    background: var(--color-overlay);
     color: var(--color-accent);
-    font-size: 16px;
+    font-size: var(--font-size-large);
     font-weight: bold;
     pointer-events: none;
   }
