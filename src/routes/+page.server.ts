@@ -13,7 +13,7 @@ import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const user = requireUser(locals.user);
-  const { items } = library(db, user.id);
+  const { items, settings } = library(db, user.id);
   const requested = parsePage(url.searchParams.get("page"));
   const filter = parseDateFilter(url.searchParams);
   const { images, notes, links, total } = await items.countBoard(filter);
@@ -25,7 +25,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     filter,
   });
   return {
-    boardView: await library(db, user.id).settings.getBoardView(),
+    boardView: await settings.getBoardView(),
     page: requested,
     pages,
     total,

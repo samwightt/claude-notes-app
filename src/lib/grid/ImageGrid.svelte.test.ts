@@ -134,7 +134,7 @@ describe("ImageGrid", () => {
       .element(page.getByRole("link", { name: "a.png" }))
       .toHaveAttribute("href", "/items/a");
     await expect
-      .element(page.getByRole("link", { name: "Image" }))
+      .element(page.getByRole("link", { name: "Untitled image" }))
       .toHaveAttribute("href", "/items/c");
   });
 
@@ -445,6 +445,18 @@ describe("ImageGrid table view", () => {
     await expect.element(page.getByRole("link", { name: "a.png" })).toHaveFocus();
     press("Enter");
     expect(mocks.goto).toHaveBeenCalledWith("/items/a");
+  });
+
+  it("treats left and right as previous and next row", async () => {
+    render(ImageGrid, { items: rows, page: 1, pages: 1, view: "table" });
+    press("l");
+    await settle();
+    press("ArrowRight");
+    await settle();
+    await expect.element(page.getByRole("link", { name: /Memo/ })).toHaveFocus();
+    press("h");
+    await settle();
+    await expect.element(page.getByRole("link", { name: "a.png" })).toHaveFocus();
   });
 
   it("trashes the selected row like the grid does", async () => {

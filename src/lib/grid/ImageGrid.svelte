@@ -49,6 +49,8 @@
     selected = -1;
   });
 
+  const columns = () => (view === "table" || !list ? 1 : columnCount(list));
+
   function currentIndex() {
     if (!list?.contains(document.activeElement)) return selected;
     return [...tiles()].indexOf(document.activeElement as HTMLAnchorElement);
@@ -90,14 +92,14 @@
     void items;
     untrack(() => {
       if (!landing || !list || items.length === 0) return;
-      select(landingIndex(landing, items.length, columnCount(list)));
+      select(landingIndex(landing, items.length, columns()));
       landing = null;
     });
   });
 
   function move(direction: Direction) {
     if (items.length === 0 || !list) return;
-    const result = step(currentIndex(), direction, columnCount(list), items.length);
+    const result = step(currentIndex(), direction, columns(), items.length);
     if (result.page === "newer") return newer(result.landing);
     if (result.page === "older") return older(result.landing);
     select(result.index);
@@ -237,7 +239,7 @@
           data-tile
           href={`/items/${item.id}`}
           class:note={item.kind === "note"}
-          aria-label={item.kind === "note" ? undefined : (item.name ?? "Image")}
+          aria-label={item.kind === "note" ? undefined : title(item)}
           onfocus={() => (selected = index)}
         >
           {#if view === "table"}

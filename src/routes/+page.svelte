@@ -20,11 +20,16 @@
   let chosen = $state<BoardView | null>(null);
   const view = $derived(chosen ?? data.boardView);
 
+  $effect.pre(() => {
+    void data.boardView;
+    chosen = null;
+  });
+
   async function setView(next: BoardView) {
     const previous = view;
     chosen = next;
     if (!(await saveBoardView(next))) {
-      chosen = previous;
+      if (chosen === next) chosen = previous;
       toasts.error("Could not save the view");
     }
   }
