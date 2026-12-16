@@ -52,7 +52,9 @@
 
   --duration-fast: 100ms;
   --duration-base: 160ms;
+  --duration-shimmer: 1.4s;
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --tile-hover-brightness: 1.08;
   --tile-min: 96px;
   --filmstrip-size: 56px;
   --page-wide: 1800px;
@@ -63,6 +65,7 @@
   :root {
     --duration-fast: 0ms;
     --duration-base: 0ms;
+    --duration-shimmer: 0ms;
   }
 }
 
