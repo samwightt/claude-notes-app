@@ -37,6 +37,7 @@
     (event.currentTarget as HTMLInputElement).form?.requestSubmit(passwordButton);
   }
   let method = $state<"passkey" | "password">("passkey");
+  const thrown = () => ({ error: {} as { message?: string } });
   let pending = $state<"passkey" | "password" | null>(null);
   const firstAccount = $derived(data.open && !data.invite);
   const lead = $derived(
@@ -70,14 +71,14 @@
           pending = null;
           return;
         }
-        const res = await client.signUp({ context, ...parsed.output });
+        const res = await client.signUp({ context, ...parsed.output }).catch(thrown);
         if (res?.error) {
           error = res.error.message ?? "Could not create the account";
           pending = null;
         } else await goto("/", { invalidateAll: true });
         return;
       }
-      const res = await authClient.passkey.addPasskey({ context, createSession: true });
+      const res = await authClient.passkey.addPasskey({ context, createSession: true }).catch(thrown);
       if (res?.error) {
         error = res.error.message ?? "Passkey registration failed";
         pending = null;

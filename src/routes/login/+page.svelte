@@ -13,6 +13,7 @@
   let { data = { passwordAuth: false }, client = passwordClients.access }: Props = $props();
 
   let error = $state("");
+  const thrown = () => ({ error: {} as { message?: string } });
   let pending = $state<"passkey" | "password" | null>(null);
 
   const schema = v.object({
@@ -28,7 +29,7 @@
       if (!form.valid) return;
       error = "";
       pending = "password";
-      const res = await client.signIn(form.data);
+      const res = await client.signIn(form.data).catch(thrown);
       if (res?.error) {
         error = res.error.message ?? "Sign in failed";
         pending = null;
@@ -47,7 +48,7 @@
     if (pending) return;
     error = "";
     pending = "passkey";
-    const res = await authClient.signIn.passkey();
+    const res = await authClient.signIn.passkey().catch(thrown);
     if (res?.error) {
       error = res.error.message ?? "Sign in failed";
       pending = null;

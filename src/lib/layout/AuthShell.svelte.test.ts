@@ -22,9 +22,9 @@ describe("AuthShell", () => {
   });
 
   it("omits the lead and footer when not given", async () => {
-    const screen = await render(AuthShell, { title: "Closed", children: text("only body") });
+    await render(AuthShell, { title: "Closed", children: text("only body") });
     await expect.element(page.getByText("only body")).toBeVisible();
-    expect(screen.container.querySelector(".lead")).toBeNull();
-    expect(screen.container.querySelector(".footer")).toBeNull();
+    await expect.element(page.getByText("A lead line")).not.toBeInTheDocument();
+    await expect.element(page.getByText("footer content")).not.toBeInTheDocument();
   });
 });

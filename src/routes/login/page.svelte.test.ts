@@ -95,6 +95,19 @@ describe("login page busy state", () => {
   });
 });
 
+describe("login page when the passkey call throws", () => {
+  it("re-enables the button and shows a generic error", async () => {
+    passkey.mockReset();
+    passkey.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("offline"));
+    passkey.mockResolvedValue(null);
+    render(Page);
+    const button = page.getByRole("button", { name: "Sign in with passkey" });
+    await button.click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Sign in failed");
+    await expect.element(button).toBeEnabled();
+  });
+});
+
 describe("login page with password sign-in", () => {
   const client = () => ({
     signIn: vi.fn<SignInClient["signIn"]>().mockResolvedValue({}),
