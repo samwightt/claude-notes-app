@@ -43,10 +43,19 @@ describe("authz account rules", () => {
     expect(isPublicPath("/login")).toBe(true);
     expect(isPublicPath("/setup")).toBe(true);
     expect(isPublicPath("/api/auth/passkey")).toBe(true);
+    expect(isPublicPath("/login/")).toBe(true);
     expect(isPublicPath("/")).toBe(false);
     expect(isPublicPath("/api/upload")).toBe(false);
     expect(isPublicPath("/items/x/original")).toBe(false);
   });
+
+  it.each(["/loginfoo", "/login-x", "/setup-anything", "/setupx/y", "/api/authfoo", "/api/auth-x"])(
+    "does not treat %s as public",
+    (path) => {
+      expect(isPublicPath(path)).toBe(false);
+      expect(gate(null, path)).not.toBe("allow");
+    },
+  );
 
   it("gates signed-out requests: 401 for the API, login for pages, open for public paths", () => {
     expect(gate(null, "/api/upload")).toBe("unauthorized");

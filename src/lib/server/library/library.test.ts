@@ -70,6 +70,29 @@ describe("library", () => {
   });
 });
 
+describe("library settings", () => {
+  it("defaults to the device theme", async () => {
+    const { alice } = await setup();
+    expect(await alice.settings.getTheme()).toBe("device");
+  });
+
+  it("stores the theme per user and updates it in place", async () => {
+    const { alice, bob } = await setup();
+    await alice.settings.setTheme("dark");
+    await alice.settings.setTheme("light");
+    expect(await alice.settings.getTheme()).toBe("light");
+    expect(await bob.settings.getTheme()).toBe("device");
+  });
+
+  it("does not let one user change another's settings", async () => {
+    const { alice, bob } = await setup();
+    await alice.settings.setTheme("dark");
+    await bob.settings.setTheme("light");
+    expect(await alice.settings.getTheme()).toBe("dark");
+    expect(await bob.settings.getTheme()).toBe("light");
+  });
+});
+
 describe("library image listing", () => {
   it("counts and pages only the user's own images, newest first", async () => {
     const { alice, bob } = await setup();

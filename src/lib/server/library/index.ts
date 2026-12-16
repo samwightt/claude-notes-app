@@ -1,7 +1,8 @@
 import { and, count, desc, eq, type SQL } from "drizzle-orm";
 import * as v from "valibot";
 import type { Database } from "../db/types";
-import { items, tags } from "../db/schema";
+import { DEFAULT_THEME, type Theme } from "../../theme";
+import { items, tags, userSettings } from "../db/schema";
 
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
@@ -46,6 +47,21 @@ export function library(db: Database, userId: string) {
           .values({ ...values, userId })
           .returning();
         return row;
+      },
+    },
+    settings: {
+      async getTheme(): Promise<Theme> {
+        const [row] = await db
+          .select({ theme: userSettings.theme })
+          .from(userSettings)
+          .where(eq(userSettings.userId, userId));
+        return row?.theme ?? DEFAULT_THEME;
+      },
+      async setTheme(theme: Theme) {
+        await db
+          .insert(userSettings)
+          .values({ userId, theme })
+          .onConflictDoUpdate({ target: userSettings.userId, set: { theme } });
       },
     },
     tags: {
