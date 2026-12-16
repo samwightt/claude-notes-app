@@ -168,7 +168,8 @@
 <style>
   .drop {
     position: fixed;
-    inset: var(--space-2);
+    inset: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-2), env(safe-area-inset-right))
+      max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-2), env(safe-area-inset-left));
     z-index: 10;
     display: grid;
     place-items: center;

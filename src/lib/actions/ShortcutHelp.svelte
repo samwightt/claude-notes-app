@@ -100,7 +100,7 @@
 
   .dialog {
     min-width: 320px;
-    max-height: 80vh;
+    max-height: 80dvh;
     overflow: auto;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);

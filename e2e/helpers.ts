@@ -16,6 +16,11 @@ export async function seedGroup(count: number) {
   return res.text();
 }
 
+export async function seedMemories() {
+  const res = await fetch("http://127.0.0.1:5434/seed-memories", { method: "POST" });
+  if (!res.ok) throw new Error(`Could not seed memories: ${res.status}`);
+}
+
 export async function addAuthenticator(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
