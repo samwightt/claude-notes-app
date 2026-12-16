@@ -7,7 +7,14 @@ export async function setTrashed(id: string, trashed: boolean) {
     toasts.error(trashed ? "Could not move the item to the trash" : "Could not restore the item");
     return false;
   }
-  toasts.success(trashed ? "Moved to trash" : "Restored");
+  if (trashed) {
+    toasts.success("Moved to trash", {
+      action: { label: "Undo", run: () => void setTrashed(id, false) },
+      hideAfter: 8000,
+    });
+  } else {
+    toasts.success("Restored");
+  }
   await invalidateAll();
   return true;
 }
