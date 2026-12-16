@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto, invalidateAll } from "$app/navigation";
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
@@ -12,6 +12,9 @@
     type LinkDetailData,
   } from "./detail.js";
   import { LINK_DESCRIPTION_MAX, LINK_TITLE_MAX } from "./text.js";
+
+  const POLL_INTERVAL = 2000;
+  const MAX_POLLS = 60;
 
   let { data }: { data: LinkDetailData } = $props();
 
@@ -35,9 +38,25 @@
   const showImage = $derived(link.hasImage && !imageFailed);
   const showFavicon = $derived(link.hasFavicon && !faviconFailed);
 
+  let touched = $state(false);
+
+  $effect(() => {
+    void link.title;
+    void link.description;
+    untrack(() => {
+      if (touched) return;
+      title = link.title ?? "";
+      description = link.description ?? "";
+    });
+  });
+
   $effect(() => {
     if (!pending) return;
-    const timer = setInterval(() => void invalidateAll(), 2000);
+    let polls = 0;
+    const timer = setInterval(() => {
+      if (++polls > MAX_POLLS) clearInterval(timer);
+      else void invalidateAll();
+    }, POLL_INTERVAL);
     return () => clearInterval(timer);
   });
 
@@ -52,6 +71,7 @@
       return;
     }
     toasts.success("Saved");
+    touched = false;
     await invalidateAll();
   }
 
@@ -187,11 +207,11 @@
       <form onsubmit={save}>
         <label>
           Title
-          <input bind:value={title} maxlength={LINK_TITLE_MAX} placeholder={link.host} />
+          <input bind:value={title} oninput={() => (touched = true)} maxlength={LINK_TITLE_MAX} placeholder={link.host} />
         </label>
         <label>
           Description
-          <textarea bind:value={description} maxlength={LINK_DESCRIPTION_MAX} rows="5"></textarea>
+          <textarea bind:value={description} oninput={() => (touched = true)} maxlength={LINK_DESCRIPTION_MAX} rows="5"></textarea>
         </label>
         <button type="submit" disabled={!dirty || saving} aria-busy={saving}>Save changes</button>
       </form>

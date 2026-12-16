@@ -93,6 +93,32 @@ describe("LinkDetail", () => {
     expect(mocks.requestLinkRefetch).not.toHaveBeenCalled();
   });
 
+  it("fills the form from a finished fetch unless the user has typed", async () => {
+    const screen = await render(LinkDetail, {
+      data: data({ status: "pending", title: null, description: null }),
+    });
+    await expect.element(page.getByRole("textbox", { name: "Title" })).toHaveValue("");
+    await screen.rerender({ data: data({ title: "Fetched", description: "Desc" }) });
+    await expect.element(page.getByRole("textbox", { name: "Title" })).toHaveValue("Fetched");
+    await expect.element(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    await page.getByRole("textbox", { name: "Title" }).fill("Mine");
+    await screen.rerender({ data: data({ title: "Fetched again" }) });
+    await expect.element(page.getByRole("textbox", { name: "Title" })).toHaveValue("Mine");
+  });
+
+  it("polls while pending and gives up after a while", async () => {
+    vi.useFakeTimers();
+    try {
+      render(LinkDetail, { data: data({ status: "pending", fetchedAt: null }) });
+      await vi.advanceTimersByTimeAsync(2000 * 3);
+      expect(mocks.invalidateAll).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(2000 * 100);
+      expect(mocks.invalidateAll).toHaveBeenCalledTimes(60);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("saves edited title and description", async () => {
     render(LinkDetail, { data: data() });
     const save = page.getByRole("button", { name: "Save changes" });
