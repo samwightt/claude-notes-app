@@ -203,9 +203,9 @@ describe("library image neighbours with equal timestamps", () => {
 describe("library trash", () => {
   it("hides trashed images from the board, counts, neighbours and lists", async () => {
     const { alice } = await setup();
-    const first = await alice.items.insert({ kind: "image", createdAt: at(1) });
-    const middle = await alice.items.insert({ kind: "image", createdAt: at(2) });
-    const last = await alice.items.insert({ kind: "image", createdAt: at(3) });
+    const first = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
+    const middle = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(2) });
+    const last = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(3) });
     expect(await alice.items.trash(middle.id)).toBe(true);
 
     expect(await alice.items.countImages()).toBe(2);
@@ -220,7 +220,12 @@ describe("library trash", () => {
 
   it("restores an image with its metadata intact", async () => {
     const { alice } = await setup();
-    const item = await alice.items.insert({ kind: "image", title: "keep", createdAt: at(1) });
+    const item = await alice.items.insert({
+      kind: "image",
+      ...imageFile(),
+      title: "keep",
+      createdAt: at(1),
+    });
     await alice.items.trash(item.id);
     expect(await alice.items.restore(item.id)).toBe(true);
     expect(await alice.items.listTrashedImages()).toEqual([]);
@@ -231,7 +236,7 @@ describe("library trash", () => {
 
   it("only trashes live images and only restores trashed ones", async () => {
     const { alice } = await setup();
-    const item = await alice.items.insert({ kind: "image" });
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
     expect(await alice.items.restore(item.id)).toBe(false);
     expect(await alice.items.trash(item.id)).toBe(true);
     expect(await alice.items.trash(item.id)).toBe(false);
@@ -241,7 +246,7 @@ describe("library trash", () => {
 
   it("never trashes, restores, lists or purges another user's images", async () => {
     const { alice, bob } = await setup();
-    const item = await alice.items.insert({ kind: "image" });
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
     expect(await bob.items.trash(item.id)).toBe(false);
     await alice.items.trash(item.id);
     expect(await bob.items.restore(item.id)).toBe(false);
@@ -252,8 +257,8 @@ describe("library trash", () => {
 
   it("purges only images trashed before the cutoff", async () => {
     const { alice } = await setup();
-    const old = await alice.items.insert({ kind: "image" });
-    const recent = await alice.items.insert({ kind: "image" });
+    const old = await alice.items.insert({ kind: "image", ...imageFile() });
+    const recent = await alice.items.insert({ kind: "image", ...imageFile() });
     await alice.items.trash(old.id, at(1));
     await alice.items.trash(recent.id, at(100));
     const removed = await alice.items.purgeTrashedBefore(at(50));
@@ -265,7 +270,12 @@ describe("library trash", () => {
   it("refuses to trash an image that belongs to a group", async () => {
     const { alice } = await setup();
     const set = await alice.items.insert({ kind: "set" });
-    const member = await alice.items.insert({ kind: "image", groupId: set.id, position: 0 });
+    const member = await alice.items.insert({
+      kind: "image",
+      ...imageFile(),
+      groupId: set.id,
+      position: 0,
+    });
     expect(await alice.items.trash(member.id)).toBe(false);
     expect(await alice.items.listTrashedImages()).toEqual([]);
   });

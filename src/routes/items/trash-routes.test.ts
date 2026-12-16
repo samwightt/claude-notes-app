@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../../lib/server/db/schema";
-import { createTestDb, createTestUser } from "../../lib/server/db/test-helpers";
+import { createTestDb, createTestUser, imageFile } from "../../lib/server/db/test-helpers";
 import { stubConfigEnv } from "../../lib/server/test-env";
 import { library } from "../../lib/server/library";
 
@@ -32,7 +32,10 @@ beforeEach(async () => {
   db = await createTestDb();
   await createTestUser(db, "alice");
   await createTestUser(db, "bob");
-  const [row] = await db.insert(items).values({ userId: "alice", kind: "image" }).returning();
+  const [row] = await db
+    .insert(items)
+    .values({ userId: "alice", kind: "image", ...imageFile() })
+    .returning();
   itemId = row.id;
   testDb.current = db;
   stubConfigEnv();

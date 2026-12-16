@@ -24,10 +24,26 @@ describe("purgeTrash", () => {
     ])
       await put(key);
 
-    const expired = await alice.items.insert({ kind: "image", storageKey: "old.png" });
-    const recent = await alice.items.insert({ kind: "image", storageKey: "new.png" });
-    const live = await alice.items.insert({ kind: "image" });
-    const bobs = await bob.items.insert({ kind: "image", storageKey: "bob.png" });
+    const expired = await alice.items.insert({
+      kind: "image",
+      mimeType: "image/png",
+      storageKey: "old.png",
+    });
+    const recent = await alice.items.insert({
+      kind: "image",
+      mimeType: "image/png",
+      storageKey: "new.png",
+    });
+    const live = await alice.items.insert({
+      kind: "image",
+      mimeType: "image/png",
+      storageKey: `live-${Math.random()}`,
+    });
+    const bobs = await bob.items.insert({
+      kind: "image",
+      mimeType: "image/png",
+      storageKey: "bob.png",
+    });
     await alice.items.trash(expired.id, daysAgo(31));
     await alice.items.trash(recent.id, daysAgo(2));
     await bob.items.trash(bobs.id, daysAgo(40));
