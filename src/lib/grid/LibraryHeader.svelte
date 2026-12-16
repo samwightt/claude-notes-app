@@ -10,8 +10,8 @@
   </h2>
   {#if onupload}
     <div class="tools">
-      <span class="hint">or paste, or drop files anywhere on the page</span>
       <button type="button" onclick={onupload}>Upload images</button>
+      <span class="hint">Paste or drop files anywhere</span>
     </div>
   {/if}
 </header>
