@@ -7,5 +7,6 @@ export interface StoredObject {
 export interface ObjectStorage {
   put(key: string, body: Uint8Array, contentType?: string): Promise<void>;
   get(key: string): Promise<StoredObject | null>;
+  exists(key: string): Promise<boolean>;
   delete(key: string): Promise<void>;
 }

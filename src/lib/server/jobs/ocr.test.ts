@@ -140,7 +140,7 @@ describe("recognizeItemText", () => {
     expect(saved.ocrAt).toBeNull();
   });
 
-  it("throws when the original is missing from storage", async () => {
+  it("marks the item permanently failed when the original is missing", async () => {
     const { db, item } = await setup();
     await expect(
       recognizeItemText(item.id, "u1", {
@@ -148,7 +148,8 @@ describe("recognizeItemText", () => {
         storage: createMemoryStorage(),
         ocr: createMemoryOcr(),
       }),
-    ).rejects.toThrow("not in storage");
+    ).rejects.toBeInstanceOf(UnprocessableImageError);
+    expect((await row(db, item.id)).ocrError).toBe("original missing");
   });
 
   it("overwrites earlier text when run again", async () => {
