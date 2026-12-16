@@ -9,11 +9,20 @@ export function needsDisplayCopy(mimeType: string | null | undefined) {
   return mimeType != null && HEIC_TYPES.has(mimeType);
 }
 
-export async function openImage(bytes: Uint8Array, mimeType: string | null | undefined) {
+export async function prepareImage(bytes: Uint8Array, mimeType: string | null | undefined) {
   if (!needsDisplayCopy(mimeType)) {
-    return sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
+    return () => sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
+  }
+  const declared = await sharp(bytes).metadata();
+  if ((declared.width ?? 0) * (declared.height ?? 0) > MAX_INPUT_PIXELS) {
+    throw new Error("HEIC image has too many pixels");
   }
   const { width, height, data } = await decodeHeic({ buffer: bytes });
   if (width * height > MAX_INPUT_PIXELS) throw new Error("HEIC image has too many pixels");
-  return sharp(data, { raw: { width, height, channels: 4 } });
+  const raw = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+  return () => sharp(raw, { raw: { width, height, channels: 4 } });
+}
+
+export async function openImage(bytes: Uint8Array, mimeType: string | null | undefined) {
+  return (await prepareImage(bytes, mimeType))();
 }

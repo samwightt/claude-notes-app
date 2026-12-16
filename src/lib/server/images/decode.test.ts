@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 import { describe, expect, it } from "vite-plus/test";
-import { needsDisplayCopy, openImage } from "./decode";
+import { needsDisplayCopy, openImage, prepareImage } from "./decode";
 
 const heic = async () =>
   new Uint8Array(await readFile(new URL("./fixtures/sample.heic", import.meta.url)));
@@ -42,5 +42,15 @@ describe("openImage", () => {
 
   it("rejects bytes that are not HEIC", async () => {
     await expect(openImage(new Uint8Array([1, 2, 3, 4]), "image/heic")).rejects.toThrow(/./);
+  });
+});
+
+describe("prepareImage", () => {
+  it("decodes once and hands out fresh pipelines", async () => {
+    const open = await prepareImage(await heic(), "image/heic");
+    const a = await open().png().toBuffer();
+    const b = await open().resize(8, 8).png().toBuffer();
+    expect((await sharp(a).metadata()).width).toBe(64);
+    expect((await sharp(b).metadata()).width).toBe(8);
   });
 });

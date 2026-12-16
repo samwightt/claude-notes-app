@@ -25,6 +25,14 @@ const HEIF_BRANDS = new Set(["mif1", "msf1"]);
 
 type Db = Pick<ReturnType<typeof drizzle>, "insert">;
 
+function compatibleBrands(bytes: Uint8Array) {
+  const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0);
+  const end = Math.min(size, bytes.length, 256);
+  const brands: string[] = [];
+  for (let i = 16; i + 4 <= end; i += 4) brands.push(String.fromCharCode(...bytes.slice(i, i + 4)));
+  return brands;
+}
+
 export function sniffImageType(bytes: Uint8Array): string | null {
   const startsWith = (sig: number[], offset = 0) => sig.every((b, i) => bytes[offset + i] === b);
   if (startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
@@ -36,6 +44,12 @@ export function sniffImageType(bytes: Uint8Array): string | null {
   if (startsWith([0x66, 0x74, 0x79, 0x70], 4)) {
     const brand = String.fromCharCode(...bytes.slice(8, 12));
     if (brand === "avif" || brand === "avis") return "image/avif";
+    if (
+      HEIF_BRANDS.has(brand) &&
+      compatibleBrands(bytes).some((b) => b === "avif" || b === "avis")
+    ) {
+      return "image/avif";
+    }
     if (HEIC_BRANDS.has(brand)) return "image/heic";
     if (HEIF_BRANDS.has(brand)) return "image/heif";
   }

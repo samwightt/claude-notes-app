@@ -158,6 +158,29 @@ describe("sniffImageType", () => {
     expect(sniffImageType(new Uint8Array(ftyp(brand)))).toBe("image/heif");
   });
 
+  it("treats mif1 files that list avif as compatible as AVIF", () => {
+    const bytes = [
+      0,
+      0,
+      0,
+      0x18,
+      ...ftyp("mif1").slice(4),
+      0,
+      0,
+      0,
+      0,
+      0x6d,
+      0x69,
+      0x66,
+      0x31,
+      0x61,
+      0x76,
+      0x69,
+      0x66,
+    ];
+    expect(sniffImageType(new Uint8Array(bytes))).toBe("image/avif");
+  });
+
   it("rejects other ISO media brands such as video", () => {
     expect(sniffImageType(new Uint8Array(ftyp("isom")))).toBeNull();
   });

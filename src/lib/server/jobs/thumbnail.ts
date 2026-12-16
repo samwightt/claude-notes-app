@@ -3,7 +3,7 @@ import type { Database } from "../db/types";
 import * as v from "valibot";
 import { items } from "../db/schema";
 import type { ObjectStorage } from "../storage";
-import { needsDisplayCopy, openImage } from "../images/decode";
+import { needsDisplayCopy, prepareImage } from "../images/decode";
 import { displayKey, thumbnailKey } from "./keys";
 
 export const THUMBNAIL_SIZE = 480;
@@ -28,19 +28,17 @@ export async function generateThumbnail(itemId: string, { db, storage }: Thumbna
 
   const bytes = await readAll(original.body);
 
+  const open = await prepareImage(bytes, item.mimeType);
+
   if (needsDisplayCopy(item.mimeType)) {
-    const display = await (
-      await openImage(bytes, item.mimeType)
-    )
+    const display = await open()
       .resize(DISPLAY_SIZE, DISPLAY_SIZE, { fit: "inside", withoutEnlargement: true })
       .webp({ quality: 88 })
       .toBuffer();
     await storage.put(displayKey(item.storageKey), display, "image/webp");
   }
 
-  const thumbnail = await (
-    await openImage(bytes, item.mimeType)
-  )
+  const thumbnail = await open()
     .resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, { fit: "inside", withoutEnlargement: true })
     .webp({ quality: 80 })
     .toBuffer();
