@@ -232,6 +232,17 @@ describe("UploadToast", () => {
       expect(document.querySelector(".summary")).toBeNull();
     });
 
+    it("hides the failure summary while the list is expanded", () => {
+      render([entry(1, "error", { error: "x" })]);
+      expect(document.querySelector(".summary")).toBeNull();
+    });
+
+    it("makes row Retry secondary while uploading", () => {
+      render([entry(1, "uploading"), entry(2, "error", { error: "x" })]);
+      const row = document.querySelector<HTMLButtonElement>('li[data-status="error"] button')!;
+      expect(row.classList.contains("secondary")).toBe(true);
+    });
+
     it("makes Retry secondary while uploading", () => {
       render([entry(1, "uploading"), entry(2, "error", { error: "x" })]);
       expect(retryButton().classList.contains("secondary")).toBe(true);

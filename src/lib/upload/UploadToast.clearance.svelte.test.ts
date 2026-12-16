@@ -34,6 +34,19 @@ describe("UploadToast layout", () => {
     expect(document.documentElement.style.getPropertyValue("--toast-clearance")).toBe("");
   });
 
+  it("releases the space once the uploads are gone", async () => {
+    const screen = await render(UploadToast, {
+      props: { ...props, entries: entries(2, "uploading") },
+    });
+    await expect
+      .poll(() => document.documentElement.style.getPropertyValue("--toast-clearance"))
+      .not.toBe("");
+    await screen.rerender({ ...props, entries: [] });
+    await expect
+      .poll(() => document.documentElement.style.getPropertyValue("--toast-clearance"))
+      .toBe("");
+  });
+
   it("scrolls the file list inside the viewport on a phone", async () => {
     await page.viewport(390, 844);
     render(UploadToast, {

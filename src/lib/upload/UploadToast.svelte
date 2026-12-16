@@ -93,7 +93,7 @@
 
   let toastHeight = $state(0);
   $effect(() => {
-    if (toastHeight === 0) return;
+    if (entries.length === 0 || toastHeight === 0) return;
     const root = document.documentElement;
     root.style.setProperty(
       "--toast-clearance",
