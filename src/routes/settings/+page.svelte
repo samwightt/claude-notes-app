@@ -198,7 +198,7 @@
   }
 
   nav.more {
-    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
   }
 
   [role="tablist"] {
