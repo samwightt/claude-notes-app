@@ -1,0 +1,43 @@
+import { page } from "vite-plus/test/browser";
+import { describe, expect, it } from "vite-plus/test";
+import { render } from "vitest-browser-svelte";
+import TagFilter from "./TagFilter.svelte";
+
+const tags = [
+  { id: "1", name: "cats", count: 3 },
+  { id: "2", name: "Memes", count: 0 },
+];
+
+describe("tag filter", () => {
+  it("lists the tags with counts as links to the filtered board", async () => {
+    render(TagFilter, { tags, active: null });
+    await expect
+      .element(page.getByRole("link", { name: "cats 3" }))
+      .toHaveAttribute("href", "/?tag=cats");
+    await expect.element(page.getByRole("link", { name: "Memes 0" })).toBeVisible();
+    await expect.element(page.getByRole("link", { name: "Clear filter" })).not.toBeInTheDocument();
+  });
+
+  it("marks the active tag and offers a way to clear it, keeping other filters", async () => {
+    render(TagFilter, { tags, active: "CATS", query: "sort=oldest&tag=cats" });
+    await expect
+      .element(page.getByRole("link", { name: "cats 3" }))
+      .toHaveAttribute("aria-current", "true");
+    await expect
+      .element(page.getByRole("link", { name: "Clear filter" }))
+      .toHaveAttribute("href", "/?sort=oldest");
+    await expect
+      .element(page.getByRole("link", { name: "Memes 0" }))
+      .toHaveAttribute("href", "/?sort=oldest&tag=Memes");
+  });
+
+  it("still offers to clear a filter for a tag that no longer exists", async () => {
+    render(TagFilter, { tags: [], active: "gone" });
+    await expect.element(page.getByRole("link", { name: "Clear filter" })).toBeVisible();
+  });
+
+  it("renders nothing without tags or a filter", async () => {
+    render(TagFilter, { tags: [], active: null });
+    await expect.element(page.getByRole("navigation")).not.toBeInTheDocument();
+  });
+});

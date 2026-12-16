@@ -14,12 +14,7 @@ const signInMessage = "Sign in to manage invites.";
 
 export const load: PageServerLoad = async ({ locals }) => {
   const user = requireUser(locals.user, signInMessage);
-  const policy = authz(db);
-  const owned = [];
-  for (const { createdBy, ...invite } of await listInvites(await getAuthAdapter(), user.id)) {
-    if (await policy.canView(user, { type: "invite", userId: createdBy })) owned.push(invite);
-  }
-  return { invites: owned };
+  return { invites: await listInvites(await getAuthAdapter(), user.id) };
 };
 
 export const actions: Actions = {

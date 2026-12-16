@@ -6,8 +6,10 @@
   import DetailHeader from "./DetailHeader.svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
-  import { createAutosave, putNoteBody } from "#lib/notes/autosave.svelte.js";
-  import { NOTE_MAX_LENGTH, noteName, noteRest } from "#lib/notes/excerpt.js";
+  import { createAutosave } from "#lib/notes/autosave.svelte.js";
+  import { putNoteBody } from "#lib/notes/client.js";
+  import { noteName, noteRest } from "#lib/notes/excerpt.js";
+  import { NOTE_MAX_LENGTH } from "#lib/notes/limits.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
   import { setTrashed } from "#lib/trash/client.js";
 
