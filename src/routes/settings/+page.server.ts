@@ -5,7 +5,7 @@ import { auth } from "../../lib/server/auth";
 import { themeSchema } from "../../lib/theme";
 import { requireUser } from "../../lib/server/authz";
 import { db } from "../../lib/server/db";
-import { setTheme } from "../../lib/server/settings";
+import { library } from "../../lib/server/library";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, request }) => {
@@ -21,7 +21,7 @@ export const load: PageServerLoad = async ({ locals, request }) => {
     }))
     .sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? ""));
   return {
-    themeForm: await superValidate({ theme: locals.theme }, valibot(themeSchema)),
+    themeForm: await superValidate({ theme: await locals.getTheme() }, valibot(themeSchema)),
     passkeys,
   };
 };
@@ -31,7 +31,7 @@ export const actions: Actions = {
     const user = requireUser(locals.user);
     const form = await superValidate(request, valibot(themeSchema));
     if (!form.valid) return fail(400, { form });
-    await setTheme(db, user.id, form.data.theme);
+    await library(db, user.id).settings.setTheme(form.data.theme);
     return message(form, "Saved");
   },
 };
