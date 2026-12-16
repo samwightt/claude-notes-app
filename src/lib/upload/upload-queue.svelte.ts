@@ -34,10 +34,6 @@ export function xhrUpload(url = "/api/upload"): Uploader {
     });
 }
 
-export function filesFromTransfer(transfer: DataTransfer | null): File[] {
-  return transfer ? [...transfer.files] : [];
-}
-
 export function hasFiles(transfer: DataTransfer | null) {
   return !!transfer && [...transfer.types].includes("Files");
 }

@@ -1,3 +1,5 @@
+import type { TagData } from "#lib/detail/types.js";
+
 export type LinkDetailItem = {
   id: string;
   url: string;
@@ -13,7 +15,7 @@ export type LinkDetailItem = {
   fetchedAt: Date | null;
 };
 
-export type LinkDetailData = {
+export type LinkDetailData = TagData & {
   link: LinkDetailItem;
   newerId: string | null;
   olderId: string | null;

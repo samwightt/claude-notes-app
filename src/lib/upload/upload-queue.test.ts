@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { UploadError } from "./upload-errors.js";
-import {
-  createUploadQueue,
-  filesFromTransfer,
-  hasFiles,
-  type Uploader,
-} from "./upload-queue.svelte.js";
+import { createUploadQueue, hasFiles, type Uploader } from "./upload-queue.svelte.js";
 
 function file(name: string) {
   return new File(["x"], name, { type: "image/png" });
@@ -147,10 +142,8 @@ describe("retrying failed uploads", () => {
 });
 
 describe("transfer helpers", () => {
-  it("reads files and detects file drags", () => {
+  it("detects file drags", () => {
     const transfer = { files: [file("a.png")], types: ["Files"] } as unknown as DataTransfer;
-    expect(filesFromTransfer(transfer)).toHaveLength(1);
-    expect(filesFromTransfer(null)).toEqual([]);
     expect(hasFiles(transfer)).toBe(true);
     expect(hasFiles({ files: [], types: ["text/plain"] } as unknown as DataTransfer)).toBe(false);
   });

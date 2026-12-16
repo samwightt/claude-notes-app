@@ -2,6 +2,7 @@ import { and, eq, isNotNull, or } from "drizzle-orm";
 import type { Database } from "../db/types";
 import { items } from "../db/schema";
 import { library } from "../library";
+import type { FailedItem as SerializedFailedItem, RetryKind, TaskCounts } from "../../status/types";
 import { clearFailure } from "./failures";
 import { requestRefetch } from "./fetch-link";
 import {
@@ -23,18 +24,6 @@ export const statusTasks = [
   { task: HASH_TASK, label: "Duplicate hashing" },
 ] as const;
 
-export type RetryKind = "thumbnail" | "ocr" | "link" | "hash";
-export const retryKinds: readonly RetryKind[] = ["thumbnail", "ocr", "link", "hash"];
-
-export interface TaskCounts {
-  task: string;
-  label: string;
-  queued: number;
-  running: number;
-  failed: number;
-  exhausted: number;
-}
-
 export async function jobCounts(db: Database, userId: string): Promise<TaskCounts[]> {
   const rows = (await workerTablesExist(db)) ? await countUserJobs(db, userId) : [];
   return statusTasks.map(({ task, label }) => {
@@ -50,13 +39,7 @@ export async function jobCounts(db: Database, userId: string): Promise<TaskCount
   });
 }
 
-export interface FailedItem {
-  itemId: string;
-  kind: RetryKind;
-  name: string | null;
-  error: string;
-  at: Date | null;
-}
+export type FailedItem = Omit<SerializedFailedItem, "at"> & { at: Date | null };
 
 const nameOf = (item: typeof items.$inferSelect) => item.title ?? item.originalName ?? item.url;
 

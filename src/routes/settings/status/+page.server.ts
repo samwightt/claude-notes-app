@@ -3,14 +3,8 @@ import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
 import { listRuns } from "../../../lib/server/jobs/runs";
 import { workerTablesExist } from "../../../lib/server/jobs/worker-tables";
-import {
-  jobCounts,
-  listFailures,
-  retryAll,
-  retryItem,
-  retryKinds,
-  type RetryKind,
-} from "../../../lib/server/jobs/status";
+import { jobCounts, listFailures, retryAll, retryItem } from "../../../lib/server/jobs/status";
+import { retryKinds, type RetryKind } from "../../../lib/status/types";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals }) => {
