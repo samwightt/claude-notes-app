@@ -1,3 +1,25 @@
 [tools]
 node = "22"
 pnpm = "10"
+
+[tasks."up"]
+description = "Start Postgres (ParadeDB) and RustFS"
+run = "docker compose up -d --wait"
+
+[tasks."down"]
+description = "Stop services"
+run = "docker compose down"
+
+[tasks."logs"]
+description = "Tail service logs"
+run = "docker compose logs -f"
+
+[tasks."db:migrate"]
+description = "Apply Drizzle migrations"
+depends = ["up"]
+run = "pnpm db:migrate"
+
+[tasks."dev"]
+description = "Services plus dev server"
+depends = ["up"]
+run = "pnpm dev"
