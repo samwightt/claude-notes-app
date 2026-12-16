@@ -6,10 +6,14 @@ const run = (user: unknown, theme = "device") =>
 
 describe("root layout load", () => {
   it("reports a signed-in user and their theme", async () => {
-    expect(await run({ id: "u" }, "dark")).toEqual({ signedIn: true, theme: "dark" });
+    expect(await run({ id: "u", name: "Ada" }, "dark")).toEqual({
+      signedIn: true,
+      account: { name: "Ada", entries: ["settings", "invites", "shortcuts", "sign-out"] },
+      theme: "dark",
+    });
   });
 
   it("reports no user when signed out", async () => {
-    expect(await run(null)).toEqual({ signedIn: false, theme: "device" });
+    expect(await run(null)).toEqual({ signedIn: false, account: null, theme: "device" });
   });
 });
