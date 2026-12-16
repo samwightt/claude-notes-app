@@ -211,6 +211,7 @@ describe("library board with notes", () => {
     expect(await alice.items.restore(set.id)).toBe(false);
     expect(await bob.items.restore(set.id)).toBe(false);
     expect(await alice.items.listTrashed()).toEqual([]);
+    expect(await alice.items.purgeTrashedBefore(new Date(Date.now() + 1000))).toEqual([]);
     expect(isTrashableKind("link")).toBe(true);
     expect(isTrashableKind("set")).toBe(false);
   });

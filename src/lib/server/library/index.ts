@@ -242,7 +242,7 @@ export function library(db: Database, userId: string) {
       purgeTrashedBefore: (cutoff: Date) =>
         db
           .delete(items)
-          .where(and(eq(items.userId, userId), lt(items.deletedAt, cutoff)))
+          .where(and(eq(items.userId, userId), trashKinds, lt(items.deletedAt, cutoff)))
           .returning(),
       async insert(values: NewItem) {
         const [row] = await db
