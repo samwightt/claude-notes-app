@@ -74,8 +74,8 @@
       {:else}
         <span class="off" aria-hidden="true">Older →</span>
       {/if}
-      <button type="button" onclick={moveToTrash}>Move to trash</button>
     </nav>
+    <button type="button" class="danger" onclick={moveToTrash}>Move to trash</button>
   </header>
   <div class="body">
     <div class="stage">
@@ -143,19 +143,6 @@
     flex: none;
     gap: var(--space-3);
     font-weight: normal;
-  }
-
-  nav button {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-accent);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  nav button:hover {
-    text-decoration: underline;
   }
 
   .off {

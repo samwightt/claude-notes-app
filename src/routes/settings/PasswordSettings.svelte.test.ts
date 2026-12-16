@@ -126,5 +126,23 @@ describe("PasswordSettings with a password", () => {
     await expect
       .element(page.getByText("This is your only way to sign in", { exact: false }))
       .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Remove password" }))
+      .toHaveAccessibleDescription(/Add a passkey before removing the password/);
+  });
+
+  it("marks the removal buttons as danger", async () => {
+    setup({ username: "sam", hasPassword: true, passkeyCount: 1 });
+    await expect
+      .element(page.getByRole("button", { name: "Remove password" }))
+      .toHaveClass("danger");
+    await page.getByRole("button", { name: "Remove password" }).click();
+    await expect
+      .element(
+        page
+          .getByRole("form", { name: "Confirm removing your password" })
+          .getByRole("button", { name: "Remove password" }),
+      )
+      .toHaveClass("danger");
   });
 });

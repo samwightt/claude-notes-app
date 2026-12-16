@@ -92,7 +92,7 @@
       {:else if removing === row.id}
         <div class="confirm" role="group" aria-label="Confirm removing {label(row)}">
           <span>Remove {label(row)}? You won't be able to sign in with it.</span>
-          <button type="button" disabled={busy} aria-busy={busy} onclick={() => remove(row.id)}>Remove passkey</button>
+          <button type="button" class="danger" disabled={busy} aria-busy={busy} onclick={() => remove(row.id)}>Remove passkey</button>
           <button type="button" class="secondary" onclick={() => (removing = null)}>Cancel</button>
         </div>
       {:else}
@@ -102,6 +102,7 @@
           </button>
           <button
             type="button"
+            class="danger"
             disabled={onlyOne}
             aria-describedby={onlyOne ? "last-passkey-note" : undefined}
             onclick={() => (removing = row.id)}
