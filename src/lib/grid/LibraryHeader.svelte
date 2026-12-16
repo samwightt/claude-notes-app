@@ -21,8 +21,8 @@
     {#if density}<DensitySwitch bind:density />{/if}
     {@render switcher?.()}
     {#if onupload}
-      <span class="hint">or paste, or drop files anywhere on the page</span>
       <button type="button" onclick={onupload}>Upload images</button>
+      <span class="hint">Paste or drop files anywhere</span>
     {/if}
   </div>
 </header>
@@ -56,6 +56,7 @@
 
   .tools {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
   }

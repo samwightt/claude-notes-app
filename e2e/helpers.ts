@@ -10,6 +10,12 @@ export async function seedImages(count: number) {
   if (!res.ok) throw new Error(`Could not seed images: ${res.status}`);
 }
 
+export async function seedGroup(count: number) {
+  const res = await fetch(`http://127.0.0.1:5434/seed-group?count=${count}`, { method: "POST" });
+  if (!res.ok) throw new Error(`Could not seed group: ${res.status}`);
+  return res.text();
+}
+
 export async function addAuthenticator(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");

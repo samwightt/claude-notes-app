@@ -1,3 +1,4 @@
+import { publicReason } from "./public-error";
 import { sql } from "drizzle-orm";
 import type { Database } from "../db/types";
 import { sweepRuns } from "../db/schema";
@@ -39,7 +40,7 @@ export async function trackRun(
     outcome = { ok: true, summary: (await run()) ?? null };
   } catch (error) {
     failure = error;
-    outcome = { ok: false, error: error instanceof Error ? error.message : String(error) };
+    outcome = { ok: false, error: publicReason(error) };
   }
   const values = {
     task,

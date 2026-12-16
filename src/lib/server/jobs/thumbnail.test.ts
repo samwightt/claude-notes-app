@@ -56,7 +56,7 @@ describe("generateThumbnail history", () => {
     const events = await library(db, userId).events.list(item.id);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ kind: "thumbnail_failed", source: "generate-thumbnail" });
-    expect(events[0].message).toBeTruthy();
+    expect(events[0].message).toBe("The image could not be read");
   });
 });
 

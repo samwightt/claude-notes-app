@@ -6,11 +6,13 @@
   import Pagination from "#lib/grid/Pagination.svelte";
   import EmptyLibrary from "#lib/upload/EmptyLibrary.svelte";
   import NoteComposer from "#lib/notes/NoteComposer.svelte";
+  import DateFilterBar from "#lib/grid/DateFilterBar.svelte";
+  import { hasDateRange } from "#lib/grid/date-filter.js";
   import { rangeLabel } from "#lib/grid/count-label.js";
   import { PAGE_SIZE } from "#lib/grid/pagination.js";
   import AddLink from "#lib/links/AddLink.svelte";
   import { untrack } from "svelte";
-  import { invalidateAll } from "$app/navigation";
+  import { goto, invalidateAll } from "$app/navigation";
   import ViewSwitch from "#lib/grid/ViewSwitch.svelte";
   import { nextBoardView, type BoardView } from "#lib/grid/board-view.js";
   import { saveBoardView } from "#lib/grid/view-client.js";
@@ -28,7 +30,6 @@
     serverDensity = next;
     density = next;
   });
-  const empty = $derived(data.items.length === 0 && !data.tag);
   let chosen = $state<BoardView | null>(null);
   const view = $derived(chosen ?? data.boardView);
 
@@ -55,6 +56,16 @@
       enabled: () => !empty,
     },
   ]);
+  const ranged = $derived(hasDateRange(new URLSearchParams(data.query)));
+  const filtered = $derived(ranged || !!data.tag);
+  const empty = $derived(data.total === 0 && !filtered);
+  const noMatchMessage = $derived(
+    ranged
+      ? data.tag
+        ? "No items match these filters."
+        : "No items match this date filter."
+      : `Nothing is tagged “${data.tag}”.`,
+  );
 </script>
 
 {#snippet switcher()}
@@ -75,10 +86,13 @@
     <NoteComposer />
   </div>
   <TagFilter tags={data.tags} active={data.tag} query={data.query} />
+  {#if !empty}
+    <DateFilterBar query={data.query} onchange={(href) => void goto(href, { reset: false })} />
+  {/if}
   {#if empty}
     <EmptyLibrary {dragging} onchoose={() => uploader?.choose()} />
   {:else if data.items.length === 0}
-    <p class="none">Nothing is tagged “{data.tag}”.</p>
+    <p class="none" role="status">{noMatchMessage}</p>
   {:else}
     <ImageGrid
       items={data.items}
@@ -86,6 +100,7 @@
       pages={data.pages}
       query={data.query}
       {view}
+      knownTags={data.tags.map((tag) => tag.name)}
     />
     <Pagination page={data.page} pages={data.pages} query={data.query} />
   {/if}
@@ -114,4 +129,10 @@
     border-bottom: 1px solid var(--color-border);
   }
 
+  .none {
+    margin: 0;
+    padding: var(--space-4);
+    color: var(--color-text-muted);
+    text-align: center;
+  }
 </style>
