@@ -9,14 +9,14 @@ export function setInviteToken(token: string | undefined) {
   inviteToken = token;
 }
 
+export function inviteFetch(input: Parameters<typeof fetch>[0], init?: RequestInit) {
+  if (!inviteToken) return fetch(input, init);
+  const headers = new Headers(init?.headers);
+  headers.set(inviteHeader, inviteToken);
+  return fetch(input, { ...init, headers });
+}
+
 export const authClient = createAuthClient({
   plugins: [passkeyClient()],
-  fetchOptions: {
-    customFetchImpl: (input, init) => {
-      if (!inviteToken) return fetch(input, init);
-      const headers = new Headers(init?.headers);
-      headers.set(inviteHeader, inviteToken);
-      return fetch(input, { ...init, headers });
-    },
-  },
+  fetchOptions: { customFetchImpl: inviteFetch },
 });
