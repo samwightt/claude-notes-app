@@ -5,23 +5,37 @@ import { enqueueThumbnail } from "../../../lib/server/jobs/queue";
 import { getStorage } from "../../../lib/server/storage";
 import { maxUploadBytes, saveImageUpload, UploadError } from "../../../lib/server/uploads";
 
+const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
+
+function declaredLength(request: Request) {
+  const header = request.headers.get("content-length");
+  if (header === null || !/^\d+$/.test(header.trim())) return null;
+  return Number(header);
+}
+
+function parseLastModified(value: FormDataEntryValue | null | undefined) {
+  if (typeof value !== "string" || value.trim() === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 export const POST: RequestHandler = async ({ request, locals }) => {
   if (!locals.user) error(401, "Sign in to upload.");
 
-  const declared = Number(request.headers.get("content-length"));
-  if (declared > maxUploadBytes() + 64 * 1024) error(413, "The file is too large.");
+  const declared = declaredLength(request);
+  if (declared === null) error(411, "Send a Content-Length header; chunked uploads are not accepted.");
+  if (declared > maxUploadBytes() + MULTIPART_OVERHEAD_BYTES) error(413, "The file is too large.");
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) error(400, 'Send the image as a multipart "file" field.');
 
-  const lastModified = Number(form?.get("lastModified"));
   try {
     const id = await saveImageUpload({
       db,
       storage: getStorage(),
       file,
-      lastModified: Number.isFinite(lastModified) ? lastModified : null,
+      lastModified: parseLastModified(form?.get("lastModified")),
     });
     await enqueueThumbnail(id).catch((e: unknown) => {
       console.error(`Could not enqueue thumbnail for ${id}`, e);
