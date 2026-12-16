@@ -156,6 +156,30 @@ describe("ImageGrid", () => {
       .toBeInTheDocument();
   });
 
+  it("shows a group as one cell with its cover and a count badge", async () => {
+    render(ImageGrid, {
+      items: [{ id: "g", kind: "set" as const, name: "Trip", count: 4, coverId: "m1" }, ...images],
+      page: 1,
+      pages: 1,
+    });
+    const tile = page.getByRole("link", { name: "Trip, 4 images" });
+    await expect.element(tile).toHaveAttribute("href", "/items/m1");
+    await expect.element(tile.getByText("4")).toHaveClass("count");
+    expect(tile.element().querySelector("img")?.getAttribute("src")).toBe("/items/m1/thumbnail");
+  });
+
+  it("does not offer to trash a selected group", async () => {
+    render(ImageGrid, {
+      items: [{ id: "g", kind: "set" as const, name: "Trip", count: 1, coverId: "m1" }],
+      page: 1,
+      pages: 1,
+    });
+    press("j");
+    await settle();
+    press("Delete");
+    expect(mocks.setTrashed).not.toHaveBeenCalled();
+  });
+
   it("links every image to its detail page", async () => {
     render(ImageGrid, { items: images, page: 1, pages: 1 });
     await expect

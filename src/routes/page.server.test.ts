@@ -137,6 +137,38 @@ describe("/ load", () => {
     expect(Object.values(byName)).toContain(`${longLine}\nrest`);
   });
 
+  it("shows a group as one cell with cover and count, and counts cells for pages", async () => {
+    await createTestUser(db as never, "gina");
+    const [set] = await db
+      .insert(items)
+      .values({ userId: "gina", kind: "set" as const, title: "Trip" })
+      .returning();
+    const members = await db
+      .insert(items)
+      .values(
+        [0, 1, 2].map((position) => ({
+          userId: "gina",
+          kind: "image" as const,
+          ...imageFile(),
+          groupId: set.id,
+          position,
+        })),
+      )
+      .returning();
+    const data = await run("gina");
+    expect(data.total).toBe(1);
+    expect(data.items).toEqual([
+      {
+        id: set.id,
+        kind: "set",
+        name: "Trip",
+        count: 3,
+        coverId: members.find((m) => m.position === 0)!.id,
+        thumbnailFailed: false,
+      },
+    ]);
+  });
+
   it("only shows the signed-in user's images", async () => {
     const data = await run("bob");
     expect(data.items.map((item) => item.name)).toEqual(["bob.png"]);
