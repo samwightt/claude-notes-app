@@ -191,6 +191,9 @@ export const userSettings = pgTable("user_settings", {
   theme: text({ enum: ["device", "light", "dark"] })
     .notNull()
     .default("device"),
+  boardView: text({ enum: ["grid", "table"] })
+    .notNull()
+    .default("grid"),
   density: text({ enum: ["compact", "comfortable", "large"] })
     .notNull()
     .default("comfortable"),
