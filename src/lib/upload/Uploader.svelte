@@ -45,10 +45,12 @@
       void invalidateAll();
     },
     onFailed: (entry, file) =>
-      toasts.note("error", `Upload failed: ${entry.name}: ${entry.error}`, {
-        label: "Retry",
-        run: () => retryFromHistory(entry.id, file),
-      }),
+      toasts.note(
+        "error",
+        `Upload failed: ${entry.name}: ${entry.error}`,
+        { label: "Retry", run: () => retryFromHistory(entry.id, file) },
+        () => queue.entries.some((candidate) => candidate.id === entry.id && candidate.status === "error"),
+      ),
   });
 
   function retryFromHistory(id: number, file: File) {

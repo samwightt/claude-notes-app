@@ -217,6 +217,17 @@ describe("Uploader", () => {
       await expect.poll(() => toasts.history[0]?.message).toBe("Uploaded 1 image");
     });
 
+    it("marks a failed upload as showing while the upload toast lists it, and offers Retry after", async () => {
+      const toasts = createToasts();
+      mocks.upload.mockRejectedValueOnce(new UploadError({ kind: "network" }));
+      render(Uploader, { toasts });
+      choose([image("flaky.png")]);
+      await expect.poll(() => toasts.history.length).toBe(1);
+      expect(toasts.history[0].live?.()).toBe(true);
+      await page.getByRole("button", { name: "Dismiss all" }).click();
+      expect(toasts.history[0].live?.()).toBe(false);
+    });
+
     it("does not re-upload from the history after a queue retry succeeded and was cleared", async () => {
       const toasts = createToasts();
       mocks.upload.mockRejectedValueOnce(new UploadError({ kind: "network" }));
