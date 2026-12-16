@@ -3,6 +3,7 @@ import {
   arrowAndVim,
   createRegistry,
   handleKeydown,
+  handlePaste,
   isTypingTarget,
   shiftArrowAndVim,
 } from "./registry.js";
@@ -464,5 +465,77 @@ describe("registry find", () => {
     expect(createRegistry({ catalog: [{ id: "c", label: "C", keys: ["c"] }] }).known()).toEqual([
       { id: "c", label: "C", keys: ["c"], layer: "page" },
     ]);
+  });
+});
+
+describe("paste handlers", () => {
+  const data = { files: [] } as unknown as DataTransfer;
+  const pasteEvent = (
+    init: { target?: unknown; clipboardData?: unknown; defaultPrevented?: boolean } = {},
+  ) =>
+    ({
+      defaultPrevented: false,
+      clipboardData: data,
+      target: null,
+      preventDefault: vi.fn<() => void>(),
+      ...init,
+    }) as unknown as ClipboardEvent;
+
+  it("runs handlers until one claims the paste and then prevents the default", () => {
+    const registry = createRegistry();
+    const first = vi.fn<(d: DataTransfer) => boolean>(() => false);
+    const second = vi.fn<(d: DataTransfer) => boolean>(() => true);
+    const third = vi.fn<(d: DataTransfer) => boolean>(() => true);
+    registry.registerPaste(
+      { id: "a", description: "x", run: first },
+      { id: "b", description: "x", run: second },
+      { id: "c", description: "x", run: third },
+    );
+    const event = pasteEvent();
+    expect(handlePaste(registry, event)).toBe(true);
+    expect(first).toHaveBeenCalledWith(data);
+    expect(second).toHaveBeenCalledOnce();
+    expect(third).not.toHaveBeenCalled();
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the paste alone when nothing claims it", () => {
+    const registry = createRegistry();
+    registry.registerPaste({ id: "a", description: "x", run: () => false });
+    const event = pasteEvent();
+    expect(handlePaste(registry, event)).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("ignores typing targets, handled events and missing clipboard data", () => {
+    const registry = createRegistry();
+    const run = vi.fn<(d: DataTransfer) => boolean>(() => true);
+    registry.registerPaste({ id: "a", description: "x", run });
+    expect(handlePaste(registry, pasteEvent({ target: target({ tagName: "INPUT" }) }))).toBe(false);
+    expect(handlePaste(registry, pasteEvent({ target: target({ tagName: "TEXTAREA" }) }))).toBe(
+      false,
+    );
+    expect(handlePaste(registry, pasteEvent({ defaultPrevented: true }))).toBe(false);
+    expect(handlePaste(registry, pasteEvent({ clipboardData: null }))).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("skips disabled handlers and stops calling unregistered ones", () => {
+    const registry = createRegistry();
+    const run = vi.fn<(d: DataTransfer) => boolean>(() => true);
+    const off = registry.registerPaste({ id: "a", description: "x", run, enabled: () => false });
+    expect(registry.dispatchPaste(data)).toBe(false);
+    off();
+    registry.registerPaste({ id: "a", description: "x", run: () => true });
+    expect(registry.dispatchPaste(data)).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("refuses a duplicate id", () => {
+    const registry = createRegistry();
+    registry.registerPaste({ id: "a", description: "x", run: () => false });
+    expect(() => registry.registerPaste({ id: "a", description: "x", run: () => false })).toThrow(
+      /already registered/,
+    );
   });
 });

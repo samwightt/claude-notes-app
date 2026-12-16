@@ -32,6 +32,7 @@
   --color-overlay: light-dark(rgb(236 238 240 / 0.88), rgb(28 29 32 / 0.85));
   --color-warning: light-dark(#9a3b00, #ff9a5c);
   --color-error: light-dark(#a31f18, #ffa39d);
+  --color-qr-background: #fff;
   --color-scrim: light-dark(rgb(40 44 50 / 0.35), rgb(0 0 0 / 0.5));
 
   --gradient-bar: linear-gradient(light-dark(#f6f7f8, #4d5157), light-dark(#d9dce0, #3a3d42));

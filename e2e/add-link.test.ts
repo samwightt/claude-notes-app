@@ -52,3 +52,22 @@ test("opens a saved link's detail view and moves it to the trash", async ({ page
   await page.goto("/trash");
   await expect(page.getByRole("button", { name: "Restore example.com" })).toBeVisible();
 });
+
+test("pasting a URL opens a prefilled Add link panel that Enter saves", async ({ page }) => {
+  await addAuthenticator(page);
+  await createAccount(page, "Sam");
+
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "https://example.com/pasted");
+    document.body.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  });
+  const input = page.getByRole("textbox", { name: "Link" });
+  await expect(input).toHaveValue("https://example.com/pasted");
+  await expect(page.getByText("Nothing saved yet.")).toBeVisible();
+
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("link", { name: "example.com, preview pending" })).toBeVisible();
+});
