@@ -1,0 +1,146 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a4a2198d-36f9-4a37-89f8-99dc59dcdc3b",
+  "prevIds": [
+    "b32d6cf9-8b78-4d2c-92b8-8e0968ae360d"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "shortcut_overrides"
+      ],
+      "writes": [
+        "s|tbl|public.shortcut_overrides",
+        "n|tbl|public.shortcut_overrides",
+        "e|tbl|public.shortcut_overrides",
+        "n|rel|public.shortcut_overrides",
+        "n|type|public.shortcut_overrides",
+        "n|rel|public.shortcut_overrides_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "shortcut_overrides"
+      ],
+      "writes": [
+        "s|fk|public.shortcut_overrides.shortcut_overrides_userId_user_id_fkey",
+        "n|fk|public.shortcut_overrides.shortcut_overrides_userId_user_id_fkey",
+        "e|fk|public.shortcut_overrides.shortcut_overrides_userId_user_id_fkey",
+        "n|con|public.shortcut_overrides.shortcut_overrides_userId_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.shortcut_overrides",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.shortcut_overrides.userId",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "shortcut_overrides",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shortcut_overrides",
+        "name": "userId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shortcut_overrides",
+        "name": "actionId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shortcut_overrides",
+        "name": "keys",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shortcut_overrides",
+        "name": "shortcut_overrides_userId_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "userId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shortcut_overrides",
+        "name": "shortcut_overrides_pkey",
+        "columns": [
+          "userId",
+          "actionId"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

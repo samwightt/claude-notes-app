@@ -9,6 +9,7 @@ const getTheme = () => library(testDb as never, "u").settings.getTheme();
 
 const testDb = await createTestDb();
 await testDb.insert(user).values({ id: "u", name: "U", email: "u@example.com" });
+await testDb.insert(user).values({ id: "v", name: "V", email: "v@example.com" });
 vi.mock("../../lib/server/db", () => ({ db: testDb }));
 const authEnv = await setupAuth({ passwordAuth: true });
 await authEnv.addUser("u");
@@ -101,6 +102,87 @@ describe("settings page server", () => {
       enabled: false,
       username: null,
       hasPassword: false,
+    });
+  });
+
+  describe("shortcuts", () => {
+    const shortcuts = () => library(testDb as never, "u").shortcuts.list();
+    const send = (name: "shortcut" | "shortcutsReset", fields: [string, string][], userId = "u") =>
+      actions[name]({
+        request: new Request("http://x/settings", {
+          method: "POST",
+          body: new URLSearchParams(fields),
+        }),
+        locals: { user: userId ? { id: userId } : null },
+      } as never);
+
+    it("saves, replaces and resets an override for the signed-in user", async () => {
+      await send("shortcut", [
+        ["actionId", "detail.newer"],
+        ["keys", "n"],
+        ["keys", "ArrowUp"],
+      ]);
+      expect(await shortcuts()).toEqual({ "detail.newer": ["n", "ArrowUp"] });
+      await send("shortcut", [
+        ["actionId", "detail.newer"],
+        ["keys", "m"],
+      ]);
+      expect(await shortcuts()).toEqual({ "detail.newer": ["m"] });
+      await send("shortcut", [["actionId", "detail.newer"]]);
+      expect(await shortcuts()).toEqual({});
+    });
+
+    it("rejects an invalid action id or too many keys without saving", async () => {
+      expect(
+        await send("shortcut", [
+          ["actionId", "Not Valid"],
+          ["keys", "n"],
+        ]),
+      ).toMatchObject({
+        status: 400,
+      });
+      expect(
+        await send("shortcut", [
+          ["actionId", "a.b"],
+          ...["1", "2", "3", "4", "5"].map((k): [string, string] => ["keys", k]),
+        ]),
+      ).toMatchObject({ status: 400 });
+      expect(await shortcuts()).toEqual({});
+    });
+
+    it("resets every override of the signed-in user only", async () => {
+      await send("shortcut", [
+        ["actionId", "a.b"],
+        ["keys", "x"],
+      ]);
+      await send(
+        "shortcut",
+        [
+          ["actionId", "a.b"],
+          ["keys", "y"],
+        ],
+        "v",
+      );
+      await send("shortcutsReset", []);
+      expect(await shortcuts()).toEqual({});
+      expect(await library(testDb as never, "v").shortcuts.list()).toEqual({
+        "a.b": ["y"],
+      });
+    });
+
+    it("rejects signed-out requests", async () => {
+      await expect(
+        send(
+          "shortcut",
+          [
+            ["actionId", "a.b"],
+            ["keys", "x"],
+          ],
+          "",
+        ),
+      ).rejects.toMatchObject({ status: 401 });
+      await expect(send("shortcutsReset", [], "")).rejects.toMatchObject({ status: 401 });
+      expect(await shortcuts()).toEqual({});
     });
   });
 });

@@ -344,4 +344,49 @@ describe("typing guard", () => {
     ).toBe(false);
     expect(run).not.toHaveBeenCalled();
   });
+
+  it("dispatches and lists with the user's overridden keys", () => {
+    const registry = createRegistry();
+    const run = vi.fn<() => void>();
+    registry.register({ id: "next", label: "Next", keys: arrowAndVim.right, run });
+    registry.setOverrides({ next: ["n"] });
+    expect(registry.dispatch("ArrowRight")).toBe(false);
+    expect(registry.dispatch("n")).toBe(true);
+    expect(run).toHaveBeenCalledOnce();
+    expect(registry.list()[0].keys).toEqual(["n"]);
+    registry.setOverrides({});
+    expect(registry.dispatch("l")).toBe(true);
+  });
+
+  it("notifies subscribers and reports collisions when overrides change", () => {
+    const onCollision = vi.fn<(collision: unknown) => void>();
+    const registry = createRegistry({ onCollision });
+    registry.register(
+      { id: "a", label: "A", keys: ["a"], run: () => {} },
+      { id: "b", label: "B", keys: ["b"], run: () => {} },
+    );
+    const listener = vi.fn<() => void>();
+    registry.subscribe(listener);
+    registry.setOverrides({ b: ["a"] });
+    expect(listener).toHaveBeenCalledOnce();
+    expect(onCollision).toHaveBeenCalledWith({ key: "a", ids: ["a", "b"] });
+  });
+
+  it("remembers actions after they unregister, with their default keys", () => {
+    const registry = createRegistry();
+    const unregister = registry.register({
+      id: "detail.back",
+      label: "Back",
+      keys: ["Escape"],
+      layer: "dialog",
+      run: () => {},
+      enabled: () => false,
+    });
+    registry.setOverrides({ "detail.back": ["b"] });
+    unregister();
+    expect(registry.list()).toEqual([]);
+    expect(registry.known()).toEqual([
+      { id: "detail.back", label: "Back", keys: ["Escape"], layer: "dialog" },
+    ]);
+  });
 });

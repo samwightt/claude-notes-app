@@ -9,6 +9,7 @@
   let { children, data } = $props();
 
   $effect(() => syncTheme(document, data.theme));
+  $effect(() => registry.setOverrides(data.shortcuts));
 </script>
 
 <svelte:window onkeydown={(event) => handleKeydown(registry, event)} />

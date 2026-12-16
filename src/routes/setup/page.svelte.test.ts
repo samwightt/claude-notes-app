@@ -37,6 +37,7 @@ describe("setup page", () => {
         data: {
           signedIn: false,
           theme: "device" as const,
+          shortcuts: {},
           open: true,
           invite: undefined,
           passwordAuth: false,
@@ -54,6 +55,7 @@ describe("setup page", () => {
         data: {
           signedIn: false,
           theme: "device" as const,
+          shortcuts: {},
           open: true,
           invite: undefined,
           passwordAuth: false,
@@ -73,6 +75,7 @@ describe("setup page", () => {
         data: {
           signedIn: false,
           theme: "device" as const,
+          shortcuts: {},
           open: true,
           invite: undefined,
           passwordAuth: false,
@@ -96,6 +99,7 @@ describe("setup page", () => {
         data: {
           signedIn: false,
           theme: "device" as const,
+          shortcuts: {},
           open: true,
           invite: undefined,
           passwordAuth: false,
@@ -117,6 +121,7 @@ describe("setup page", () => {
         data: {
           signedIn: false,
           theme: "device" as const,
+          shortcuts: {},
           open: true,
           invite: undefined,
           passwordAuth: false,
@@ -136,6 +141,7 @@ describe("setup page", () => {
         data: {
           signedIn: false,
           theme: "device" as const,
+          shortcuts: {},
           open: true,
           invite: undefined,
           passwordAuth: false,
@@ -154,6 +160,7 @@ describe("setup page", () => {
         data: {
           signedIn: false,
           theme: "device" as const,
+          shortcuts: {},
           open: true,
           invite: "tok",
           passwordAuth: false,
@@ -175,6 +182,7 @@ describe("setup page", () => {
         data: {
           signedIn: false,
           theme: "device" as const,
+          shortcuts: {},
           open: false,
           invite: undefined,
           passwordAuth: false,
@@ -194,6 +202,7 @@ describe("setup page", () => {
         data: {
           signedIn: false,
           theme: "device" as const,
+          shortcuts: {},
           open: true,
           invite: undefined,
           passwordAuth: false,
@@ -209,6 +218,7 @@ describe("setup page", () => {
         data: {
           signedIn: false,
           theme: "device" as const,
+          shortcuts: {},
           open: true,
           invite: "tok",
           passwordAuth: false,
@@ -226,6 +236,7 @@ describe("setup page", () => {
         data: {
           signedIn: false,
           theme: "device" as const,
+          shortcuts: {},
           open: true,
           invite: undefined,
           passwordAuth: false,

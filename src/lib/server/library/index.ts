@@ -14,7 +14,7 @@ import {
 import * as v from "valibot";
 import type { Database } from "../db/types";
 import { DEFAULT_THEME, type Theme } from "../../theme";
-import { items, tags, userSettings } from "../db/schema";
+import { items, shortcutOverrides, tags, userSettings } from "../db/schema";
 
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
@@ -190,6 +190,34 @@ export function library(db: Database, userId: string) {
           .insert(userSettings)
           .values({ userId, theme })
           .onConflictDoUpdate({ target: userSettings.userId, set: { theme } });
+      },
+    },
+    shortcuts: {
+      async list() {
+        const rows = await db
+          .select({ actionId: shortcutOverrides.actionId, keys: shortcutOverrides.keys })
+          .from(shortcutOverrides)
+          .where(eq(shortcutOverrides.userId, userId));
+        return Object.fromEntries(rows.map((row) => [row.actionId, row.keys]));
+      },
+      async set(actionId: string, keys: string[]) {
+        await db
+          .insert(shortcutOverrides)
+          .values({ userId, actionId, keys })
+          .onConflictDoUpdate({
+            target: [shortcutOverrides.userId, shortcutOverrides.actionId],
+            set: { keys },
+          });
+      },
+      async reset(actionId: string) {
+        await db
+          .delete(shortcutOverrides)
+          .where(
+            and(eq(shortcutOverrides.userId, userId), eq(shortcutOverrides.actionId, actionId)),
+          );
+      },
+      async resetAll() {
+        await db.delete(shortcutOverrides).where(eq(shortcutOverrides.userId, userId));
       },
     },
     tags: {
