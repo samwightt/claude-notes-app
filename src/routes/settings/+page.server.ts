@@ -1,15 +1,27 @@
-import { error, fail } from "@sveltejs/kit";
+import { fail } from "@sveltejs/kit";
 import { message, superValidate } from "sveltekit-superforms";
 import { valibot } from "sveltekit-superforms/adapters";
-import { auth } from "../../lib/server/auth";
+import { auth, getAuthAdapter } from "../../lib/server/auth";
+import { hasPassword } from "../../lib/server/auth/sign-in-methods";
+import { getConfig } from "../../lib/server/config";
 import { themeSchema } from "../../lib/theme";
 import { requireUser } from "../../lib/server/authz";
 import { db } from "../../lib/server/db";
-import { setTheme } from "../../lib/server/settings";
+import { library } from "../../lib/server/library";
 import type { Actions, PageServerLoad } from "./$types";
 
+async function usernameOf(userId: string) {
+  const row = await (
+    await getAuthAdapter()
+  ).findOne<{ username: string | null }>({
+    model: "user",
+    where: [{ field: "id", value: userId }],
+  });
+  return row?.username ?? null;
+}
+
 export const load: PageServerLoad = async ({ locals, request }) => {
-  if (!locals.user) error(401, "Not signed in.");
+  const user = requireUser(locals.user);
   const rows = await auth.api.listPasskeys({ headers: request.headers });
   const passkeys = rows
     .map((row) => ({
@@ -20,8 +32,15 @@ export const load: PageServerLoad = async ({ locals, request }) => {
       backedUp: row.backedUp,
     }))
     .sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? ""));
+  const enabled = getConfig().auth.passwordAuth;
+  const password = {
+    enabled,
+    username: enabled ? await usernameOf(user.id) : null,
+    hasPassword: enabled && (await hasPassword(await getAuthAdapter(), user.id)),
+  };
   return {
-    themeForm: await superValidate({ theme: locals.theme }, valibot(themeSchema)),
+    password,
+    themeForm: await superValidate({ theme: await locals.getTheme() }, valibot(themeSchema)),
     passkeys,
   };
 };
@@ -31,7 +50,7 @@ export const actions: Actions = {
     const user = requireUser(locals.user);
     const form = await superValidate(request, valibot(themeSchema));
     if (!form.valid) return fail(400, { form });
-    await setTheme(db, user.id, form.data.theme);
+    await library(db, user.id).settings.setTheme(form.data.theme);
     return message(form, "Saved");
   },
 };

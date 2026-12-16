@@ -1,7 +1,7 @@
 import { page, userEvent } from "vite-plus/test/browser";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
-import { registry } from "#lib/actions/registry.js";
+import { handleKeydown, registry } from "#lib/actions/registry.js";
 import type { PasskeyClient, PasskeyRow } from "#lib/passkeys.js";
 import PasskeySettings from "./PasskeySettings.svelte";
 
@@ -13,7 +13,11 @@ const row = (id: string, name: string | null): PasskeyRow => ({
   backedUp: true,
 });
 
-function setup(passkeys: PasskeyRow[], overrides: Partial<PasskeyClient> = {}) {
+function setup(
+  passkeys: PasskeyRow[],
+  overrides: Partial<PasskeyClient> = {},
+  canRemoveLast = false,
+) {
   const client: PasskeyClient = {
     add: vi.fn<PasskeyClient["add"]>().mockResolvedValue({}),
     rename: vi.fn<PasskeyClient["rename"]>().mockResolvedValue({}),
@@ -22,7 +26,7 @@ function setup(passkeys: PasskeyRow[], overrides: Partial<PasskeyClient> = {}) {
   };
   const toasts = { success: vi.fn<(m: string) => number>(), error: vi.fn<(m: string) => number>() };
   const refresh = vi.fn<() => void>();
-  render(PasskeySettings, { passkeys, client, refresh, toasts });
+  render(PasskeySettings, { passkeys, client, refresh, toasts, canRemoveLast });
   return { client, toasts, refresh };
 }
 
@@ -42,6 +46,16 @@ describe("PasskeySettings list", () => {
     await expect
       .element(page.getByText("This is your only passkey", { exact: false }))
       .toBeVisible();
+  });
+});
+
+describe("PasskeySettings with a password", () => {
+  it("lets the only passkey be removed when a password remains", async () => {
+    setup([row("p1", "1Password")], {}, true);
+    await expect.element(page.getByRole("button", { name: "Remove 1Password" })).toBeEnabled();
+    await expect
+      .element(page.getByText("This is your only passkey", { exact: false }))
+      .not.toBeInTheDocument();
   });
 });
 
@@ -84,6 +98,10 @@ describe("PasskeySettings add", () => {
 });
 
 describe("PasskeySettings escape from a form", () => {
+  const onKeydown = (event: KeyboardEvent) => handleKeydown(registry, event);
+  beforeEach(() => window.addEventListener("keydown", onKeydown));
+  afterEach(() => window.removeEventListener("keydown", onKeydown));
+
   it("closes the add form with Escape while typing in it", async () => {
     setup([row("p1", "1Password")]);
     await page.getByRole("button", { name: "Add passkey" }).click();
@@ -128,6 +146,21 @@ describe("PasskeySettings remove", () => {
     registry.dispatch("Escape");
     await expect.element(page.getByRole("button", { name: "Remove Old" })).toBeVisible();
     expect(client.remove).not.toHaveBeenCalled();
+  });
+
+  it("marks the confirm button busy and disabled while removing", async () => {
+    let finish: (value: object) => void = () => {};
+    const pending = new Promise<object>((resolve) => (finish = resolve));
+    setup([row("p1", "Old"), row("p2", "Other")], {
+      remove: vi.fn<PasskeyClient["remove"]>().mockReturnValue(pending),
+    });
+    await page.getByRole("button", { name: "Remove Old" }).click();
+    await page.getByRole("button", { name: "Remove passkey" }).click();
+    const confirm = page.getByRole("button", { name: "Remove passkey" });
+    await expect.element(confirm).toBeDisabled();
+    await expect.element(confirm).toHaveAttribute("aria-busy", "true");
+    finish({});
+    await expect.element(confirm).not.toBeInTheDocument();
   });
 
   it("reports a server refusal", async () => {

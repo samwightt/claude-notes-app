@@ -2,15 +2,22 @@
   import type { SuperValidated } from "sveltekit-superforms";
   import type { Theme } from "../../lib/theme";
   import { invalidateAll } from "$app/navigation";
-  import { authClient } from "#lib/auth-client.js";
+  import { authClient, passwordClients } from "#lib/auth-client.js";
+  import type { PasswordClient } from "#lib/password-client.js";
   import { requireData, type PasskeyClient, type PasskeyRow } from "#lib/passkeys.js";
   import PasskeySettings from "./PasskeySettings.svelte";
+  import PasswordSettings from "./PasswordSettings.svelte";
   import SettingsSection from "./SettingsSection.svelte";
   import ThemeSetting from "./ThemeSetting.svelte";
 
   type Props = {
-    data: { passkeys: PasskeyRow[]; themeForm: SuperValidated<{ theme: Theme }> };
+    data: {
+      passkeys: PasskeyRow[];
+      themeForm: SuperValidated<{ theme: Theme }>;
+      password: { enabled: boolean; username: string | null; hasPassword: boolean };
+    };
     client?: PasskeyClient;
+    passwordClient?: PasswordClient;
   };
 
   const defaultClient: PasskeyClient = {
@@ -22,12 +29,13 @@
       requireData(await authClient.passkey.deletePasskey({ id }), "Could not remove the passkey"),
   };
 
-  let { data, client = defaultClient }: Props = $props();
+  let { data, client = defaultClient, passwordClient = passwordClients.settings }: Props = $props();
 
-  const sections = [
+  const sections = $derived([
     { id: "appearance", title: "Appearance" },
     { id: "passkeys", title: "Passkeys" },
-  ];
+    ...(data.password.enabled ? [{ id: "password", title: "Password" }] : []),
+  ]);
 </script>
 
 <svelte:head><title>Settings · Magpie</title></svelte:head>
@@ -45,8 +53,24 @@
     <ThemeSetting data={data.themeForm} />
   </SettingsSection>
   <SettingsSection id="passkeys" title="Passkeys">
-    <PasskeySettings passkeys={data.passkeys} {client} refresh={() => invalidateAll()} />
+    <PasskeySettings
+      passkeys={data.passkeys}
+      {client}
+      canRemoveLast={data.password.enabled && data.password.hasPassword}
+      refresh={() => invalidateAll()}
+    />
   </SettingsSection>
+  {#if data.password.enabled}
+    <SettingsSection id="password" title="Password">
+      <PasswordSettings
+        username={data.password.username}
+        hasPassword={data.password.hasPassword}
+        passkeyCount={data.passkeys.length}
+        client={passwordClient}
+        refresh={() => invalidateAll()}
+      />
+    </SettingsSection>
+  {/if}
 </div>
 
 <style>

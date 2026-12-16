@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { addAuthenticator, createAccount, resetUsers, seedImages } from "./helpers";
+import { createPasswordAccount, resetUsers, seedImages } from "./helpers";
 
 test.beforeEach(resetUsers);
 
 test("browses 61 images across two pages", async ({ page }) => {
-  await addAuthenticator(page);
-  await createAccount(page, "Sam");
+  await createPasswordAccount(page, "Sam");
 
   await seedImages(61);
   await page.route("**/items/*/thumbnail", (route) => route.fulfill({ status: 404 }));

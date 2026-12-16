@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 import { itemLinks, items } from "./db/schema";
-import { createTestDb, createTestUser } from "./db/test-helpers";
+import { createTestDb, createTestUser, imageFile } from "./db/test-helpers";
 import { addLink, getRelatedItems, LinkError, removeLink } from "./links";
 
 const LOW = "00000000-0000-4000-8000-000000000001";
@@ -14,7 +14,7 @@ async function setup() {
   const userId = await createTestUser(db, USER);
   await db.insert(items).values([
     { id: LOW, userId, kind: "note", title: "Low" },
-    { id: MID, userId, kind: "image", title: "Mid" },
+    { id: MID, userId, kind: "image", ...imageFile(), title: "Mid" },
     { id: HIGH, userId, kind: "note", title: "High" },
   ]);
   return db;

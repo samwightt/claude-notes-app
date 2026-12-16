@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createTestDb, createTestUser } from "../db/test-helpers";
+import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
 import { items, tags } from "../db/schema";
 import { library } from ".";
 
@@ -70,14 +70,52 @@ describe("library", () => {
   });
 });
 
+describe("library settings", () => {
+  it("defaults to the device theme", async () => {
+    const { alice } = await setup();
+    expect(await alice.settings.getTheme()).toBe("device");
+  });
+
+  it("stores the theme per user and updates it in place", async () => {
+    const { alice, bob } = await setup();
+    await alice.settings.setTheme("dark");
+    await alice.settings.setTheme("light");
+    expect(await alice.settings.getTheme()).toBe("light");
+    expect(await bob.settings.getTheme()).toBe("device");
+  });
+
+  it("does not let one user change another's settings", async () => {
+    const { alice, bob } = await setup();
+    await alice.settings.setTheme("dark");
+    await bob.settings.setTheme("light");
+    expect(await alice.settings.getTheme()).toBe("dark");
+    expect(await bob.settings.getTheme()).toBe("light");
+  });
+});
+
 describe("library image listing", () => {
   it("counts and pages only the user's own images, newest first", async () => {
     const { alice, bob } = await setup();
     await alice.items.insert({ kind: "note", body: "not an image" });
-    const first = await alice.items.insert({ kind: "image", title: "first" });
-    const second = await alice.items.insert({ kind: "image", title: "second" });
-    const third = await alice.items.insert({ kind: "image", title: "third" });
-    await bob.items.insert({ kind: "image", title: "bob's" });
+    const first = await alice.items.insert({
+      kind: "image",
+      ...imageFile(),
+      title: "first",
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, 0)),
+    });
+    const second = await alice.items.insert({
+      kind: "image",
+      ...imageFile(),
+      title: "second",
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, 1)),
+    });
+    const third = await alice.items.insert({
+      kind: "image",
+      ...imageFile(),
+      title: "third",
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, 2)),
+    });
+    await bob.items.insert({ kind: "image", ...imageFile(), title: "bob's" });
 
     expect(await alice.items.countImages()).toBe(3);
     expect(await bob.items.countImages()).toBe(1);
@@ -90,5 +128,54 @@ describe("library image listing", () => {
       ...(await alice.items.listImages({ limit: 2, offset: 2 })),
     ];
     expect(paged.map((row) => row.id)).toEqual(all.map((row) => row.id));
+  });
+});
+
+const at = (n: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, n));
+
+describe("library image neighbours", () => {
+  it("finds the adjacent images in board order, scoped to the user", async () => {
+    const { alice, bob } = await setup();
+    const first = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
+    await alice.items.insert({ kind: "note" });
+    await bob.items.insert({ kind: "image", ...imageFile() });
+    const second = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(2) });
+    const third = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(3) });
+
+    expect(await alice.items.imageNeighbours(second.id)).toEqual({
+      newerId: third.id,
+      olderId: first.id,
+      index: 1,
+    });
+    expect(await alice.items.imageNeighbours(third.id)).toMatchObject({ newerId: null, index: 0 });
+    expect(await alice.items.imageNeighbours(first.id)).toMatchObject({ olderId: null, index: 2 });
+  });
+
+  it("returns nothing for another user's image", async () => {
+    const { alice, bob } = await setup();
+    const theirs = await bob.items.insert({ kind: "image", ...imageFile() });
+    await alice.items.insert({ kind: "image", ...imageFile() });
+    expect(await alice.items.imageNeighbours(theirs.id)).toEqual({
+      newerId: null,
+      olderId: null,
+      index: 0,
+    });
+  });
+});
+
+describe("library image neighbours with equal timestamps", () => {
+  it("breaks ties by id, consistent with the board order", async () => {
+    const { alice } = await setup();
+    const same = at(5);
+    for (let i = 0; i < 4; i++)
+      await alice.items.insert({ kind: "image", ...imageFile(), createdAt: same });
+    const board = (await alice.items.listImages({ limit: 10, offset: 0 })).map((r) => r.id);
+    for (const [i, id] of board.entries()) {
+      expect(await alice.items.imageNeighbours(id)).toEqual({
+        newerId: board[i - 1] ?? null,
+        olderId: board[i + 1] ?? null,
+        index: i,
+      });
+    }
   });
 });

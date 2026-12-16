@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { stubConfigEnv } from "./lib/server/test-env";
 
 const getSession = vi.fn<(...args: unknown[]) => Promise<unknown>>();
-const getTheme = vi.fn<(...args: unknown[]) => Promise<string>>();
+const getTheme = vi.fn<() => Promise<string>>();
+const library = vi.fn<(...args: unknown[]) => unknown>((..._args) => ({ settings: { getTheme } }));
 vi.mock("./lib/server/auth", () => ({ auth: { api: { getSession } } }));
 vi.mock("./lib/server/db", () => ({ db: { name: "db" } }));
-vi.mock("./lib/server/settings", () => ({ getTheme }));
+vi.mock("./lib/server/library", () => ({ library }));
 vi.mock("$app/env", () => ({ building: false }));
 vi.mock("better-auth/svelte-kit", () => ({
   svelteKitHandler: ({ event, resolve }: { event: unknown; resolve: Function }) => resolve(event),
@@ -14,12 +15,13 @@ vi.mock("better-auth/svelte-kit", () => ({
 stubConfigEnv();
 const { handle } = await import("./hooks.server");
 
-function run(path: string) {
-  const locals = {} as { theme?: string; user?: unknown };
+function run(path: string, renders = true) {
+  const locals = {} as { getTheme?: () => Promise<string>; user?: unknown };
   const resolve = vi.fn<(e: unknown, opts: { transformPageChunk: Function }) => Promise<unknown>>(
-    async (_e, opts) => ({
-      html: opts.transformPageChunk({ html: '<html lang="en"%magpie.theme%>' }),
-    }),
+    async (_e, opts) =>
+      renders
+        ? { html: await opts.transformPageChunk({ html: '<html lang="en"%magpie.theme%>' }) }
+        : { body: "binary" },
   );
   const result = handle({
     event: { request: new Request("http://x"), url: new URL(`http://x${path}`), locals },
@@ -36,20 +38,73 @@ describe("handle", () => {
     getTheme.mockResolvedValue("dark");
     const { result, locals } = run("/");
     expect(await result).toEqual({ html: '<html lang="en" data-theme="dark">' });
-    expect(getTheme).toHaveBeenCalledWith({ name: "db" }, "u");
-    expect(locals.theme).toBe("dark");
+    expect(library).toHaveBeenCalledWith({ name: "db" }, "u");
+    expect(await locals.getTheme!()).toBe("dark");
   });
+
+  it("reads the theme once per request however often it is asked for", async () => {
+    getSession.mockResolvedValue({ user: { id: "u" } });
+    getTheme.mockResolvedValue("dark");
+    const { result, locals } = run("/");
+    await result;
+    await locals.getTheme!();
+    expect(getTheme).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["/items/abc/thumbnail", "/api/upload"])(
+    "does not read settings for %s, which renders no html",
+    async (path) => {
+      getSession.mockResolvedValue({ user: { id: "u" } });
+      await run(path, false).result;
+      expect(library).not.toHaveBeenCalled();
+      expect(getTheme).not.toHaveBeenCalled();
+    },
+  );
 
   it("follows the device when signed out", async () => {
     getSession.mockResolvedValue(null);
     const { result } = run("/login");
     expect(await result).toEqual({ html: '<html lang="en">' });
-    expect(getTheme).not.toHaveBeenCalled();
+    expect(library).not.toHaveBeenCalled();
   });
 
   it("still redirects signed-out visitors", async () => {
     getSession.mockResolvedValue(null);
     await expect(run("/").result).rejects.toMatchObject({ status: 303, location: "/login" });
+  });
+
+  it("returns 401 for signed-out API requests", async () => {
+    getSession.mockResolvedValue(null);
+    await expect(run("/api/upload").result).rejects.toMatchObject({ status: 401 });
+  });
+
+  it.each(["/loginfoo", "/setup-anything"])(
+    "redirects signed-out visitors from %s",
+    async (path) => {
+      getSession.mockResolvedValue(null);
+      await expect(run(path).result).rejects.toMatchObject({ status: 303, location: "/login" });
+    },
+  );
+
+  it.each(["/login", "/setup", "/api/auth/passkey/generate-authenticate-options"])(
+    "lets signed-out users reach %s",
+    async (path) => {
+      getSession.mockResolvedValue(null);
+      const { result, locals } = run(path);
+      await result;
+      expect(locals.user).toBeNull();
+    },
+  );
+
+  it("populates locals.user for signed-in users, including on open routes", async () => {
+    const user = { id: "u1", name: "Sam" };
+    getSession.mockResolvedValue({ user });
+    getTheme.mockResolvedValue("dark");
+    for (const path of ["/items", "/login"]) {
+      const { result, locals } = run(path);
+      await result;
+      expect(locals.user).toBe(user);
+    }
   });
 });
 

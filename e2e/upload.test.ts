@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addAuthenticator, createAccount, resetUsers } from "./helpers";
+import { createPasswordAccount, resetUsers } from "./helpers";
 
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
@@ -7,8 +7,7 @@ const png = Buffer.from(
 );
 
 async function signUp(page: Page) {
-  await addAuthenticator(page);
-  await createAccount(page, "Alice");
+  await createPasswordAccount(page, "Alice");
 }
 
 test.beforeEach(resetUsers);
@@ -61,10 +60,32 @@ test("uploads pasted and dropped images and reports a rejected file", async ({ p
   const list = page.getByRole("region", { name: "Uploads" });
   await expect(list.locator('[data-status="done"]')).toHaveCount(2);
   await expect(list.locator('[data-status="error"]')).toHaveCount(1);
-  await expect(page.getByRole("alert")).toContainText("Only PNG");
+  await expect(page.getByRole("alert")).toContainText("This file type isn't supported");
 
   await page.keyboard.press("Escape");
   await expect(list).toBeHidden();
+});
+
+test("retries a failed upload", async ({ page }) => {
+  let attempts = 0;
+  await page.route("**/api/upload", (route) => {
+    attempts++;
+    return attempts === 1
+      ? route.fulfill({ status: 500, body: "Internal Error" })
+      : route.fulfill({ status: 201, json: { id: "stub" } });
+  });
+  await signUp(page);
+  await page.getByTestId("upload-input").setInputFiles({
+    name: "flaky.png",
+    mimeType: "image/png",
+    buffer: png,
+  });
+
+  const toast = page.getByRole("region", { name: "Uploads" });
+  await expect(toast.getByRole("alert")).toContainText("The server had a problem");
+  await expect(toast).not.toContainText("Internal Error");
+  await toast.getByRole("button", { name: "Retry" }).first().click();
+  await expect(toast.locator('[data-status="done"]')).toHaveCount(1);
 });
 
 test("choosing files with the u shortcut opens the picker", async ({ page }) => {

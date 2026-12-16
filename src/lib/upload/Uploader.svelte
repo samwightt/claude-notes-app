@@ -101,6 +101,8 @@
   entries={queue.entries}
   dismiss={queue.dismiss}
   clearFinished={queue.clearFinished}
+  retry={queue.retry}
+  retryFailed={queue.retryFailed}
 />
 
 <style>
@@ -109,10 +111,6 @@
     align-items: center;
     gap: var(--space-2);
     margin-bottom: var(--space-2);
-  }
-
-  .toolbar button {
-    padding: var(--space-1) var(--space-3);
   }
 
   .hint {

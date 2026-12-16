@@ -18,6 +18,14 @@ pnpm lint && pnpm check && pnpm test
 
 Needs `BETTER_AUTH_SECRET`, `ORIGIN` and `PASSKEY_RP_ID` (see `.env.example`); for Tailscale use your tailnet hostname as the RP ID.
 
+### Password sign-in
+
+Passkeys stay the primary method. A username and password can be added in settings, or chosen when creating an account, which makes local dev, e2e and agent testing simpler (no virtual authenticator). `PASSWORD_AUTH=on|off` controls it: on by default, off by default when `NODE_ENV=production`, so a production deploy stays passkey-only unless you opt in. When it is off, the password endpoints return 404, the login and setup forms and the settings section are hidden, and a password no longer counts as a sign-in method for the "last method" rule.
+
+Hashing is Better Auth's scrypt (no custom crypto); passwords are 12 to 128 characters. Sign-in answers with one generic error and always spends a hash verification, so usernames cannot be enumerated by message or timing. Signup goes through the same first-user claim and invite checks as passkeys (the invite travels in the `X-Magpie-Invite` header). `/magpie/password/sign-in` and `/sign-up` are limited to 5 per minute per client address, and `/set` and `/remove` to 5 per 5 minutes, stored in the database (`rate_limit` table) so restarts do not reset them. The client address comes from a single-valued `X-Forwarded-For`; if the proxy does not provide one, all requests share one bucket per path, which is stricter, not looser. Better Auth's own email and password routes are not enabled.
+
+A user can never remove their last sign-in method: removing the last passkey needs a password (with `PASSWORD_AUTH` on), and removing the password needs a passkey.
+
 ### Passkeys over Tailscale
 
 `PASSKEY_RP_ID` must be the bare hostname you browse to (for example `magpie.tail1234.ts.net`, no scheme or port) and `ORIGIN` the full HTTPS URL (`https://magpie.tail1234.ts.net`); WebAuthn refuses non-HTTPS origins other than `localhost`, so use `tailscale serve`. A passkey is bound to the RP ID, so changing the hostname orphans existing passkeys. Registration requires discoverable credentials and sets no `authenticatorAttachment`, so platform, security-key and phone (hybrid, QR code) authenticators all work. The login page offers both the button and browser autofill (conditional UI); signing in from a desktop with no local passkey shows the browser's "use a phone or tablet" option. Set `PW_CHROMIUM` to a Chromium path if Playwright's own browser isn't installed.
@@ -53,3 +61,7 @@ To bump a pinned image, edit the tag in `compose.yaml` (`postgres` to a new mino
 ## Duplicates
 
 Every image gets a SHA-256 of the original at upload and a 64-bit difference hash (dHash) from the `hash-image` worker job. Duplicates are never blocked: `POST /api/upload` always creates the item and returns `{ id, exactDuplicates }`, the ids of earlier items with identical bytes. `GET /api/items/:id/duplicates` returns `{ exact, near }`, where near matches are within `DUPLICATE_MAX_DISTANCE` bits (default 6 of 64, integer 0 to 64), closest first. The worker queues hashing for any existing images that lack hashes each time it starts.
+
+## Invite tokens
+
+An invite link is `/setup?invite=<token>`. The token is a bearer secret, so after `/setup` loads the page keeps it in memory only and removes it from the address bar with `replaceState` (a reload shows the closed page; ask for a new link if needed). `/setup` is served with `Referrer-Policy: no-referrer`. The passkey plugin only reads its registration `context` from the query string of `GET /passkey/generate-register-options`, which ends up in access logs, so the token is not sent there: the client sends it in an `X-Magpie-Invite` header on the passkey requests and the server reads it from the header. The first `GET /setup?invite=...` request still carries the token in its URL, once; that is inherent to link-based invites. Fully avoiding it would need the token in the URL fragment.

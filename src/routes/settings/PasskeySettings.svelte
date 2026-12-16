@@ -8,16 +8,17 @@
     passkeys: PasskeyRow[];
     client: PasskeyClient;
     refresh: () => unknown;
+    canRemoveLast?: boolean;
     toasts?: Pick<typeof sharedToasts, "success" | "error">;
   };
-  let { passkeys, client, refresh, toasts = sharedToasts }: Props = $props();
+  let { passkeys, client, refresh, canRemoveLast = false, toasts = sharedToasts }: Props = $props();
 
   let adding = $state(false);
   let renaming = $state<string | null>(null);
   let removing = $state<string | null>(null);
   let busy = $state(false);
 
-  const onlyOne = $derived(passkeys.length <= 1);
+  const onlyOne = $derived(passkeys.length <= 1 && !canRemoveLast);
   const label = (row: PasskeyRow) => row.name || "Unnamed passkey";
 
   async function run(action: () => Promise<{ error?: { message?: string } | null } | null | undefined>, ok: string, fail: string) {
@@ -63,14 +64,11 @@
     },
     {
       id: "settings.passkey.cancel",
-      label: "Cancel passkey edit",
+      label: "Cancel removing the passkey",
       keys: ["Escape"],
-      enabled: () => adding || renaming !== null || removing !== null,
-      run: () => {
-        adding = false;
-        renaming = null;
-        removing = null;
-      },
+      layer: "dialog",
+      enabled: () => removing !== null,
+      run: () => (removing = null),
     },
   ]);
 </script>
@@ -94,8 +92,8 @@
       {:else if removing === row.id}
         <div class="confirm" role="group" aria-label="Confirm removing {label(row)}">
           <span>Remove {label(row)}? You won't be able to sign in with it.</span>
-          <button type="button" disabled={busy} onclick={() => remove(row.id)}>Remove passkey</button>
-          <button type="button" class="plain" onclick={() => (removing = null)}>Cancel</button>
+          <button type="button" disabled={busy} aria-busy={busy} onclick={() => remove(row.id)}>Remove passkey</button>
+          <button type="button" class="secondary" onclick={() => (removing = null)}>Cancel</button>
         </div>
       {:else}
         <div class="actions">
@@ -182,19 +180,6 @@
   button {
     min-height: var(--touch-target);
     padding: 0 var(--space-3);
-  }
-
-  button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  .plain {
-    background: none;
-    border: none;
-    color: inherit;
-    font-weight: normal;
-    text-decoration: underline;
   }
 
   .sr {

@@ -91,7 +91,7 @@
 <style>
   ul {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
     gap: var(--space-1);
     margin: 0;
     padding: var(--space-2);
@@ -110,16 +110,11 @@
 
   a:hover {
     border-color: var(--color-accent);
+    transition: border-color var(--duration-fast) var(--ease);
   }
 
   a:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 1px;
-  }
-
-  @media (max-width: 480px) {
-    ul {
-      grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-    }
   }
 </style>

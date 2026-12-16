@@ -51,33 +51,27 @@ describe("xhrUpload", () => {
     await expect(promise).resolves.toBeUndefined();
   });
 
-  it("rejects with the server message", async () => {
-    const { promise, xhr } = start();
-    xhr.status = 415;
-    xhr.responseText = JSON.stringify({ message: "Only images." });
-    xhr.onload?.();
-    await expect(promise).rejects.toThrow("Only images.");
-  });
-
-  it("falls back to a status message for non-JSON bodies", async () => {
-    const { promise, xhr } = start();
-    xhr.status = 502;
-    xhr.responseText = "<html>";
-    xhr.onload?.();
-    await expect(promise).rejects.toThrow("Upload failed (502).");
-  });
-
-  it("explains a 413 without a body message", async () => {
-    const { promise, xhr } = start();
-    xhr.status = 413;
-    xhr.responseText = "null";
-    xhr.onload?.();
-    await expect(promise).rejects.toThrow("The file is too large.");
+  it("maps statuses to friendly messages without leaking the response", async () => {
+    for (const [status, body, message] of [
+      [415, JSON.stringify({ message: "raw server text" }), "isn't supported"],
+      [502, "<html>Internal Error</html>", "server had a problem"],
+      [413, "null", "too large"],
+      [418, "teapot", "Something went wrong"],
+    ] as const) {
+      const { promise, xhr } = start();
+      xhr.status = status;
+      xhr.responseText = body;
+      xhr.onload?.();
+      const error = await promise.catch((e: Error) => e);
+      expect((error as Error).message).toContain(message);
+      expect((error as Error).message).not.toContain("raw server text");
+      expect((error as Error).message).not.toContain("Internal Error");
+    }
   });
 
   it("rejects on network error, abort and timeout", async () => {
     for (const [hook, message] of [
-      ["onerror", "network request failed"],
+      ["onerror", "Network problem"],
       ["onabort", "cancelled"],
       ["ontimeout", "timed out"],
     ] as const) {

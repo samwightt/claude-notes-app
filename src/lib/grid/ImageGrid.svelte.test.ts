@@ -1,7 +1,8 @@
 import { page } from "vite-plus/test/browser";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
+import "../../app.css";
 import ImageGrid from "./ImageGrid.svelte";
 
 const mocks = vi.hoisted(() => ({ goto: vi.fn<(href: string) => Promise<void>>() }));
@@ -17,8 +18,52 @@ function press(key: string) {
   handleKeydown(registry, new KeyboardEvent("keydown", { key, cancelable: true }));
 }
 
+const many = Array.from({ length: 60 }, (_, index) => ({ id: `i${index}`, name: `i${index}.png` }));
+
+function columnCount(list: Element) {
+  return getComputedStyle(list).gridTemplateColumns.split(" ").length;
+}
+
 describe("ImageGrid", () => {
   beforeEach(() => mocks.goto.mockReset());
+  afterEach(() => page.viewport(414, 896));
+
+  it("shows at least three columns on a phone without horizontal scroll", async () => {
+    await page.viewport(375, 700);
+    render(ImageGrid, { images: many, page: 1, pages: 1 });
+    const list = document.querySelector("ul")!;
+    expect(columnCount(list)).toBeGreaterThanOrEqual(3);
+    expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+  });
+
+  it("adds columns as the viewport widens", async () => {
+    await page.viewport(375, 700);
+    render(ImageGrid, { images: many, page: 1, pages: 1 });
+    const list = document.querySelector("ul")!;
+    const phone = columnCount(list);
+    await page.viewport(1500, 700);
+    expect(columnCount(list)).toBeGreaterThan(phone);
+  });
+
+  it("sizes tiles from the --tile-min token", async () => {
+    await page.viewport(1500, 700);
+    render(ImageGrid, { images: many, page: 1, pages: 1 });
+    const list = document.querySelector("ul")! as HTMLElement;
+    const before = columnCount(list);
+    list.style.setProperty("--tile-min", "300px");
+    expect(columnCount(list)).toBeLessThan(before);
+  });
+
+  it("keeps j and k moving through images in order whatever the column count", async () => {
+    await page.viewport(375, 700);
+    render(ImageGrid, { images: many, page: 1, pages: 1 });
+    press("j");
+    press("j");
+    press("j");
+    await expect.element(page.getByRole("link", { name: "i2.png" })).toHaveFocus();
+    press("k");
+    await expect.element(page.getByRole("link", { name: "i1.png" })).toHaveFocus();
+  });
 
   it("links every image to its detail page", async () => {
     render(ImageGrid, { images, page: 1, pages: 1 });

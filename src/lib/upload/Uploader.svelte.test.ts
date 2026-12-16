@@ -2,6 +2,7 @@ import { page } from "vite-plus/test/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { registry } from "#lib/actions/registry.js";
+import { UploadError } from "./upload-errors.js";
 import Uploader from "./Uploader.svelte";
 
 const mocks = vi.hoisted(() => ({
@@ -152,11 +153,26 @@ describe("Uploader", () => {
   });
 
   it("shows a failed upload in the toast", async () => {
-    mocks.upload.mockRejectedValue(new Error("Too big."));
+    mocks.upload.mockRejectedValue(new UploadError({ kind: "http", status: 413 }));
     render(Uploader);
     const input = page.getByTestId("upload-input").element() as HTMLInputElement;
     chooseInto(input, [image("bad.png")]);
 
-    await expect.element(page.getByRole("alert")).toHaveTextContent("Too big.");
+    await expect.element(page.getByRole("alert")).toHaveTextContent("The file is too large.");
+  });
+
+  it("retries a failed upload from the toast", async () => {
+    mocks.upload.mockRejectedValueOnce(new UploadError({ kind: "network" }));
+    mocks.upload.mockResolvedValue(undefined);
+    render(Uploader);
+    const input = page.getByTestId("upload-input").element() as HTMLInputElement;
+    chooseInto(input, [image("flaky.png")]);
+
+    await expect
+      .element(page.getByText("Network problem. Check your connection and retry."))
+      .toBeVisible();
+    await page.getByRole("button", { name: "Retry", exact: true }).first().click();
+    await expect.poll(() => mocks.upload.mock.calls.length).toBe(2);
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
   });
 });

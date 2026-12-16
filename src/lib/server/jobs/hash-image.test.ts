@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../db/schema";
-import { createTestDb, createTestUser } from "../db/test-helpers";
+import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
 import { findDuplicates } from "../images/duplicates";
 import { sha256Hex } from "../images/hash";
 import { renderCircles, renderStripes, resizedJpegCopy } from "../images/test-images";
@@ -19,7 +19,7 @@ async function addImage(
   await storage.put(key, bytes, "image/png");
   const [row] = await db
     .insert(items)
-    .values({ userId: "u1", kind: "image", storageKey: key, ...extra })
+    .values({ userId: "u1", kind: "image", storageKey: key, mimeType: "image/png", ...extra })
     .returning();
   return row;
 }
@@ -79,7 +79,7 @@ describe("hashImage", () => {
     const storage = createMemoryStorage();
     const [item] = await db
       .insert(items)
-      .values({ userId: "u1", kind: "image", storageKey: "gone" })
+      .values({ userId: "u1", kind: "image", storageKey: "gone", mimeType: "image/png" })
       .returning();
     await expect(hashImage(item.id, "u1", { db, storage })).rejects.toThrow("not in storage");
   });
@@ -105,14 +105,21 @@ describe("enqueueMissingHashes", () => {
   it("queues only images that still lack a SHA-256", async () => {
     const db = await createTestDb();
     await createTestUser(db, "u1");
-    const [missing] = await db.insert(items).values({ userId: "u1", kind: "image" }).returning();
+    const [missing] = await db
+      .insert(items)
+      .values({ userId: "u1", kind: "image", ...imageFile() })
+      .returning();
     const [noSha] = await db
       .insert(items)
-      .values({ userId: "u1", kind: "image", perceptualHash: "0".repeat(16) })
+      .values({ userId: "u1", kind: "image", ...imageFile(), perceptualHash: "0".repeat(16) })
       .returning();
-    await db
-      .insert(items)
-      .values({ userId: "u1", kind: "image", perceptualHash: "0".repeat(16), contentSha256: "x" });
+    await db.insert(items).values({
+      userId: "u1",
+      kind: "image",
+      ...imageFile(),
+      perceptualHash: "0".repeat(16),
+      contentSha256: "x",
+    });
     await db.insert(items).values({ userId: "u1", kind: "note" });
     const enqueue = vi.fn<(id: string, userId: string) => Promise<void>>().mockResolvedValue();
     expect(await enqueueMissingHashes(db, enqueue)).toBe(2);

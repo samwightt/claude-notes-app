@@ -9,8 +9,9 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { passkey } from "@better-auth/passkey";
 import * as schema from "../db/schema";
 import { passkeyOptions } from "../passkey-config";
-import { lastPasskeyGuard } from "./passkey-guard";
-import { completeRegistration, resolveNewUser } from "./registration";
+import { passwordAuth as passwordPlugin } from "./password";
+import { signInMethodGuard } from "./sign-in-methods";
+import { completeRegistration, inviteFromHeaders, resolveNewUser } from "./registration";
 
 const authModels = {
   id: "magpie-models",
@@ -36,6 +37,7 @@ const authModels = {
 
 type RegistrationCtx = {
   context: { adapter: unknown };
+  headers?: Headers;
   body: { createSession?: boolean };
 };
 
@@ -53,7 +55,7 @@ export async function afterRegistration(
   if (!ctx.body.createSession) {
     throw new APIError("BAD_REQUEST", { message: "Registration must create a session" });
   }
-  await completeRegistration(adapter as never, user, context);
+  await completeRegistration(adapter as never, user, context, inviteFromHeaders(ctx.headers));
 }
 
 type Options = {
@@ -61,25 +63,36 @@ type Options = {
   baseURL?: string;
   secret?: string;
   rpID?: string;
+  passwordAuth?: boolean;
   plugins?: BetterAuthPlugin[];
 };
 
-export function createAuth({ db, baseURL, secret, rpID = "localhost", plugins = [] }: Options) {
+export function createAuth({
+  db,
+  baseURL,
+  secret,
+  rpID = "localhost",
+  passwordAuth = false,
+  plugins = [],
+}: Options) {
   return betterAuth({
     baseURL,
     secret,
     database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
+    rateLimit: { enabled: true, storage: "database" },
     plugins: [
       passkey({
         ...passkeyOptions(rpID),
         registration: {
           requireSession: false,
-          resolveUser: ({ ctx, context }) => resolveNewUser(ctx.context.adapter, context),
+          resolveUser: ({ ctx, context }) =>
+            resolveNewUser(ctx.context.adapter, context, inviteFromHeaders(ctx.headers)),
           afterVerification: ({ ctx, user, context }) => afterRegistration(ctx, user, context),
         },
       }),
       authModels,
-      lastPasskeyGuard,
+      passwordPlugin({ enabled: passwordAuth }),
+      signInMethodGuard({ passwordEnabled: passwordAuth }),
       ...plugins,
     ],
   });

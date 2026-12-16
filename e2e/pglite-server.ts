@@ -6,7 +6,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 
 const db = new PGlite();
 await migrate(drizzle({ client: db }), { migrationsFolder: "./drizzle" });
-await new PGLiteSocketServer({ db, port: 5433, host: "127.0.0.1" }).start();
+await new PGLiteSocketServer({ db, port: 5433, host: "127.0.0.1", maxConnections: 10 }).start();
 
 function reply(res: ServerResponse, work: Promise<unknown>) {
   work.then(
@@ -24,14 +24,14 @@ createServer((req, res) => {
     res.statusCode = 404;
     res.end();
   } else if (url.pathname === "/reset-users") {
-    reply(res, db.query('DELETE FROM "user"'));
+    reply(res, db.exec('DELETE FROM "user"; DELETE FROM rate_limit;'));
   } else if (url.pathname === "/seed-images") {
     const count = Number(url.searchParams.get("count"));
     reply(
       res,
       db.query(
-        `INSERT INTO items ("userId", kind, "originalName", "createdAt")
-         SELECT (SELECT id FROM "user" LIMIT 1), 'image', 'img-' || n || '.png', now() - n * interval '1 minute'
+        `INSERT INTO items ("userId", kind, "storageKey", "mimeType", "originalName", "createdAt")
+         SELECT (SELECT id FROM "user" LIMIT 1), 'image', 'seed/img-' || n, 'image/png', 'img-' || n || '.png', now() - n * interval '1 minute'
          FROM generate_series(1, $1::int) AS n`,
         [count],
       ),

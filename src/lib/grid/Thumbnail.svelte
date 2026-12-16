@@ -3,14 +3,18 @@
 
   let { id, retry }: { id: string; retry?: unknown } = $props();
   let failed = $state(false);
+  let loaded = $state(false);
 
   $effect.pre(() => {
     void [id, retry];
     failed = false;
+    loaded = false;
   });
 
   const checkFailed: Attachment<HTMLImageElement> = (img) => {
-    if (img.complete && img.naturalWidth === 0) failed = true;
+    if (!img.complete) return;
+    if (img.naturalWidth === 0) failed = true;
+    else loaded = true;
   };
 </script>
 
@@ -26,6 +30,8 @@
     alt=""
     loading="lazy"
     decoding="async"
+    class:loaded
+    onload={() => (loaded = true)}
     onerror={() => (failed = true)}
     {@attach checkFailed}
   />
@@ -41,6 +47,12 @@
 
   img {
     object-fit: cover;
+    opacity: 0;
+    transition: opacity var(--duration-base) var(--ease);
+  }
+
+  img.loaded {
+    opacity: 1;
   }
 
   .placeholder {

@@ -1,0 +1,103 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5142ea9c-325a-43f3-b2cf-79620f505712",
+  "prevIds": [
+    "dcca9d08-eb96-4190-bdb3-ba94a6078b40",
+    "f7c1840b-cab7-47d9-8ea6-58e917d5e82f"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "item_kind"
+      ],
+      "writes": [
+        "s|enum|public.item_kind",
+        "n|enum|public.item_kind",
+        "e|enum|public.item_kind",
+        "n|type|public.item_kind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "kind"
+      ],
+      "writes": [
+        "s|colprop|public.items.kind.type",
+        "s|colprop|public.items.kind.default"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.kind",
+        "n|enum|public.item_kind"
+      ],
+      "sqlHash": "cf2664d5069c12e0"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "items"
+      ],
+      "writes": [
+        "s|ck|public.items.items_image_has_file",
+        "n|ck|public.items.items_image_has_file",
+        "e|ck|public.items.items_image_has_file",
+        "n|con|public.items.items_image_has_file"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.kind",
+        "n|col|public.items.storageKey",
+        "n|col|public.items.mimeType"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "item_kind",
+        "values": [
+          "note",
+          "image",
+          "set"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_image_has_file",
+        "value": "\"kind\" <> 'image' or (\"storageKey\" is not null and \"mimeType\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"items\",\"kind\"]",
+      "set": {
+        "type": "item_kind",
+        "typeSchema": "public"
+      }
+    }
+  ]
+}

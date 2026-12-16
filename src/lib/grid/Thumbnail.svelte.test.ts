@@ -14,6 +14,14 @@ describe("Thumbnail", () => {
     expect(image().getAttribute("src")).toBe("/items/abc/thumbnail");
   });
 
+  it("fades the image in once it has loaded", () => {
+    render(Thumbnail, { id: "abc" });
+    expect(image().classList.contains("loaded")).toBe(false);
+    image().dispatchEvent(new Event("load"));
+    flushSync();
+    expect(image().classList.contains("loaded")).toBe(true);
+  });
+
   it("shows a placeholder when the thumbnail 404s", async () => {
     render(Thumbnail, { id: "missing" });
     image().dispatchEvent(new Event("error"));
