@@ -5,7 +5,7 @@ import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
 import { loadGroupView } from "../../../lib/server/group-view";
 import { toDetailItem } from "../../../lib/server/items/detail-item";
-import { isBoardKind, library } from "../../../lib/server/library";
+import { isLibraryKind, library } from "../../../lib/server/library";
 import { assertCanUseTag, QuotaError } from "#lib/server/quota.js";
 import { noteName } from "../../../lib/notes/excerpt";
 import { linkHost } from "../../../lib/link-url";
@@ -22,7 +22,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     if (!group) error(404, "Item not found");
     return group;
   }
-  if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
+  if (!item || !isLibraryKind(item.kind) || item.deletedAt) error(404, "Item not found");
   const { newerId, olderId, index, total } = await items.neighbours(item.id);
   const boardPage = Math.floor(index / PAGE_SIZE) + 1;
   const shared = {
@@ -87,7 +87,7 @@ async function taggableLibrary(locals: App.Locals, id: string) {
   const user = requireUser(locals.user);
   const lib = library(db, user.id);
   const item = await lib.items.find(id);
-  if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
+  if (!item || !isLibraryKind(item.kind) || item.deletedAt) error(404, "Item not found");
   return lib;
 }
 
