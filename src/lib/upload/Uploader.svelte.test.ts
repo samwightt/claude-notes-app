@@ -1,3 +1,4 @@
+import { emulatePointer } from "../../test/pointer.js";
 import { page } from "vite-plus/test/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
@@ -185,28 +186,20 @@ describe("Uploader", () => {
   describe("drop hint", () => {
     const hint = "or paste, or drop files anywhere on the page";
 
-    function stubPointer(coarse: boolean) {
-      vi.stubGlobal("matchMedia", (query: string) => ({
-        matches: coarse && query.includes("pointer: coarse"),
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      }));
-    }
-
-    afterEach(() => vi.unstubAllGlobals());
+    afterEach(() => emulatePointer("fine"));
 
     it("is shown on fine pointers", async () => {
-      stubPointer(false);
+      await emulatePointer("fine");
       render(Uploader);
       await expect.element(page.getByText(hint)).toBeVisible();
     });
 
-    it("is not rendered on touch devices", async () => {
-      stubPointer(true);
+    it("is always rendered but hidden by CSS on touch devices", async () => {
+      await emulatePointer("coarse");
       render(Uploader);
       await expect.element(page.getByRole("button", { name: "Upload images" })).toBeVisible();
-      await expect.element(page.getByText(hint)).not.toBeInTheDocument();
+      expect(document.body.textContent).toContain(hint);
+      await expect.element(page.getByText(hint)).not.toBeVisible();
     });
   });
 });

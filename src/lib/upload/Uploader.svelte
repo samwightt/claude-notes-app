@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { MediaQuery } from "svelte/reactivity";
   import type { Snippet } from "svelte";
   import { invalidateAll } from "$app/navigation";
   import UploadToast from "./UploadToast.svelte";
@@ -17,8 +16,6 @@
     upload: xhrUpload(),
     onSettled: () => void invalidateAll(),
   });
-
-  const touch = new MediaQuery("(pointer: coarse)");
 
   type Props = {
     dragging?: boolean;
@@ -106,9 +103,7 @@
 <div class="toolbar">
   <button type="button" onclick={choose}>Upload images</button>
   {@render children?.()}
-  {#if !touch.current}
-    <span class="hint">or paste, or drop files anywhere on the page</span>
-  {/if}
+  <span class="hint">or paste, or drop files anywhere on the page</span>
 </div>
 {/if}
 
@@ -135,6 +130,12 @@
 
   .hint {
     color: var(--color-text-muted);
+  }
+
+  @media (pointer: coarse) {
+    .hint {
+      display: none;
+    }
   }
 
   .drop {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { motionFly } from "#lib/motion.js";
+  import { inStack } from "#lib/toast/stack.svelte.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import type { UploadEntry } from "./upload-queue.svelte.js";
 
@@ -91,17 +92,6 @@
 
   const busy = $derived(active.length > 0);
 
-  let toastHeight = $state(0);
-  $effect(() => {
-    if (entries.length === 0 || toastHeight === 0) return;
-    const root = document.documentElement;
-    root.style.setProperty(
-      "--toast-clearance",
-      `calc(${toastHeight}px + var(--space-3) + env(safe-area-inset-bottom))`,
-    );
-    return () => root.style.removeProperty("--toast-clearance");
-  });
-
   const title = $derived(
     active.length > 0
       ? `Uploading ${active.length} of ${entries.length}`
@@ -116,8 +106,9 @@
     class="toast"
     transition:motionFly
     aria-label="Uploads"
-    bind:offsetHeight={toastHeight}
+    {@attach inStack}
   >
+    <p class="visually-hidden" role="status">{expanded ? "" : (failureSummary ?? "")}</p>
     <header>
       <span role="status" class="title">{title}</span>
       <div class="actions">
@@ -187,11 +178,8 @@
 
 <style>
   .toast {
-    position: fixed;
-    right: var(--space-3);
-    bottom: var(--space-3);
-    z-index: 20;
     width: 360px;
+    max-width: 100%;
     max-height: min(50vh, calc(100vh - 2 * var(--space-3)));
     max-height: min(50dvh, calc(100dvh - 2 * var(--space-3)));
     display: flex;
@@ -200,6 +188,16 @@
     border-radius: var(--radius);
     background: var(--color-surface);
     box-shadow: var(--shadow-popover);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   header,
@@ -307,9 +305,6 @@
 
   @media (max-width: 600px) {
     .toast {
-      right: var(--space-2);
-      left: var(--space-2);
-      bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
       width: auto;
       max-height: min(40vh, calc(100vh - 2 * var(--space-3)));
       max-height: min(40dvh, calc(100dvh - 2 * var(--space-3)));
