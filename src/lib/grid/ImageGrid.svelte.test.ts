@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { render } from "vitest-browser-svelte";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
 import "../../app.css";
+import { rowsFromRects } from "./justify.js";
 import ImageGrid from "./ImageGrid.svelte";
 
 const mocks = vi.hoisted(() => ({
@@ -43,8 +44,15 @@ const many = Array.from({ length: 60 }, (_, index) => ({
   name: `i${index}.png`,
 }));
 
-function columnCount(list: Element) {
-  return getComputedStyle(list).gridTemplateColumns.split(" ").length;
+function tileRects(list: Element) {
+  return [...list.querySelectorAll("li")].map((li) => {
+    const { left, top, width, height } = li.getBoundingClientRect();
+    return { left, top, width, height };
+  });
+}
+
+function perRow(list: Element) {
+  return rowsFromRects(tileRects(list))[0].length;
 }
 
 describe("ImageGrid", () => {
@@ -54,37 +62,71 @@ describe("ImageGrid", () => {
   });
   afterEach(() => page.viewport(414, 896));
 
-  it("shows at least three columns on a phone without horizontal scroll", async () => {
+  it("fits at least two tiles per row on a phone without horizontal scroll", async () => {
     await page.viewport(375, 700);
     render(ImageGrid, { items: many, page: 1, pages: 1 });
     const list = document.querySelector("ul")!;
-    expect(columnCount(list)).toBeGreaterThanOrEqual(3);
+    expect(perRow(list)).toBeGreaterThanOrEqual(2);
     expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
   });
 
-  it("adds columns as the viewport widens", async () => {
+  it("adds tiles to a row as the viewport widens", async () => {
     await page.viewport(375, 700);
     render(ImageGrid, { items: many, page: 1, pages: 1 });
     const list = document.querySelector("ul")!;
-    const phone = columnCount(list);
+    const phone = perRow(list);
     await page.viewport(1500, 700);
-    expect(columnCount(list)).toBeGreaterThan(phone);
+    expect(perRow(list)).toBeGreaterThan(phone);
   });
 
-  it("sizes tiles from the --tile-min token", async () => {
+  it("fills full rows to the list width, keeps each tile's ratio and leaves the last row short", async () => {
+    await page.viewport(900, 700);
+    const mixed = Array.from({ length: 23 }, (_, index) => ({
+      id: `m${index}`,
+      kind: "image" as const,
+      name: `m${index}.png`,
+      ratio: [0.75, 1, 1.5, 2, 1.33][index % 5],
+    }));
+    render(ImageGrid, { items: mixed, page: 1, pages: 1 });
+    const list = document.querySelector("ul")!;
+    const rects = tileRects(list);
+    const rows = rowsFromRects(rects);
+    const style = getComputedStyle(list);
+    const inner = list.getBoundingClientRect().right - Number.parseFloat(style.paddingRight);
+    expect(rows.length).toBeGreaterThan(2);
+    for (const row of rows.slice(0, -1)) {
+      const last = rects[row.at(-1)!];
+      expect(Math.abs(last.left + last.width - inner)).toBeLessThan(1.5);
+    }
+    const lastRow = rows.at(-1)!;
+    const end = rects[lastRow.at(-1)!];
+    expect(end.left + end.width).toBeLessThan(inner - 20);
+    for (const [index, rect] of rects.entries()) {
+      expect(Math.abs(rect.width / rect.height / mixed[index].ratio - 1)).toBeLessThan(0.03);
+    }
+  });
+
+  it("sizes rows from the --tile-min token", async () => {
     await page.viewport(1500, 700);
     render(ImageGrid, { items: many, page: 1, pages: 1 });
     const list = document.querySelector("ul")! as HTMLElement;
-    const before = columnCount(list);
+    const before = tileRects(list)[0].height;
     list.style.setProperty("--tile-min", "300px");
-    expect(columnCount(list)).toBeLessThan(before);
+    expect(tileRects(list)[0].height).toBeGreaterThan(before * 2);
+  });
+
+  it("gives tiles without known dimensions a sensible ratio", async () => {
+    await page.viewport(900, 700);
+    render(ImageGrid, { items: images.slice(0, 1), page: 1, pages: 1 });
+    const [rect] = tileRects(document.querySelector("ul")!);
+    expect(rect.width / rect.height).toBeCloseTo(4 / 3, 1);
   });
 
   it("moves j and k by a row and h and l by a tile", async () => {
     await page.viewport(375, 700);
     render(ImageGrid, { items: many, page: 1, pages: 1 });
-    const columns = columnCount(document.querySelector("ul")!);
-    expect(columns).toBeGreaterThanOrEqual(3);
+    const columns = perRow(document.querySelector("ul")!);
+    expect(columns).toBeGreaterThanOrEqual(2);
     press("l");
     await expect.element(page.getByRole("link", { name: "i0.png" })).toHaveFocus();
     press("l");
@@ -108,16 +150,45 @@ describe("ImageGrid", () => {
     await page.viewport(1500, 700);
     render(ImageGrid, { items: many, page: 1, pages: 1 });
     const list = document.querySelector("ul")!;
-    const wide = columnCount(list);
+    const wide = perRow(list);
     press("l");
     press("j");
     await expect.element(page.getByRole("link", { name: `i${wide}.png` })).toHaveFocus();
     await page.viewport(375, 700);
-    const narrow = columnCount(list);
+    const narrow = perRow(list);
     expect(narrow).toBeLessThan(wide);
     await expect.element(page.getByRole("link", { name: `i${wide}.png` })).toHaveFocus();
     press("k");
-    await expect.element(page.getByRole("link", { name: `i${wide - narrow}.png` })).toHaveFocus();
+    const up = Number(document.activeElement!.getAttribute("href")!.replace("/items/i", ""));
+    expect(up).toBeLessThan(wide);
+    expect(up).toBeGreaterThanOrEqual(wide - narrow - 1);
+  });
+
+  it("moves vertically to the nearest tile across rows of uneven width", async () => {
+    await page.viewport(900, 700);
+    const mixed = [2, 1, 1, 0.75, 2, 1.5, 1, 1, 0.75, 2, 1, 1].map((ratio, index) => ({
+      id: `u${index}`,
+      kind: "image" as const,
+      name: `u${index}.png`,
+      ratio,
+    }));
+    render(ImageGrid, { items: mixed, page: 1, pages: 1 });
+    const list = document.querySelector("ul")!;
+    const rects = tileRects(list);
+    const rows = rowsFromRects(rects);
+    expect(rows.length).toBeGreaterThan(1);
+    press("l");
+    const start = rows[0][0];
+    press("j");
+    const landed = Number(document.activeElement!.getAttribute("href")!.replace("/items/u", ""));
+    expect(rows[1]).toContain(landed);
+    const centre = (index: number) => rects[index].left + rects[index].width / 2;
+    const best = Math.min(...rows[1].map((index) => Math.abs(centre(index) - centre(start))));
+    expect(Math.abs(centre(landed) - centre(start))).toBe(best);
+    press("k");
+    expect(rows[0]).toContain(
+      Number(document.activeElement!.getAttribute("href")!.replace("/items/u", "")),
+    );
   });
 
   it("keeps the active filter when turning the page with the keyboard", async () => {
@@ -363,20 +434,21 @@ describe("ImageGrid", () => {
     await expect.element(page.getByRole("link", { name: "i0.png" })).toHaveFocus();
   });
 
-  it("keeps the column when moving up off the top row or down off the bottom row", async () => {
+  it("turns to the last item of the newer page when moving up off the top row", async () => {
     await page.viewport(375, 700);
     mocks.goto.mockResolvedValue();
     const view = await render(ImageGrid, { items: many, page: 2, pages: 3 });
-    const columns = columnCount(document.querySelector("ul")!);
     press("l");
     press("l");
     press("k");
     expect(mocks.goto).toHaveBeenLastCalledWith("/");
     await view.rerender({ items: many, page: 1, pages: 3 });
-    const lastRowStart = Math.floor(59 / columns) * columns;
-    await expect
-      .element(page.getByRole("link", { name: `i${Math.min(lastRowStart + 1, 59)}.png` }))
-      .toHaveFocus();
+    await expect.element(page.getByRole("link", { name: "i59.png" })).toHaveFocus();
+  });
+
+  it("turns to the older page when moving down off the bottom row", async () => {
+    mocks.goto.mockResolvedValue();
+    render(ImageGrid, { items: many, page: 1, pages: 3 });
     press("End");
     press("j");
     expect(mocks.goto).toHaveBeenLastCalledWith("/?page=2");

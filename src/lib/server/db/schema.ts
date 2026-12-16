@@ -53,6 +53,8 @@ export const items = pgTable(
     displaySizeBytes: bigint({ mode: "number" }),
     thumbnailSizeBytes: bigint({ mode: "number" }),
     fileLastModified: timestamp({ withTimezone: true }),
+    width: integer(),
+    height: integer(),
     thumbnailError: text(),
     thumbnailErrorAt: timestamp({ withTimezone: true }),
     thumbnailRepairs: integer().notNull().default(0),

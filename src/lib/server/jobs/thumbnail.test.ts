@@ -99,6 +99,8 @@ describe("generateThumbnail", () => {
     const stored = await storage.get(thumbnailKey("images/r.jpg"));
     const meta = await sharp(await bytes(new Response(stored!.body))).metadata();
     expect([meta.width, meta.height]).toEqual([100, 200]);
+    const [saved] = await db.select().from(items).where(eq(items.id, item.id));
+    expect([saved.width, saved.height]).toEqual([100, 200]);
   });
 
   it("marks the item permanently failed when the original is missing", async () => {
@@ -110,6 +112,13 @@ describe("generateThumbnail", () => {
     const [saved] = await db.select().from(items).where(eq(items.id, item.id));
     expect(saved.thumbnailError).toBe("original missing");
     expect(saved.thumbnailErrorAt).toBeInstanceOf(Date);
+  });
+
+  it("records the thumbnail's dimensions so the board can lay out before it loads", async () => {
+    const { db, storage, item, userId } = await setup(300, 150);
+    await generateThumbnail(item.id, userId, { db, storage });
+    const [saved] = await db.select().from(items).where(eq(items.id, item.id));
+    expect([saved.width, saved.height]).toEqual([300, 150]);
   });
 
   it("records only a thumbnail size when there is no display copy", async () => {

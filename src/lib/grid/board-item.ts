@@ -1,3 +1,4 @@
+import { ratioOf } from "./justify.js";
 import { noteExcerpt, noteName, noteRest } from "../notes/excerpt.js";
 import { toLinkTile, type LinkTileItem, type LinkTileRow } from "../links/tile.js";
 
@@ -19,6 +20,7 @@ export type BoardItem =
       name: string | null;
       thumbnailFailed?: boolean;
       createdAt?: string;
+      ratio?: number;
     }
   | { id: string; kind: "note"; name: string; excerpt: string; createdAt?: string }
   | ({ kind: "link"; createdAt?: string } & LinkTileItem);
@@ -29,6 +31,8 @@ export type BoardRow = LinkTileRow & {
   originalName: string | null;
   thumbnailError: string | null;
   createdAt?: Date;
+  width?: number | null;
+  height?: number | null;
 };
 
 export function toBoardItem(row: BoardRow, group?: GroupCell): BoardItem {
@@ -58,6 +62,7 @@ export function toBoardItem(row: BoardRow, group?: GroupCell): BoardItem {
     id: row.id,
     createdAt,
     kind: "image",
+    ratio: ratioOf(row.width, row.height),
     name: row.title ?? row.originalName,
     thumbnailFailed: !!row.thumbnailError,
   };

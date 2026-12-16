@@ -3,7 +3,7 @@
   import { tick, untrack } from "svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
-  import { columnCount, landingIndex, step, type Direction, type Landing } from "./navigation.js";
+  import { landingIndex, step, type Direction, type Landing } from "./navigation.js";
   import { setTrashed } from "#lib/trash/client.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
   import { groupImages, tagMany, trashMany } from "./bulk.js";
@@ -13,6 +13,7 @@
   import TileActions from "./TileActions.svelte";
   import { pageHref } from "./pagination.js";
   import type { BoardView } from "./board-view.js";
+  import { stepRows, tileRatio, type Rect } from "./justify.js";
   import Thumbnail from "./Thumbnail.svelte";
   import LinkTile from "#lib/links/LinkTile.svelte";
   import type { LinkTileItem } from "#lib/links/tile.js";
@@ -121,7 +122,6 @@
     selected = -1;
   });
 
-  const columns = () => (view === "table" || !list ? 1 : columnCount(list));
 
   function currentIndex() {
     if (!list?.contains(document.activeElement)) return selected;
@@ -131,6 +131,13 @@
 
   function tiles() {
     return list?.querySelectorAll<HTMLAnchorElement>("a[data-tile]") ?? [];
+  }
+
+  function tileRects(): Rect[] {
+    return [...tiles()].map((tile) => {
+      const { left, top, width, height } = (tile.closest("li") ?? tile).getBoundingClientRect();
+      return { left, top, width, height };
+    });
   }
 
   function select(index: number) {
@@ -165,14 +172,17 @@
     void items;
     untrack(() => {
       if (!landing || !list || items.length === 0) return;
-      select(landingIndex(landing, items.length, columns()));
+      select(landingIndex(landing, items.length, 1));
       landing = null;
     });
   });
 
   function move(direction: Direction) {
     if (items.length === 0 || !list) return;
-    const result = step(currentIndex(), direction, columns(), items.length);
+    const result =
+      view === "table"
+        ? step(currentIndex(), direction, 1, items.length)
+        : stepRows(tileRects(), currentIndex(), direction);
     if (result.page === "newer") return newer(result.landing);
     if (result.page === "older") return older(result.landing);
     select(result.index);
@@ -338,11 +348,17 @@
     >
   </div>
 {/if}
-<ul bind:this={list} class:table={view === "table"} aria-label="Library">
+<ul
+  bind:this={list}
+  class:table={view === "table"}
+  class:justified={view === "grid"}
+  aria-label="Library"
+>
   {#each items as item, index (item.id)}
     <li
       class:selected={selection.has(item.id)}
       class:pressed={pressed === item.id}
+      style:--ratio={view === "grid" ? tileRatio(item) : undefined}
       onfocusin={() => (selected = index)}
       {@attach longPress(() => (pressed = item.id))}
     >
@@ -448,6 +464,29 @@
     border-color: var(--color-accent);
     outline: 2px solid var(--color-accent);
     outline-offset: -2px;
+  }
+
+  ul.justified {
+    --row-height: calc(var(--tile-min) * var(--tile-scale) * var(--row-height-factor));
+    display: flex;
+    flex-wrap: wrap;
+    grid-template-columns: none;
+  }
+
+  ul.justified::after {
+    content: "";
+    flex-grow: 1000000;
+  }
+
+  ul.justified li {
+    flex: calc(var(--ratio) * 100) 1 calc(var(--row-height) * var(--ratio));
+    aspect-ratio: var(--ratio);
+    min-width: 0;
+  }
+
+  ul.justified a:not(.open-original) {
+    aspect-ratio: auto;
+    height: 100%;
   }
 
   ul.table {

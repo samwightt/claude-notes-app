@@ -59,6 +59,7 @@
   --tile-hover-brightness: 1.08;
   --tile-min: 96px;
   --tile-scale: 1;
+  --row-height-factor: 1;
   --filmstrip-size: 56px;
   --page-wide: 1800px;
   --page-narrow: 720px;

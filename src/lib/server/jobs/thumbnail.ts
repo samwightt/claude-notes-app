@@ -8,6 +8,7 @@ import {
 import { needsDisplayCopy, prepareImage } from "../images/decode";
 import { clearFailure, eventSources, ORIGINAL_MISSING, recordFailure } from "./failures";
 import { eq } from "drizzle-orm";
+import sharp from "sharp";
 import { items } from "../db/schema";
 import { library } from "../library";
 import { displayKey, thumbnailKey } from "../storage/keys";
@@ -32,6 +33,7 @@ export async function generateThumbnail(
 
   let display: Buffer | undefined;
   let thumbnail: Buffer;
+  let size: { width: number; height: number } | undefined;
   try {
     const open = await prepareImage(bytes, item.mimeType);
     if (needsDisplayCopy(item.mimeType)) {
@@ -44,6 +46,8 @@ export async function generateThumbnail(
       .resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, { fit: "inside", withoutEnlargement: true })
       .webp({ quality: 80 })
       .toBuffer();
+    const { width, height } = await sharp(thumbnail).metadata();
+    if (width && height) size = { width, height };
   } catch (cause) {
     console.error(`Could not generate a thumbnail for ${item.id}`, cause);
     await recordFailure(db, "thumbnail", item, UNREADABLE_IMAGE);
@@ -57,6 +61,7 @@ export async function generateThumbnail(
     .set({
       displaySizeBytes: display?.byteLength ?? null,
       thumbnailSizeBytes: thumbnail.byteLength,
+      ...size,
     })
     .where(library(db, userId).items.owned(eq(items.id, item.id)));
   if (item.thumbnailError || item.thumbnailRepairs > 0) await clearFailure(db, "thumbnail", item);
