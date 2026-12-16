@@ -91,4 +91,33 @@ describe("library page", () => {
     expect(page.getByRole("button", { name: "Add link" }).elements()).toHaveLength(1);
     expect(page.getByRole("button", { name: "Upload images" }).elements()).toHaveLength(1);
   });
+
+  it("puts Upload in the Library header and shows the range being viewed", async () => {
+    const items = Array.from({ length: 3 }, (_, i) => ({
+      id: String(i),
+      kind: "image",
+      name: `${i}.png`,
+    }));
+    render(Page, {
+      data: {
+        ...empty,
+        items,
+        counts: { images: 130, notes: 0, links: 0 },
+        total: 130,
+        page: 2,
+        pages: 3,
+      },
+    } as never);
+    const header = page.getByRole("heading", { name: /Library/ });
+    expect(header.element().textContent).toContain("61–120 of 130 images");
+    const upload = page.getByRole("button", { name: "Upload images" });
+    expect(header.element().contains(upload.element())).toBe(true);
+    expect(upload.elements()).toHaveLength(1);
+  });
+
+  it("keeps New note available in the empty state", async () => {
+    render(Page, { data: empty } as never);
+    await expect.element(page.getByRole("button", { name: "New note" })).toBeVisible();
+    expect(page.getByRole("heading", { name: /Library/ }).element().textContent).not.toMatch(/of/);
+  });
 });
