@@ -101,6 +101,8 @@
   entries={queue.entries}
   dismiss={queue.dismiss}
   clearFinished={queue.clearFinished}
+  retry={queue.retry}
+  retryFailed={queue.retryFailed}
 />
 
 <style>
