@@ -49,7 +49,7 @@ describe("keyboard settings", () => {
     await renderIt();
     await page.getByRole("button", { name: "Change shortcut for Newer image" }).click();
     await expect
-      .element(page.getByRole("status"))
+      .element(page.getByTestId("recording-status"))
       .toHaveTextContent("Press the new key, or Escape to cancel.");
     press("ArrowUp");
     await vi.waitFor(() =>
@@ -82,7 +82,7 @@ describe("keyboard settings", () => {
     await renderIt();
     await page.getByRole("button", { name: "Change shortcut for Newer image" }).click();
     press("Escape");
-    await expect.element(page.getByRole("status")).toHaveTextContent("");
+    await expect.element(page.getByTestId("recording-status")).toHaveTextContent("");
     expect(submitted).toEqual([]);
   });
 

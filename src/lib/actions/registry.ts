@@ -90,6 +90,7 @@ export function createRegistry(options: { onCollision?: (collision: Collision) =
   }
 
   function setOverrides(next: Record<string, string[]>) {
+    if (JSON.stringify(next) === JSON.stringify(overrides)) return;
     overrides = next;
     reportCollisions();
     notify();

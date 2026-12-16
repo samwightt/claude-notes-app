@@ -405,6 +405,15 @@ describe("registry find", () => {
     expect(registry.find("x.two")).toBeUndefined();
   });
 
+  it("does not notify when the overrides are unchanged", () => {
+    const registry = createRegistry();
+    const listener = vi.fn<() => void>();
+    registry.subscribe(listener);
+    registry.setOverrides({ a: ["x"] });
+    registry.setOverrides({ a: ["x"] });
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
   it("finds an action with the user's overridden keys", () => {
     const registry = createRegistry();
     registry.register({ id: "next", label: "Next", keys: ["l"], run: () => {} });

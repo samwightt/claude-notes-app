@@ -100,7 +100,7 @@
 </p>
 
 {#if problem}<p class="error" role="alert">{problem}</p>{/if}
-<p class="status" role="status">{recording ? "Press the new key, or Escape to cancel." : ""}</p>
+<p class="status" aria-live="polite" data-testid="recording-status">{recording ? "Press the new key, or Escape to cancel." : ""}</p>
 
 <ul>
   {#each sorted as action (action.id)}
