@@ -6,12 +6,17 @@ node = "22"
 pnpm = "10"
 
 [tasks."up"]
-description = "Start Postgres and RustFS"
-run = "docker compose up -d --wait"
+description = "Start Postgres, RustFS and OCR"
+run = "docker compose up -d --build --wait"
 
 [tasks."down"]
 description = "Stop services"
 run = "docker compose down"
+
+[tasks."ocr:test"]
+description = "Send the fixture image to the running OCR service"
+depends = ["up"]
+run = "curl -sf --data-binary @src/lib/server/ocr/fixtures/magpie-ocr-test.png ${OCR_URL:-http://localhost:8866}/ocr"
 
 [tasks."logs"]
 description = "Tail service logs"

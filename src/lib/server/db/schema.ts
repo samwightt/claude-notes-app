@@ -33,6 +33,8 @@ export const items = pgTable(
     fileLastModified: timestamp({ withTimezone: true }),
     groupId: uuid().references((): AnyPgColumn => items.id),
     position: integer(),
+    contentSha256: text(),
+    perceptualHash: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -40,6 +42,7 @@ export const items = pgTable(
     unique("items_group_position_unique").on(t.groupId, t.position),
     check("items_group_position_paired", sql`(${t.groupId} is null) = (${t.position} is null)`),
     check("items_group_members_are_images", sql`${t.groupId} is null or ${t.kind} = 'image'`),
+    index("items_content_sha256_idx").on(t.contentSha256),
   ],
 );
 
