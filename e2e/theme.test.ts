@@ -1,22 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { addAuthenticator, createAccount, resetUsers } from "./helpers";
+
+test.beforeEach(resetUsers);
 
 test("theme setting applies server-side before paint and persists", async ({ page, context }) => {
-  const cdp = await context.newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
-
-  await page.goto("/setup");
-  await page.getByLabel("Name").fill("Sam");
-  await page.getByRole("button", { name: "Create with passkey" }).click();
+  await addAuthenticator(page);
+  await createAccount(page, "Sam");
   await expect(page.getByText("Nothing saved yet.")).toBeVisible();
 
   await page.goto("/settings");
@@ -37,7 +26,6 @@ test("theme setting applies server-side before paint and persists", async ({ pag
   await context.clearCookies();
   await page.goto("/login");
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
-  await page.getByRole("button", { name: "Sign in with passkey" }).click();
   await expect(page.getByText("Nothing saved yet.")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
