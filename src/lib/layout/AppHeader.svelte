@@ -69,12 +69,6 @@
     text-decoration: none;
   }
 
-  @media (max-width: 640px), (pointer: coarse) {
-    a {
-      min-height: var(--touch-target);
-    }
-  }
-
   a:hover {
     color: var(--color-accent);
   }

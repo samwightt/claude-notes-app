@@ -237,7 +237,6 @@
 
   @media (pointer: coarse) {
     .toast button {
-      min-height: var(--touch-target);
       min-width: var(--touch-target);
     }
 

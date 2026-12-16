@@ -228,12 +228,6 @@
       border-top: 1px solid var(--color-border);
     }
 
-    nav a {
-      display: inline-flex;
-      align-items: center;
-      min-height: var(--touch-target);
-    }
-
     img {
       max-height: 70vh;
     }

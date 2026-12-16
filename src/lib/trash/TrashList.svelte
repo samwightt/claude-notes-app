@@ -119,9 +119,4 @@
     outline-offset: 1px;
   }
 
-  @media (max-width: 640px), (pointer: coarse) {
-    button {
-      min-height: var(--touch-target);
-    }
-  }
 </style>

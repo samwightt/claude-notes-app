@@ -51,8 +51,8 @@
       bind:value={$form.name}
     />
   </label>
-  <button class="touch" disabled={busy} aria-busy={busy}>{submitLabel}</button>
-  <button type="button" class="touch secondary" onclick={oncancel}>Cancel</button>
+  <button disabled={busy} aria-busy={busy}>{submitLabel}</button>
+  <button type="button" class="secondary" onclick={oncancel}>Cancel</button>
   {#if $errors.name}<p class="error" role="alert">{$errors.name}</p>{/if}
 </form>
 
