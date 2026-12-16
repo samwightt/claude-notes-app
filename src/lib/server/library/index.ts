@@ -35,7 +35,6 @@ export const isBoardKind = (kind: string): kind is (typeof boardItemKinds)[numbe
   (boardItemKinds as readonly string[]).includes(kind);
 
 const boardKinds = inArray(items.kind, boardItemKinds);
-const detailKinds = boardKinds;
 const trashKinds = inArray(items.kind, trashableKinds);
 
 const dateColumns = {
@@ -53,10 +52,11 @@ function dateConditions({ field, from, to }: DateFilter) {
 
 function dateOrder({ field, sort }: DateFilter) {
   const column = dateColumns[field];
-  const direction = sort === "oldest" ? asc : desc;
+  const oldest = sort === "oldest";
+  const direction = oldest ? asc : desc;
   return [
     field === "taken"
-      ? sql`${column} ${sql.raw(direction === asc ? "asc" : "desc")} nulls last`
+      ? sql`${column} ${sql.raw(oldest ? "asc" : "desc")} nulls last`
       : direction(column),
     direction(items.id),
   ];
@@ -79,6 +79,31 @@ export function library(db: Executor, userId: string) {
           ),
         ),
     );
+  const boardCondition = (filter?: DateFilter, tag?: string | null) =>
+    and(
+      eq(items.userId, userId),
+      boardKinds,
+      live,
+      ...(filter ? dateConditions(filter) : []),
+      ...(tag ? [hasTag(tag)] : []),
+    );
+  const keyset = sql`(${items.createdAt}, ${items.id})`;
+  const adjacent = async (id: string, scope: SQL | undefined, limit: number) => {
+    const anchor = sql`(select "createdAt", "id" from "items" where "id" = ${id} and "userId" = ${userId})`;
+    const newer = await db
+      .select({ id: items.id })
+      .from(items)
+      .where(and(scope, sql`${keyset} > ${anchor}`))
+      .orderBy(asc(items.createdAt), asc(items.id))
+      .limit(limit);
+    const older = await db
+      .select({ id: items.id })
+      .from(items)
+      .where(and(scope, sql`${keyset} < ${anchor}`))
+      .orderBy(desc(items.createdAt), desc(items.id))
+      .limit(limit);
+    return { anchor, newer: newer.map((row) => row.id), older: older.map((row) => row.id) };
+  };
   const touch = (id: string) =>
     db
       .update(items)
@@ -132,12 +157,6 @@ export function library(db: Executor, userId: string) {
           .from(items)
           .where(and(eq(items.userId, userId), live))
           .orderBy(desc(items.createdAt)),
-      listLinks: () =>
-        db
-          .select()
-          .from(items)
-          .where(and(eq(items.userId, userId), eq(items.kind, "link"), live))
-          .orderBy(desc(items.createdAt), desc(items.id)),
       findLinksByUrl: (normalizedUrl: string) =>
         db
           .select()
@@ -154,15 +173,7 @@ export function library(db: Executor, userId: string) {
         const rows = await db
           .select({ kind: items.kind, total: count() })
           .from(items)
-          .where(
-            and(
-              eq(items.userId, userId),
-              boardKinds,
-              live,
-              ...(filter ? dateConditions(filter) : []),
-              ...(tag ? [hasTag(tag)] : []),
-            ),
-          )
+          .where(boardCondition(filter, tag))
           .groupBy(items.kind);
         const totalOf = (kind: string) => rows.find((row) => row.kind === kind)?.total ?? 0;
         const images = totalOf("image");
@@ -184,63 +195,27 @@ export function library(db: Executor, userId: string) {
         db
           .select()
           .from(items)
-          .where(
-            and(
-              eq(items.userId, userId),
-              boardKinds,
-              live,
-              ...(filter ? dateConditions(filter) : []),
-              ...(tag ? [hasTag(tag)] : []),
-            ),
-          )
+          .where(boardCondition(filter, tag))
           .orderBy(...(filter ? dateOrder(filter) : [desc(items.createdAt), desc(items.id)]))
           .limit(limit)
           .offset(offset),
       async neighbours(id: string) {
-        const boardOrder = sql`(${items.createdAt}, ${items.id})`;
-        const anchor = sql`(select "createdAt", "id" from "items" where "id" = ${id} and "userId" = ${userId})`;
-        const board = and(eq(items.userId, userId), boardKinds, live);
-        const viewable = and(board, detailKinds);
-        const [newer] = await db
-          .select({ id: items.id })
-          .from(items)
-          .where(and(viewable, sql`${boardOrder} > ${anchor}`))
-          .orderBy(asc(items.createdAt), asc(items.id))
-          .limit(1);
-        const [older] = await db
-          .select({ id: items.id })
-          .from(items)
-          .where(and(viewable, sql`${boardOrder} < ${anchor}`))
-          .orderBy(desc(items.createdAt), desc(items.id))
-          .limit(1);
+        const { anchor, newer, older } = await adjacent(id, boardCondition(), 1);
         const [ahead] = await db
           .select({ total: count() })
           .from(items)
-          .where(and(board, sql`${boardOrder} > ${anchor}`));
-        return { newerId: newer?.id ?? null, olderId: older?.id ?? null, index: ahead.total };
+          .where(and(boardCondition(), sql`${keyset} > ${anchor}`));
+        return { newerId: newer[0] ?? null, olderId: older[0] ?? null, index: ahead.total };
       },
       async imageStrip(id: string, radius = 5) {
+        const images = and(eq(items.userId, userId), eq(items.kind, "image"), live);
         const [current] = await db
           .select({ id: items.id })
           .from(items)
-          .where(and(eq(items.userId, userId), eq(items.id, id), eq(items.kind, "image"), live));
+          .where(and(images, eq(items.id, id)));
         if (!current) return [];
-        const imageOrder = sql`(${items.createdAt}, ${items.id})`;
-        const anchor = sql`(select "createdAt", "id" from "items" where "id" = ${id} and "userId" = ${userId})`;
-        const images = and(eq(items.userId, userId), eq(items.kind, "image"), live);
-        const newer = await db
-          .select({ id: items.id })
-          .from(items)
-          .where(and(images, sql`${imageOrder} > ${anchor}`))
-          .orderBy(asc(items.createdAt), asc(items.id))
-          .limit(radius);
-        const older = await db
-          .select({ id: items.id })
-          .from(items)
-          .where(and(images, sql`${imageOrder} < ${anchor}`))
-          .orderBy(desc(items.createdAt), desc(items.id))
-          .limit(radius);
-        return [...newer.reverse(), current, ...older].map((row) => row.id);
+        const { newer, older } = await adjacent(id, images, radius);
+        return [...newer.reverse(), current.id, ...older];
       },
       async trash(id: string, now = new Date()) {
         if (!isUuid(id)) return false;
