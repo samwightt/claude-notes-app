@@ -3,6 +3,7 @@ import { page } from "vite-plus/test/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { registry } from "#lib/actions/registry.js";
+import type { SaveNoteResult } from "#lib/notes/client.js";
 import type { SaveLinkResult } from "#lib/links/client.js";
 import { UploadError } from "./upload-errors.js";
 import Uploader from "./Uploader.svelte";
@@ -206,6 +207,7 @@ describe("Uploader", () => {
 
   describe("pasting and dropping a URL", () => {
     const save = vi.fn<(url: string) => Promise<SaveLinkResult>>();
+    const saveNote = vi.fn<(body: string) => Promise<SaveNoteResult>>();
     const toasts = {
       success: vi.fn<(message: string) => number>(),
       error: vi.fn<(message: string) => number>(),
@@ -218,6 +220,7 @@ describe("Uploader", () => {
     }
 
     beforeEach(() => {
+      saveNote.mockReset().mockResolvedValue({ ok: true });
       save.mockReset().mockResolvedValue({ ok: true, message: "Link saved" });
       toasts.success.mockReset();
       toasts.error.mockReset();
@@ -233,15 +236,51 @@ describe("Uploader", () => {
       expect(mocks.upload).not.toHaveBeenCalled();
     });
 
-    it("leaves pasted prose alone", async () => {
-      render(Uploader, { save, toasts });
+    it("saves prose containing a URL as a note, not a link", async () => {
+      render(Uploader, { save, saveNote, toasts });
       const event = fire(
         document.body,
         "paste",
         text("text/plain", "read https://example.com later"),
       );
-      expect(event.defaultPrevented).toBe(false);
+      expect(event.defaultPrevented).toBe(true);
+      await expect.poll(() => saveNote.mock.calls).toEqual([["read https://example.com later"]]);
       expect(save).not.toHaveBeenCalled();
+    });
+
+    it("saves pasted text as a note, shows a toast and refreshes the board", async () => {
+      render(Uploader, { save, saveNote, toasts });
+      fire(document.body, "paste", text("text/plain", "line one\nline two"));
+      await expect.poll(() => saveNote.mock.calls).toEqual([["line one\nline two"]]);
+      await expect.poll(() => toasts.success.mock.calls).toEqual([["Note saved"]]);
+      await expect.poll(() => mocks.invalidateAll.mock.calls.length).toBe(1);
+    });
+
+    it("ignores a blank paste and a paste into a text field", async () => {
+      render(Uploader, { save, saveNote, toasts });
+      expect(fire(document.body, "paste", text("text/plain", "  \n ")).defaultPrevented).toBe(
+        false,
+      );
+      const typing = document.createElement("input");
+      typing.className = "typing";
+      document.body.append(typing);
+      expect(fire(typing, "paste", text("text/plain", "typed")).defaultPrevented).toBe(false);
+      expect(saveNote).not.toHaveBeenCalled();
+    });
+
+    it("keeps pasted files as images even when text is present", async () => {
+      render(Uploader, { save, saveNote, toasts });
+      fire(document.body, "paste", text("text/plain", "caption", [image("with-text.png")]));
+      await expect.poll(() => mocks.upload.mock.calls.length).toBe(1);
+      expect(saveNote).not.toHaveBeenCalled();
+    });
+
+    it("shows the error when the note cannot be saved", async () => {
+      saveNote.mockResolvedValue({ ok: false, error: "Could not save the note" });
+      render(Uploader, { save, saveNote, toasts });
+      fire(document.body, "paste", text("text/plain", "oops"));
+      await expect.poll(() => toasts.error.mock.calls).toEqual([["Could not save the note"]]);
+      expect(mocks.invalidateAll).not.toHaveBeenCalled();
     });
 
     it("keeps image behavior when a URL arrives with a file", async () => {

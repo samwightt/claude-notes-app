@@ -3,6 +3,7 @@
   import { tick } from "svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
+  import { saveNoteRequest } from "./client.js";
   import { NOTE_MAX_LENGTH } from "./excerpt.js";
 
   let open = $state(false);
@@ -29,20 +30,14 @@
     if (saving) return;
     saving = true;
     try {
-      const response = await fetch("/api/notes", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ body }),
-      });
-      if (!response.ok) {
-        toasts.error("Could not save the note");
+      const result = await saveNoteRequest(body);
+      if (!result.ok) {
+        toasts.error(result.error);
         return;
       }
       toasts.success("Note saved");
       await close();
       await invalidateAll();
-    } catch {
-      toasts.error("Could not save the note");
     } finally {
       saving = false;
     }
