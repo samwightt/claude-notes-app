@@ -11,7 +11,7 @@
   <h1 id="error-title"><span class="status">{status}</span> {copy.title}</h1>
   <div class="body">
     <p class="message">{copy.message}</p>
-    {#if detail && status < 500}<p class="detail">{detail}</p>{/if}
+    {#if detail && status !== 404 && status < 500}<p class="detail">{detail}</p>{/if}
     <div class="actions">
       <a class="button" href="/">Back to library</a>
       {#if copy.retry}

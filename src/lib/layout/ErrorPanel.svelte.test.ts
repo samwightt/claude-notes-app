@@ -7,11 +7,17 @@ describe("ErrorPanel", () => {
   it("shows not found with a link to the library and no retry", async () => {
     render(ErrorPanel, { status: 404, detail: "Image not found" });
     await expect.element(page.getByRole("heading", { name: "404 Not found" })).toBeVisible();
-    await expect.element(page.getByText("Image not found")).toBeVisible();
+    await expect.element(page.getByText("Image not found")).not.toBeInTheDocument();
+    await expect.element(page.getByText(/doesn't exist/)).toBeVisible();
     await expect
       .element(page.getByRole("link", { name: "Back to library" }))
       .toHaveAttribute("href", "/");
     await expect.element(page.getByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("shows the detail for client errors where it adds information", async () => {
+    render(ErrorPanel, { status: 409, detail: "Item is already in the trash" });
+    await expect.element(page.getByText("Item is already in the trash")).toBeVisible();
   });
 
   it("shows no access for 403", async () => {
