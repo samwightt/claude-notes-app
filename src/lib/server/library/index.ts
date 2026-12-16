@@ -1,4 +1,4 @@
-import { and, desc, eq, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, type SQL } from "drizzle-orm";
 import * as v from "valibot";
 import type { Database } from "../db/types";
 import { items, tags } from "../db/schema";
@@ -25,6 +25,21 @@ export function library(db: Database, userId: string) {
       },
       list: () =>
         db.select().from(items).where(eq(items.userId, userId)).orderBy(desc(items.createdAt)),
+      async countImages() {
+        const [row] = await db
+          .select({ total: count() })
+          .from(items)
+          .where(and(eq(items.userId, userId), eq(items.kind, "image")));
+        return row.total;
+      },
+      listImages: ({ limit, offset }: { limit: number; offset: number }) =>
+        db
+          .select()
+          .from(items)
+          .where(and(eq(items.userId, userId), eq(items.kind, "image")))
+          .orderBy(desc(items.createdAt), desc(items.id))
+          .limit(limit)
+          .offset(offset),
       async insert(values: NewItem) {
         const [row] = await db
           .insert(items)
