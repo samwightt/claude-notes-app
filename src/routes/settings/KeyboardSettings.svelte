@@ -36,6 +36,7 @@
     filmstrip: "Filmstrip",
     trash: "Trash",
     account: "Account",
+    tags: "Tags",
     invites: "Invites",
     "name-form": "Settings",
   };

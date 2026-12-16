@@ -41,7 +41,7 @@ describe("keyboard settings", () => {
     await renderIt({ "detail.back": ["b"] });
     await expect.element(page.getByText("Newer image")).toBeVisible();
     await expect.element(page.getByText("←")).toBeVisible();
-    await expect.element(page.getByText("Escape")).not.toBeInTheDocument();
+    await expect.element(page.getByText("Esc")).not.toBeInTheDocument();
     await expect.element(page.getByText("b", { exact: true })).toBeVisible();
   });
 
