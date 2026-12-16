@@ -197,7 +197,7 @@ export function library(db: Database, userId: string) {
         return rows.length > 0;
       },
       async updateLinkText(id: string, text: { title: string | null; body: string | null }) {
-        if (!v.is(uuid, id)) return false;
+        if (!isUuid(id)) return false;
         const rows = await db
           .update(items)
           .set(text)
