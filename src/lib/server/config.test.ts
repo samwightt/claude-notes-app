@@ -42,6 +42,7 @@ describe("parseConfig", () => {
         origin: "http://localhost:5173",
         passkeyRpId: "localhost",
         passwordAuth: true,
+        clientIpHeader: "x-forwarded-for",
       },
       uploadMaxBytes: DEFAULT_UPLOAD_MAX_BYTES,
       bodySizeLimit: 53477376,
@@ -62,6 +63,18 @@ describe("parseConfig", () => {
     expect(parseConfig({ ...testEnv, PASSWORD_AUTH: "off" }).auth.passwordAuth).toBe(false);
     expect(problems({ ...testEnv, PASSWORD_AUTH: "yes" })).toEqual([
       "PASSWORD_AUTH must be on or off",
+    ]);
+  });
+
+  it("trusts x-forwarded-for for the client address unless told otherwise", () => {
+    const { CLIENT_IP_HEADER: _, ...env } = testEnv;
+    expect(parseConfig(env).auth.clientIpHeader).toBe("x-forwarded-for");
+    expect(parseConfig({ ...env, CLIENT_IP_HEADER: " X-Real-IP " }).auth.clientIpHeader).toBe(
+      "x-real-ip",
+    );
+    expect(parseConfig({ ...env, CLIENT_IP_HEADER: "none" }).auth.clientIpHeader).toBe("none");
+    expect(problems({ ...env, CLIENT_IP_HEADER: "x forwarded" })).toEqual([
+      "CLIENT_IP_HEADER must be a header name or none",
     ]);
   });
 

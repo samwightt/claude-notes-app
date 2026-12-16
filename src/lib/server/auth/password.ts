@@ -10,6 +10,8 @@ import {
   usernameSchema,
 } from "../../password-policy";
 import { passwordPaths } from "../../password-client";
+import type { Database } from "../db/types";
+import { clearAttempts, reserveAttempt } from "./password-throttle";
 import { assertCanRemovePassword } from "./sign-in-methods";
 import { completeRegistration, inviteFromHeaders, resolveNewUser } from "./registration";
 
@@ -17,6 +19,12 @@ const disabled = () => new APIError("NOT_FOUND", { message: "Password sign-in is
 const wrongSignIn = () => new APIError("UNAUTHORIZED", { message: genericSignInError });
 const wrongCurrent = () =>
   new APIError("BAD_REQUEST", { message: "Your current password is wrong." });
+const throttled = (retryAfterSeconds: number) =>
+  new APIError(
+    "TOO_MANY_REQUESTS",
+    { message: "Too many sign-in attempts. Try again later." },
+    { "Retry-After": String(retryAfterSeconds) },
+  );
 const usernameTaken = () => new APIError("BAD_REQUEST", { message: "That username is taken." });
 
 function firstIssue(issues: [v.BaseIssue<unknown>, ...v.BaseIssue<unknown>[]]) {
@@ -63,6 +71,24 @@ async function findUserByUsername(adapter: DBAdapter, username: string) {
   });
 }
 
+async function startSession(
+  ctx: Parameters<typeof setSessionCookie>[0],
+  context: AuthContext,
+  userId: string,
+  rememberMe = true,
+) {
+  const session = await context.internalAdapter.createSession(userId, !rememberMe);
+  const user = await context.internalAdapter.findUserById(userId);
+  if (!session || !user) throw new APIError("INTERNAL_SERVER_ERROR");
+  await setSessionCookie(ctx, { session, user }, !rememberMe);
+}
+
+async function verifyCurrentPassword(context: AuthContext, hash: string, password: string) {
+  return (
+    password.length <= MAX_PASSWORD_LENGTH && (await context.password.verify({ hash, password }))
+  );
+}
+
 async function revokeOtherSessions(ctx: AuthContext, userId: string, keepToken: string) {
   const sessions = await ctx.internalAdapter.listSessions(userId);
   for (const session of sessions) {
@@ -76,7 +102,7 @@ const rule = (path: string, window: number, max: number) => ({
   max,
 });
 
-export function passwordAuth({ enabled }: { enabled: boolean }) {
+export function passwordAuth({ enabled, db }: { enabled: boolean; db: Database }) {
   return {
     id: "magpie-password",
     schema: {
@@ -101,23 +127,17 @@ export function passwordAuth({ enabled }: { enabled: boolean }) {
             throw wrongSignIn();
           }
           const { username, password, rememberMe } = parsed.output;
-          const user = await ctx.context.adapter.findOne<{ id: string }>({
-            model: "user",
-            where: [{ field: "username", value: normalizeUsername(username) }],
-          });
+          const reservation = await reserveAttempt(db, normalizeUsername(username));
+          if (!reservation.allowed) throw throttled(reservation.retryAfterSeconds);
+          const user = await findUserByUsername(ctx.context.adapter, username);
           const account = user
             ? await ctx.context.internalAdapter.findCredentialAccount(user.id)
             : null;
           const hash = account?.password ?? (await dummyHash(ctx.context));
           const matches = await ctx.context.password.verify({ hash, password });
           if (!user || !account?.password || !matches) throw wrongSignIn();
-          const session = await ctx.context.internalAdapter.createSession(
-            user.id,
-            rememberMe === false,
-          );
-          const fullUser = await ctx.context.internalAdapter.findUserById(user.id);
-          if (!session || !fullUser) throw new APIError("INTERNAL_SERVER_ERROR");
-          await setSessionCookie(ctx, { session, user: fullUser }, rememberMe === false);
+          await clearAttempts(db, normalizeUsername(username));
+          await startSession(ctx, ctx.context, user.id, rememberMe);
           return ctx.json({ ok: true });
         },
       ),
@@ -154,10 +174,7 @@ export function passwordAuth({ enabled }: { enabled: boolean }) {
             if (await findUserByUsername(ctx.context.adapter, username)) throw usernameTaken();
             throw error;
           }
-          const session = await ctx.context.internalAdapter.createSession(user.id);
-          const fullUser = await ctx.context.internalAdapter.findUserById(user.id);
-          if (!session || !fullUser) throw new APIError("INTERNAL_SERVER_ERROR");
-          await setSessionCookie(ctx, { session, user: fullUser });
+          await startSession(ctx, ctx.context, user.id);
           return ctx.json({ ok: true });
         },
       ),
@@ -175,11 +192,14 @@ export function passwordAuth({ enabled }: { enabled: boolean }) {
           const hash = await ctx.context.password.hash(body.newPassword);
 
           if (account?.password) {
-            const current = body.currentPassword ?? "";
-            const ok =
-              current.length <= MAX_PASSWORD_LENGTH &&
-              (await ctx.context.password.verify({ hash: account.password, password: current }));
-            if (!ok) throw wrongCurrent();
+            if (
+              !(await verifyCurrentPassword(
+                ctx.context,
+                account.password,
+                body.currentPassword ?? "",
+              ))
+            )
+              throw wrongCurrent();
             await ctx.context.internalAdapter.updatePassword(userId, hash);
             await revokeOtherSessions(ctx.context, userId, session.session.token);
             return ctx.json({ ok: true });
@@ -221,13 +241,8 @@ export function passwordAuth({ enabled }: { enabled: boolean }) {
           const account = await ctx.context.internalAdapter.findCredentialAccount(userId);
           if (!account?.password)
             throw new APIError("BAD_REQUEST", { message: "No password is set." });
-          const ok =
-            currentPassword.length <= MAX_PASSWORD_LENGTH &&
-            (await ctx.context.password.verify({
-              hash: account.password,
-              password: currentPassword,
-            }));
-          if (!ok) throw wrongCurrent();
+          if (!(await verifyCurrentPassword(ctx.context, account.password, currentPassword)))
+            throw wrongCurrent();
           await assertCanRemovePassword(ctx.context.adapter, userId);
           await ctx.context.internalAdapter.deleteAccount(account.id);
           await ctx.context.internalAdapter.updateUser(userId, { username: null });

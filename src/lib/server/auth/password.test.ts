@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { passwordThrottle } from "../db/schema";
 import { genericSignInError, MAX_PASSWORD_LENGTH } from "../../password-policy";
 import { createInvite } from "./registration";
 import { setupAuth } from "./test-helpers";
@@ -6,8 +7,8 @@ import { setupAuth } from "./test-helpers";
 const goodPassword = "correct horse battery";
 const ctx = (name: string) => JSON.stringify({ name });
 
-async function setup() {
-  const env = await setupAuth({ passwordAuth: true });
+async function setup(options: { clientIpHeader?: string } = {}) {
+  const env = await setupAuth({ passwordAuth: true, ...options });
   const signIn = (username: string, password: string) =>
     env.auth.api.passwordSignIn({ body: { username, password }, asResponse: true });
   const signUp = (body: Record<string, unknown>, invite?: string) =>
@@ -361,36 +362,180 @@ describe("removing a password", () => {
 });
 
 describe("rate limits", () => {
-  const attempt = (auth: Awaited<ReturnType<typeof setup>>["auth"], path: string, ip: string) =>
+  const attempt = (
+    auth: Awaited<ReturnType<typeof setup>>["auth"],
+    path: string,
+    headers: Record<string, string> = {},
+    username = "alice",
+  ) =>
     auth.handler(
       new Request(`http://localhost/api/auth${path}`, {
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          origin: "http://localhost",
-          "x-forwarded-for": ip,
-        },
-        body: JSON.stringify({ username: "alice", password: "wrong password!!" }),
+        headers: { "content-type": "application/json", origin: "http://localhost", ...headers },
+        body: JSON.stringify({ username, password: "wrong password!!" }),
       }),
     );
+  const fromIp = (ip: string) => ({ "x-forwarded-for": ip });
+  const signInPath = "/magpie/password/sign-in";
+
+  async function statuses(
+    count: number,
+    send: (i: number) => ReturnType<typeof attempt>,
+  ): Promise<number[]> {
+    const out = [];
+    for (let i = 0; i < count; i++) out.push((await send(i)).status);
+    return out;
+  }
 
   it("blocks the sixth password sign-in in a minute, per client address", async () => {
     const { auth } = await setup();
-    const statuses = [];
-    for (let i = 0; i < 6; i++) {
-      statuses.push((await attempt(auth, "/magpie/password/sign-in", "203.0.113.7")).status);
-    }
-    expect(statuses).toEqual([401, 401, 401, 401, 401, 429]);
-    expect((await attempt(auth, "/magpie/password/sign-in", "203.0.113.8")).status).toBe(401);
+    const result = await statuses(6, (i) =>
+      attempt(auth, signInPath, fromIp("203.0.113.7"), `user${i}`),
+    );
+    expect(result).toEqual([401, 401, 401, 401, 401, 429]);
+    expect((await attempt(auth, signInPath, fromIp("203.0.113.8"))).status).toBe(401);
   });
 
   it("limits password changes on their own budget", async () => {
     const { auth } = await setup();
-    const statuses = [];
-    for (let i = 0; i < 6; i++) {
-      statuses.push((await attempt(auth, "/magpie/password/set", "203.0.113.9")).status);
-    }
-    expect(statuses.slice(0, 5).every((s) => s === 401)).toBe(true);
-    expect(statuses[5]).toBe(429);
+    const result = await statuses(6, () =>
+      attempt(auth, "/magpie/password/set", fromIp("203.0.113.9")),
+    );
+    expect(result.slice(0, 5).every((s) => s === 401)).toBe(true);
+    expect(result[5]).toBe(429);
+  });
+
+  it("puts a multi-valued forwarded header, which a client can forge, into one shared bucket", async () => {
+    const { auth } = await setup();
+    const result = await statuses(6, (i) =>
+      attempt(auth, signInPath, fromIp(`198.51.100.${i}, 203.0.113.${i}`), `user${i}`),
+    );
+    expect(result).toEqual([401, 401, 401, 401, 401, 429]);
+    expect((await attempt(auth, signInPath, fromIp("203.0.113.50, 203.0.113.51"))).status).toBe(
+      429,
+    );
+  });
+
+  it("still limits requests with no usable client address, and an unparsable one", async () => {
+    const { auth } = await setup();
+    const result = await statuses(6, (i) =>
+      attempt(auth, signInPath, i % 2 ? {} : fromIp("not-an-ip"), `user${i}`),
+    );
+    expect(result).toEqual([401, 401, 401, 401, 401, 429]);
+  });
+
+  it("reads the configured header and ignores x-forwarded-for", async () => {
+    const { auth } = await setup({ clientIpHeader: "x-real-ip" });
+    const spoofed = await statuses(6, (i) =>
+      attempt(auth, signInPath, { "x-real-ip": "203.0.113.1", ...fromIp(`192.0.2.${i}`) }, `u${i}`),
+    );
+    expect(spoofed).toEqual([401, 401, 401, 401, 401, 429]);
+    expect((await attempt(auth, signInPath, { "x-real-ip": "203.0.113.2" })).status).toBe(401);
+  });
+
+  it("with the header turned off, every request shares one bucket", async () => {
+    const { auth } = await setup({ clientIpHeader: "none" });
+    const result = await statuses(6, (i) =>
+      attempt(auth, signInPath, fromIp(`192.0.2.${i}`), `user${i}`),
+    );
+    expect(result).toEqual([401, 401, 401, 401, 401, 429]);
+  });
+});
+
+describe("per-account sign-in throttle", () => {
+  const wrong = "wrong password!!";
+
+  async function guess(env: Awaited<ReturnType<typeof setup>>, username: string, n: number) {
+    for (let i = 0; i < n; i++) await env.signIn(username, wrong);
+  }
+
+  it("locks a username after ten tries from any address, even for the right password", async () => {
+    const env = await setup();
+    await env.addUser("u1");
+    await env.addPassword("u1", "alice", goodPassword);
+    await guess(env, "alice", 10);
+    const locked = await env.signIn("alice", goodPassword);
+    expect(locked.status).toBe(429);
+    expect(locked.headers.get("retry-after")).toBe("900");
+    expect(locked.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("answers an unknown username exactly like a real one", async () => {
+    const env = await setup();
+    await env.addUser("u1");
+    await env.addPassword("u1", "alice", goodPassword);
+    await guess(env, "alice", 10);
+    await guess(env, "nobody", 10);
+    const real = await env.signIn("alice", wrong);
+    const fake = await env.signIn("nobody", wrong);
+    expect(real.status).toBe(fake.status);
+    expect(await real.json()).toEqual(await fake.json());
+    expect(real.headers.get("retry-after")).toBe(fake.headers.get("retry-after"));
+  });
+
+  it("does not block one user because another user is being guessed", async () => {
+    const env = await setup();
+    await env.addUser("u1");
+    await env.addPassword("u1", "alice", goodPassword);
+    await env.addUser("u2");
+    await env.addPassword("u2", "bob", goodPassword);
+    await guess(env, "alice", 12);
+    expect((await env.signIn("bob", goodPassword)).status).toBe(200);
+  });
+
+  it("treats username case and padding as one account", async () => {
+    const env = await setup();
+    await env.addUser("u1");
+    await env.addPassword("u1", "alice", goodPassword);
+    for (const name of ["alice", "ALICE", " Alice "]) await guess(env, name, 4);
+    expect((await env.signIn("alice", goodPassword)).status).toBe(429);
+  });
+
+  it("resets the count on a successful sign-in", async () => {
+    const env = await setup();
+    await env.addUser("u1");
+    await env.addPassword("u1", "alice", goodPassword);
+    await guess(env, "alice", 9);
+    expect((await env.signIn("alice", goodPassword)).status).toBe(200);
+    await guess(env, "alice", 9);
+    expect((await env.signIn("alice", goodPassword)).status).toBe(200);
+  });
+
+  it("lets the user in again once the lockout has passed", async () => {
+    const env = await setup();
+    await env.addUser("u1");
+    await env.addPassword("u1", "alice", goodPassword);
+    await guess(env, "alice", 11);
+    await env.db.update(passwordThrottle).set({ lockedUntil: Date.now() - 1 });
+    expect((await env.signIn("alice", goodPassword)).status).toBe(200);
+  });
+});
+
+describe("session and password-check helpers", () => {
+  it("rejects an over-long current password without hashing it", async () => {
+    const env = await setup();
+    await env.addUser("u1");
+    await env.addPassword("u1", "alice", goodPassword);
+    const verify = vi.spyOn((await env.auth.$context).password, "verify");
+    const res = await env.auth.api.passwordRemove({
+      headers: await env.headersFor("u1"),
+      body: { currentPassword: "x".repeat(MAX_PASSWORD_LENGTH + 1) },
+      asResponse: true,
+    });
+    expect(res.status).toBe(400);
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("gives a browser-session cookie when remember-me is off, and a long one otherwise", async () => {
+    const env = await setup();
+    await env.addUser("u1");
+    await env.addPassword("u1", "alice", goodPassword);
+    const session = await env.auth.api.passwordSignIn({
+      body: { username: "alice", password: goodPassword, rememberMe: false },
+      asResponse: true,
+    });
+    expect(session.headers.get("set-cookie")).not.toMatch(/max-age/i);
+    const remembered = await env.signIn("alice", goodPassword);
+    expect(remembered.headers.get("set-cookie")).toMatch(/max-age/i);
   });
 });

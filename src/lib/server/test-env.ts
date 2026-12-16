@@ -11,6 +11,7 @@ export const testEnv: Record<string, string> = {
   ORIGIN: "http://localhost:5173",
   PASSKEY_RP_ID: "localhost",
   PASSWORD_AUTH: "on",
+  CLIENT_IP_HEADER: "x-forwarded-for",
   BODY_SIZE_LIMIT: "53477376",
 };
 
