@@ -284,9 +284,40 @@ describe("Uploader", () => {
       const drop = fire(document.body, "drop", text("text/uri-list", "https://example.com/own"));
       expect(drop.defaultPrevented).toBe(false);
       expect(save).not.toHaveBeenCalled();
-      fire(document.body, "dragend", transfer([]));
       fire(document.body, "drop", text("text/uri-list", "https://example.com/next"));
       await expect.poll(() => save.mock.calls).toEqual([["https://example.com/next"]]);
+    });
+
+    it("leaves a URL dropped on a text field to the browser", async () => {
+      render(Uploader, { save, toasts });
+      const typing = document.createElement("input");
+      typing.className = "typing";
+      document.body.append(typing);
+      const data = text("text/uri-list", "https://example.com/field");
+      expect(fire(typing, "dragover", data).defaultPrevented).toBe(false);
+      expect(fire(typing, "drop", data).defaultPrevented).toBe(false);
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it("explains a dropped link list it cannot save instead of navigating", async () => {
+      render(Uploader, { save, toasts });
+      const drop = fire(
+        document.body,
+        "drop",
+        text("text/uri-list", "https://a.example\r\nhttps://b.example"),
+      );
+      expect(drop.defaultPrevented).toBe(true);
+      expect(toasts.error).toHaveBeenCalledWith("Drop a single http or https link");
+      fire(document.body, "drop", text("text/uri-list", "ftp://a.example"));
+      expect(toasts.error).toHaveBeenCalledTimes(2);
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it("survives a failed board refresh", async () => {
+      mocks.invalidateAll.mockRejectedValue(new Error("offline"));
+      render(Uploader, { save, toasts });
+      fire(document.body, "paste", text("text/plain", "https://example.com"));
+      await expect.poll(() => toasts.success.mock.calls.length).toBe(1);
     });
   });
 });

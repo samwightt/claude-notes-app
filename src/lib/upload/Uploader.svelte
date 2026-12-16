@@ -43,7 +43,7 @@
     const result = await save(url);
     if (!result.ok) return toasts.error(result.error);
     toasts.success(result.message);
-    await invalidateAll();
+    await invalidateAll().catch(() => undefined);
   }
 
   let input = $state<HTMLInputElement>();
@@ -72,8 +72,8 @@
     void saveUrl(url);
   }
 
-  function hasUrl(transfer: DataTransfer | null) {
-    return !internalDrag && !!transfer && [...transfer.types].includes("text/uri-list");
+  function hasUrl(transfer: DataTransfer | null, target: EventTarget | null) {
+    return !internalDrag && !isTypingTarget(target) && !!transfer && [...transfer.types].includes("text/uri-list");
   }
 
   function onDragEnter(event: DragEvent) {
@@ -83,12 +83,7 @@
   }
 
   function onDragOver(event: DragEvent) {
-    if (!hasFiles(event.dataTransfer)) {
-      if (!hasUrl(event.dataTransfer)) return;
-      event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-      return;
-    }
+    if (!hasFiles(event.dataTransfer) && !hasUrl(event.dataTransfer, event.target)) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
   }
@@ -98,11 +93,14 @@
   }
 
   function onDrop(event: DragEvent) {
+    const acceptsUrl = hasUrl(event.dataTransfer, event.target);
+    internalDrag = false;
     if (!hasFiles(event.dataTransfer)) {
-      const url = hasUrl(event.dataTransfer) ? urlFromTransfer(event.dataTransfer) : null;
-      if (!url) return;
+      if (!acceptsUrl) return;
       event.preventDefault();
-      void saveUrl(url);
+      const url = urlFromTransfer(event.dataTransfer);
+      if (url) void saveUrl(url);
+      else toasts.error("Drop a single http or https link");
       return;
     }
     event.preventDefault();
