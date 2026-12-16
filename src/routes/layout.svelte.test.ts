@@ -7,7 +7,19 @@ import Layout from "./+layout.svelte";
 describe("root layout", () => {
   afterEach(() => page.viewport(414, 896));
 
-  it("renders the header and its children", async () => {
+  it("renders the header and its children when signed in", async () => {
+    const children = createRawSnippet(() => ({ render: () => "<p>child content</p>" }));
+    render(Layout, {
+      props: {
+        children,
+        data: { signedIn: true, account: null, theme: "device" as const, shortcuts: {} },
+      },
+    });
+    await expect.element(page.getByRole("banner")).toBeVisible();
+    await expect.element(page.getByText("child content")).toBeVisible();
+  });
+
+  it("shows no header when signed out so the auth card carries the only brand", async () => {
     const children = createRawSnippet(() => ({ render: () => "<p>child content</p>" }));
     render(Layout, {
       props: {
@@ -15,8 +27,8 @@ describe("root layout", () => {
         data: { signedIn: false, account: null, theme: "device" as const, shortcuts: {} },
       },
     });
-    await expect.element(page.getByRole("banner")).toBeVisible();
     await expect.element(page.getByText("child content")).toBeVisible();
+    await expect.element(page.getByRole("banner")).not.toBeInTheDocument();
   });
 
   it("opens the shortcut help with ?", async () => {
