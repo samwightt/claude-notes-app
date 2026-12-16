@@ -43,3 +43,10 @@ export type GroupDetailData = {
   position: number;
   item: DetailItem | null;
 };
+
+export type DetailStep = {
+  href: string | null;
+  label: string;
+  action: string;
+  unavailable: string;
+};

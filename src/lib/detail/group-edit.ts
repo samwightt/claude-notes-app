@@ -1,3 +1,5 @@
+import { sendJson } from "#lib/http/send-json.js";
+
 export function moveTarget(ids: string[], id: string, delta: -1 | 1) {
   const index = ids.indexOf(id);
   const target = index + delta;
@@ -11,19 +13,11 @@ export function nextSelection(ids: string[], id: string | null, delta: -1 | 1) {
   return ids[Math.min(Math.max(index + delta, 0), ids.length - 1)];
 }
 
-async function send(url: string, init: RequestInit) {
-  const response = await fetch(url, init).catch(() => null);
-  return !!response?.ok;
-}
+export const moveMember = async (imageId: string, position: number) =>
+  (await sendJson(`/api/group-members/${imageId}`, { method: "PATCH", body: { position } })).ok;
 
-export const moveMember = (imageId: string, position: number) =>
-  send(`/api/group-members/${imageId}`, {
-    method: "PATCH",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ position }),
-  });
+export const removeMember = async (imageId: string) =>
+  (await sendJson(`/api/group-members/${imageId}`, { method: "DELETE" })).ok;
 
-export const removeMember = (imageId: string) =>
-  send(`/api/group-members/${imageId}`, { method: "DELETE" });
-
-export const ungroup = (groupId: string) => send(`/api/groups/${groupId}`, { method: "DELETE" });
+export const ungroup = async (groupId: string) =>
+  (await sendJson(`/api/groups/${groupId}`, { method: "DELETE" })).ok;

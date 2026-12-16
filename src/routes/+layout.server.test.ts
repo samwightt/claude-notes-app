@@ -14,6 +14,7 @@ await createTestUser(db as never, "u");
 await createTestUser(db as never, "other");
 await library(db as never, "u").shortcuts.set("detail.newer", ["n"]);
 await library(db as never, "other").shortcuts.set("detail.newer", ["z"]);
+await library(db as never, "other").shortcuts.set("removed.action", ["q"]);
 
 const run = (user: unknown, theme = "device") =>
   load({ locals: { user, getTheme: async () => theme } } as never);
@@ -26,6 +27,11 @@ describe("root layout load", () => {
       theme: "dark",
       shortcuts: { "detail.newer": ["n"] },
     });
+  });
+
+  it("leaves out stored overrides for actions that no longer exist", async () => {
+    const data = (await run({ id: "other", name: "Bo" })) as { shortcuts: object };
+    expect(data.shortcuts).toEqual({ "detail.newer": ["z"] });
   });
 
   it("reports no user and no overrides when signed out", async () => {

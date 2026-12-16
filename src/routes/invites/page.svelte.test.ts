@@ -32,6 +32,16 @@ describe("invites page", () => {
     await expect.element(page.getByText(/not shown again/)).not.toBeInTheDocument();
   });
 
+  it("shows the limit message when the invite cap is reached", async () => {
+    render(Page, {
+      props: { form: { message: "You already have 20 pending invites." }, data: data([]) },
+    });
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent("You already have 20 pending invites.");
+    await expect.element(page.getByText(/not shown again/)).not.toBeInTheDocument();
+  });
+
   it("shows the link and the not-shown-again note once the action returns it", async () => {
     render(Page, {
       props: { form: { link, expiresAt: "2026-12-23T00:00:00Z" }, data: data([]) },
