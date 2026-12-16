@@ -123,6 +123,8 @@ describe("PasswordSettings with a password", () => {
   it("disables removing the password when there is no passkey, and says why", async () => {
     setup({ username: "sam", hasPassword: true, passkeyCount: 0 });
     await expect.element(page.getByRole("button", { name: "Remove password" })).toBeDisabled();
-    await expect.element(page.getByText("This is your only way to sign in")).toBeVisible();
+    await expect
+      .element(page.getByText("This is your only way to sign in", { exact: false }))
+      .toBeVisible();
   });
 });

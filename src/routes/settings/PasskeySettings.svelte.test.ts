@@ -53,7 +53,9 @@ describe("PasskeySettings with a password", () => {
   it("lets the only passkey be removed when a password remains", async () => {
     setup([row("p1", "1Password")], {}, true);
     await expect.element(page.getByRole("button", { name: "Remove 1Password" })).toBeEnabled();
-    await expect.element(page.getByText("This is your only passkey")).not.toBeInTheDocument();
+    await expect
+      .element(page.getByText("This is your only passkey", { exact: false }))
+      .not.toBeInTheDocument();
   });
 });
 
