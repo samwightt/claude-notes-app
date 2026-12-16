@@ -6,6 +6,7 @@
   import { authClient, passwordClients } from "#lib/auth-client.js";
   import type { PasswordClient } from "#lib/password-client.js";
   import { requireData, type PasskeyClient, type PasskeyRow } from "#lib/passkeys.js";
+  import DeviceLinkSettings from "./DeviceLinkSettings.svelte";
   import KeyboardSettings from "./KeyboardSettings.svelte";
   import PasskeySettings from "./PasskeySettings.svelte";
   import PasswordSettings from "./PasswordSettings.svelte";
@@ -17,12 +18,14 @@
   type Props = {
     data: {
       passkeys: PasskeyRow[];
+      deviceLinks?: { id: string; createdAt: string; expiresAt: string }[];
       themeForm: SuperValidated<{ theme: Theme }>;
       shortcuts?: Record<string, string[]>;
       password: { enabled: boolean; username: string | null; hasPassword: boolean };
       activity: ComponentProps<typeof SignInActivity>["activity"];
       usage: ComponentProps<typeof StorageUsage>["usage"];
     };
+    form?: { deviceLink?: { url: string; expiresAt: string } } | null;
     client?: PasskeyClient;
     passwordClient?: PasswordClient;
   };
@@ -36,12 +39,13 @@
       requireData(await authClient.passkey.deletePasskey({ id }), "Could not remove the passkey"),
   };
 
-  let { data, client = defaultClient, passwordClient = passwordClients.settings }: Props = $props();
+  let { data, form = null, client = defaultClient, passwordClient = passwordClients.settings }: Props = $props();
 
   const sections = $derived([
     { id: "appearance", title: "Appearance" },
     { id: "keyboard", title: "Keyboard" },
     { id: "passkeys", title: "Passkeys" },
+    { id: "devices", title: "Other devices" },
     { id: "status", title: "System status" },
     ...(data.password.enabled ? [{ id: "password", title: "Password" }] : []),
     { id: "storage", title: "Storage" },
@@ -85,6 +89,9 @@
       canRemoveLast={data.password.enabled && data.password.hasPassword}
       refresh={() => invalidateAll()}
     />
+  </SettingsSection>
+  <SettingsSection id="devices" title="Other devices">
+    <DeviceLinkSettings links={data.deviceLinks ?? []} created={form?.deviceLink ?? null} />
   </SettingsSection>
   <SettingsSection id="status" title="System status">
     <p class="status-link"><a href="/settings/status">Background job status</a></p>

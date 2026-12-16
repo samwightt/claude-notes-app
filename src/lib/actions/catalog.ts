@@ -104,6 +104,11 @@ export const actionCatalog: CatalogAction[] = [
   { id: "toast.undo", label: "Undo", keys: ["z"], layer: "toast" },
   { id: "name-form.cancel", label: "Cancel the name form", keys: ["Escape"], layer: "form" },
   { id: "settings.theme.cycle", label: "Cycle theme (Device, Light, Dark)", keys: ["t"] },
+  {
+    id: "settings.device-link.create",
+    label: "Create a sign-in link for another device",
+    keys: ["d"],
+  },
   { id: "settings.passkey.add", label: "Add a passkey", keys: ["a"] },
   {
     id: "settings.passkey.cancel",
