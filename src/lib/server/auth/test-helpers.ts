@@ -5,13 +5,17 @@ import { createAuth } from "./create-auth";
 
 export const testSecret = "test-secret-test-secret-test-secret-1234";
 
-export async function setupAuth({ passwordAuth = false } = {}) {
+export async function setupAuth({
+  passwordAuth = false,
+  clientIpHeader,
+}: { passwordAuth?: boolean; clientIpHeader?: string } = {}) {
   const db = await createTestDb();
   const auth = createAuth({
     db: db as never,
     baseURL: "http://localhost",
     secret: testSecret,
     passwordAuth,
+    clientIpHeader,
   });
   const context = await auth.$context;
   const adapter = context.adapter as unknown as DBAdapter;
@@ -73,5 +77,5 @@ export async function setupAuth({ passwordAuth = false } = {}) {
     (await adapter.findMany({ model: "passkey", where: [{ field: "userId", value: userId }] }))
       .length;
 
-  return { auth, context, adapter, addUser, addPassword, headersFor, remaining };
+  return { db, auth, context, adapter, addUser, addPassword, headersFor, remaining };
 }

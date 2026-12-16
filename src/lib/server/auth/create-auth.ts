@@ -8,6 +8,8 @@ import {
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { passkey } from "@better-auth/passkey";
 import * as schema from "../db/schema";
+import type { Database } from "../db/types";
+import { DEFAULT_CLIENT_IP_HEADER } from "../config";
 import { passkeyOptions } from "../passkey-config";
 import { passwordAuth as passwordPlugin } from "./password";
 import { mapLastMethodErrors, signInMethodGuard } from "./sign-in-methods";
@@ -64,6 +66,7 @@ type Options = {
   secret?: string;
   rpID?: string;
   passwordAuth?: boolean;
+  clientIpHeader?: string;
   plugins?: BetterAuthPlugin[];
 };
 
@@ -73,6 +76,7 @@ export function createAuth({
   secret,
   rpID = "localhost",
   passwordAuth = false,
+  clientIpHeader = DEFAULT_CLIENT_IP_HEADER,
   plugins = [],
 }: Options) {
   return betterAuth({
@@ -82,6 +86,9 @@ export function createAuth({
       drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
     ),
     rateLimit: { enabled: true, storage: "database" },
+    advanced: {
+      ipAddress: { ipAddressHeaders: clientIpHeader === "none" ? [] : [clientIpHeader] },
+    },
     plugins: [
       passkey({
         ...passkeyOptions(rpID),
@@ -93,7 +100,7 @@ export function createAuth({
         },
       }),
       authModels,
-      passwordPlugin({ enabled: passwordAuth }),
+      passwordPlugin({ enabled: passwordAuth, db: db as unknown as Database }),
       signInMethodGuard({ passwordEnabled: passwordAuth }),
       ...plugins,
     ],

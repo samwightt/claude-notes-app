@@ -1,0 +1,1 @@
+ALTER TABLE "items" ADD COLUMN "deletedAt" timestamp with time zone;

@@ -24,7 +24,10 @@ createServer((req, res) => {
     res.statusCode = 404;
     res.end();
   } else if (url.pathname === "/reset-users") {
-    reply(res, db.exec('DELETE FROM "user"; DELETE FROM rate_limit;'));
+    reply(
+      res,
+      db.exec('DELETE FROM "user"; DELETE FROM rate_limit; DELETE FROM password_throttle;'),
+    );
   } else if (url.pathname === "/seed-images") {
     const count = Number(url.searchParams.get("count"));
     reply(

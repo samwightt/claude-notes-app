@@ -2,6 +2,7 @@ import * as v from "valibot";
 
 export const DEFAULT_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
 export const DEFAULT_DUPLICATE_DISTANCE = 6;
+export const DEFAULT_CLIENT_IP_HEADER = "x-forwarded-for";
 export const MIN_SECRET_LENGTH = 32;
 export const PLACEHOLDER_SECRET = "change-me-to-a-long-random-string";
 
@@ -75,6 +76,18 @@ const webEntries = {
   UPLOAD_MAX_BYTES: v.optional(positiveInt("UPLOAD_MAX_BYTES"), String(DEFAULT_UPLOAD_MAX_BYTES)),
   BODY_SIZE_LIMIT: bodySizeLimit,
   PASSWORD_AUTH: v.optional(v.picklist(["on", "off"], "PASSWORD_AUTH must be on or off")),
+  CLIENT_IP_HEADER: v.optional(
+    v.pipe(
+      v.string(),
+      v.trim(),
+      v.toLowerCase(),
+      v.check(
+        (value) => value === "none" || /^[a-z0-9-]+$/.test(value),
+        "CLIENT_IP_HEADER must be a header name or none",
+      ),
+    ),
+    DEFAULT_CLIENT_IP_HEADER,
+  ),
   NODE_ENV: v.optional(v.string()),
 };
 
@@ -100,7 +113,13 @@ export interface WorkerConfig extends DatabaseConfig {
 }
 
 export interface Config extends WorkerConfig {
-  auth: { secret: string; origin: string; passkeyRpId: string; passwordAuth: boolean };
+  auth: {
+    secret: string;
+    origin: string;
+    passkeyRpId: string;
+    passwordAuth: boolean;
+    clientIpHeader: string;
+  };
   uploadMaxBytes: number;
   bodySizeLimit: number;
 }
@@ -183,6 +202,7 @@ export function parseConfig(
       origin: e.ORIGIN,
       passkeyRpId: e.PASSKEY_RP_ID,
       passwordAuth: (e.PASSWORD_AUTH ?? (e.NODE_ENV === "production" ? "off" : "on")) === "on",
+      clientIpHeader: e.CLIENT_IP_HEADER,
     },
     uploadMaxBytes: e.UPLOAD_MAX_BYTES,
     bodySizeLimit: e.BODY_SIZE_LIMIT,

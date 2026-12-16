@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6b98cfaa-33db-493f-9c0f-d70fdfb8a2d7",
+  "prevIds": [
+    "dcca9d08-eb96-4190-bdb3-ba94a6078b40",
+    "f7c1840b-cab7-47d9-8ea6-58e917d5e82f"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "deletedAt"
+      ],
+      "writes": [
+        "s|col|public.items.deletedAt",
+        "n|col|public.items.deletedAt",
+        "e|col|public.items.deletedAt"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "deletedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

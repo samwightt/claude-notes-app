@@ -11,10 +11,12 @@ import {
   HASH_TASK,
   OCR_TASK,
   PURGE_INVITES_TASK,
+  PURGE_TRASH_TASK,
   repairThumbnail,
   SWEEP_TASK,
   THUMBNAIL_TASK,
 } from "./queue";
+import { purgeTrash } from "./purge-trash";
 import { sweepMissingThumbnails } from "./sweep";
 
 const thumbnailPayload = v.object({ itemId: v.string(), userId: v.string() });
@@ -50,6 +52,10 @@ export const taskList: TaskList = {
   [PURGE_INVITES_TASK]: async () => {
     const removed = await purgeInvites(db);
     if (removed > 0) console.log(`Purged ${removed} old invites`);
+  },
+  [PURGE_TRASH_TASK]: async () => {
+    const removed = await purgeTrash({ db, storage: getStorage() });
+    if (removed > 0) console.log(`Purged ${removed} expired trashed images`);
   },
   [HASH_TASK]: async (payload) => {
     const parsed = v.safeParse(thumbnailPayload, payload);
