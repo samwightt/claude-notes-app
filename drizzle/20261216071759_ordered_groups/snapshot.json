@@ -1,0 +1,213 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e165817b-3290-4568-9fea-17bca812551c",
+  "prevIds": ["2a53cb1d-98db-4736-b19a-f0293c9707e2"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "items", "groupId"],
+      "writes": [
+        "s|col|public.items.groupId",
+        "n|col|public.items.groupId",
+        "e|col|public.items.groupId"
+      ],
+      "reads": ["n|tbl|public.items", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "items", "position"],
+      "writes": [
+        "s|col|public.items.position",
+        "n|col|public.items.position",
+        "e|col|public.items.position"
+      ],
+      "reads": ["n|tbl|public.items", "n|sch|public"]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": ["table", "public", "items"],
+      "writes": [
+        "s|uq|public.items.items_group_position_unique",
+        "n|uq|public.items.items_group_position_unique",
+        "e|uq|public.items.items_group_position_unique",
+        "n|con|public.items.items_group_position_unique",
+        "n|rel|public.items_group_position_unique"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.groupId",
+        "n|col|public.items.position"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "items", "items_group_id_idx"],
+      "writes": [
+        "s|idx|public.items_group_id_idx",
+        "n|idx|public.items_group_id_idx",
+        "e|idx|public.items_group_id_idx",
+        "n|rel|public.items_group_id_idx"
+      ],
+      "reads": ["n|tbl|public.items", "n|sch|public", "n|col|public.items.groupId"]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "items"],
+      "writes": [
+        "s|fk|public.items.items_groupId_items_id_fkey",
+        "n|fk|public.items.items_groupId_items_id_fkey",
+        "e|fk|public.items.items_groupId_items_id_fkey",
+        "n|con|public.items.items_groupId_items_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.groupId",
+        "n|col|public.items.id",
+        "e|uniqueness|public.items.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "items"],
+      "writes": [
+        "s|ck|public.items.items_group_position_paired",
+        "n|ck|public.items.items_group_position_paired",
+        "e|ck|public.items.items_group_position_paired",
+        "n|con|public.items.items_group_position_paired"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.groupId",
+        "n|col|public.items.position"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "items"],
+      "writes": [
+        "s|ck|public.items.items_group_members_are_images",
+        "n|ck|public.items.items_group_members_are_images",
+        "e|ck|public.items.items_group_members_are_images",
+        "n|con|public.items.items_group_members_are_images"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.groupId",
+        "n|col|public.items.kind"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "groupId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "position",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_group_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "groupId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_groupId_items_id_fkey",
+        "nameExplicit": false,
+        "columns": ["groupId"],
+        "schemaTo": "public",
+        "tableTo": "items",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_group_position_unique",
+        "nameExplicit": true,
+        "columns": ["groupId", "position"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_group_position_paired",
+        "value": "(\"groupId\" is null) = (\"position\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_group_members_are_images",
+        "value": "\"groupId\" is null or \"kind\" = 'image'",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
