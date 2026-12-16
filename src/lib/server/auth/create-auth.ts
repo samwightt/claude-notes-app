@@ -5,8 +5,8 @@ import * as schema from "../db/schema";
 import { passkeyOptions } from "../passkey-config";
 import { completeRegistration, resolveNewUser } from "./registration";
 
-const inviteModel = {
-  id: "invite",
+const authModels = {
+  id: "magpie-models",
   schema: {
     invite: {
       fields: {
@@ -16,6 +16,12 @@ const inviteModel = {
         expiresAt: { type: "date", required: true },
         usedAt: { type: "date", required: false },
         usedBy: { type: "string", required: false },
+      },
+    },
+    appSetup: {
+      fields: {
+        firstUserId: { type: "string", required: false },
+        claimedAt: { type: "date", required: true },
       },
     },
   },
@@ -60,7 +66,7 @@ export function createAuth({ db, baseURL, secret, rpID = "localhost", plugins = 
           afterVerification: ({ ctx, user, context }) => afterRegistration(ctx, user, context),
         },
       }),
-      inviteModel,
+      authModels,
       ...plugins,
     ],
   });

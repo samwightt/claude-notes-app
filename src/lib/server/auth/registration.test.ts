@@ -174,26 +174,36 @@ describe("abandoned registrations", () => {
 });
 
 describe("concurrent first registrations", () => {
-  it("records a single-use claim so a second first-user insert violates uniqueness", async () => {
+  it("records the first user in app_setup, not as an invite", async () => {
     const { adapter } = await setup();
     const a = await register(adapter, "A");
-    const claims = await adapter.findMany<{ tokenHash: string; createdBy: string }>({
-      model: "invite",
-    });
-    expect(claims).toEqual([expect.objectContaining({ tokenHash: "first-user", createdBy: a.id })]);
+    expect(await adapter.findMany({ model: "invite" })).toEqual([]);
+    expect(await adapter.findMany({ model: "appSetup" })).toEqual([
+      expect.objectContaining({ id: "1", firstUserId: a.id }),
+    ]);
+  });
+
+  it("rejects a second first-user claim", async () => {
+    const { adapter } = await setup();
+    const a = await register(adapter, "A");
     await expect(
       adapter.create({
-        model: "invite",
-        data: {
-          id: crypto.randomUUID(),
-          tokenHash: "first-user",
-          createdBy: a.id,
-          createdAt: new Date(),
-          expiresAt: new Date(),
-        },
+        model: "appSetup",
+        data: { id: 1, firstUserId: a.id, claimedAt: new Date() },
         forceAllowId: true,
       }),
     ).rejects.toBeInstanceOf(Error);
+  });
+
+  it("reopens signup for a new first user once every user is deleted", async () => {
+    const { adapter } = await setup();
+    const a = await register(adapter, "A");
+    await adapter.delete({ model: "user", where: [{ field: "id", value: a.id }] });
+    expect(await isSignupOpen(adapter)).toBe(true);
+    const b = await register(adapter, "B");
+    expect(await adapter.findMany({ model: "appSetup" })).toEqual([
+      expect.objectContaining({ id: "1", firstUserId: b.id }),
+    ]);
   });
 });
 
