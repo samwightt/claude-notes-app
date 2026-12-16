@@ -188,7 +188,9 @@
         <div class="notice error" role="alert">
           <strong>Could not fetch this page.</strong>
           {#if link.fetchError}<span>{link.fetchError}</span>{/if}
-          <button type="button" onclick={refetch} disabled={refetching}>Refetch</button>
+          <button type="button" onclick={refetch} disabled={refetching} aria-busy={refetching}
+            >Refetch</button
+          >
         </div>
       {/if}
       <form onsubmit={save}>
@@ -234,7 +236,7 @@
             class="secondary"
             onclick={refetch}
             disabled={pending || refetching}
-            aria-busy={pending || refetching}>Refetch</button
+            aria-busy={refetching}>Refetch</button
           >
         {/if}
       </div>
