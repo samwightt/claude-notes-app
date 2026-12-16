@@ -131,6 +131,22 @@ describe("image detail page", () => {
     press("l");
     expect(mocks.goto).not.toHaveBeenCalled();
     await expect.element(page.getByRole("link", { name: "← Newer" })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "← Newer" })).toBeDisabled();
+    await expect.element(page.getByRole("button", { name: "Older →" })).toBeDisabled();
+  });
+
+  it("renders the navigation as secondary buttons with shortcut titles", async () => {
+    render(Page, { data: data() });
+    for (const [name, title] of [
+      ["← Newer", "Newer image (← or h)"],
+      ["Board", "Back to the board (Esc)"],
+      ["Older →", "Older image (→ or l)"],
+    ]) {
+      const link = page.getByRole("link", { name });
+      await expect.element(link).toHaveClass("button");
+      await expect.element(link).toHaveClass("secondary");
+      await expect.element(link).toHaveAttribute("title", title);
+    }
   });
 
   it("moves the image to the trash from the button and returns to the board", async () => {
