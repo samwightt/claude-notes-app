@@ -1,6 +1,7 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Database } from "../db/types";
 import { items } from "../db/schema";
+import { library } from "../library";
 
 export type FailureKind = "thumbnail" | "ocr";
 
@@ -22,8 +23,8 @@ interface ItemRef {
   userId: string;
 }
 
-function ownerOf({ id, userId }: ItemRef) {
-  return and(eq(items.id, id), eq(items.userId, userId));
+function ownerOf(db: Database, { id, userId }: ItemRef) {
+  return library(db, userId).items.owned(eq(items.id, id));
 }
 
 export async function recordFailure(
@@ -37,7 +38,7 @@ export async function recordFailure(
     kind === "thumbnail"
       ? { thumbnailError: reason, thumbnailErrorAt: now }
       : { ocrError: reason, ocrErrorAt: now };
-  await db.update(items).set(values).where(ownerOf(item));
+  await db.update(items).set(values).where(ownerOf(db, item));
 }
 
 export function clearedFailure(kind: FailureKind) {
@@ -47,12 +48,12 @@ export function clearedFailure(kind: FailureKind) {
 }
 
 export async function clearFailure(db: Database, kind: FailureKind, item: ItemRef) {
-  await db.update(items).set(clearedFailure(kind)).where(ownerOf(item));
+  await db.update(items).set(clearedFailure(kind)).where(ownerOf(db, item));
 }
 
 export async function countRepair(db: Database, kind: FailureKind, item: ItemRef, by = 1) {
   const { repairs } = failureColumns[kind];
   const count = sql`${repairs} + ${by}`;
   const values = kind === "thumbnail" ? { thumbnailRepairs: count } : { ocrRepairs: count };
-  await db.update(items).set(values).where(ownerOf(item));
+  await db.update(items).set(values).where(ownerOf(db, item));
 }
