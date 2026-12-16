@@ -1,0 +1,85 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "be288a30-fb63-4da0-b81b-3a4f3271dacd",
+  "prevIds": [
+    "3ee27c77-aebd-4e88-99b6-1f2043931bdc",
+    "44468db3-6646-4fea-8513-588e4d15d6d3",
+    "2199cae7-3f4e-428e-aa2d-ce40f76eb2b3"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "importSource"
+      ],
+      "writes": [
+        "s|col|public.items.importSource",
+        "n|col|public.items.importSource",
+        "e|col|public.items.importSource"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "items"
+      ],
+      "writes": [
+        "s|uq|public.items.items_user_import_source_unique",
+        "n|uq|public.items.items_user_import_source_unique",
+        "e|uq|public.items.items_user_import_source_unique",
+        "n|con|public.items.items_user_import_source_unique",
+        "n|rel|public.items_user_import_source_unique"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.userId",
+        "n|col|public.items.importSource"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "importSource",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_user_import_source_unique",
+        "nameExplicit": true,
+        "columns": [
+          "userId",
+          "importSource"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}
