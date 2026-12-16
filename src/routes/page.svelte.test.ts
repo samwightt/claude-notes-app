@@ -30,7 +30,7 @@ describe("library page", () => {
     render(Page, {
       data: {
         items: [
-          { id: "n", kind: "note", name: "Memo", excerpt: "Memo" },
+          { id: "n", kind: "note", name: "Memo", excerpt: "" },
           { id: "i", kind: "image", name: "a.png" },
         ],
         counts: { images: 1, notes: 1 },
@@ -40,7 +40,7 @@ describe("library page", () => {
       },
     } as never);
     await expect.element(page.getByText("2 items")).toBeVisible();
-    await expect.element(page.getByRole("link", { name: "Memo" })).toBeVisible();
+    await expect.element(page.getByRole("link", { name: "Note: Memo" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "New note" })).toBeVisible();
   });
 

@@ -66,7 +66,11 @@ describe("/ load", () => {
   it("shows the remainder on page 2", async () => {
     const data = await run("alice", "?page=2");
     expect(data.items.map((item) => item.name)).toEqual(["a0.png", "hi there"]);
-    expect(data.items[1]).toMatchObject({ kind: "note", excerpt: "hi there\nsecond line" });
+    expect(data.items[1]).toMatchObject({
+      kind: "note",
+      name: "hi there",
+      excerpt: "second line",
+    });
   });
 
   it("treats junk page numbers as page 1", async () => {

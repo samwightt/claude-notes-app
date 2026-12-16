@@ -193,6 +193,7 @@
           aria-label={linkLabel(item)}
           onfocus={() => (selected = index)}
         >
+          <span class="kind" aria-hidden="true">Link</span>
           <LinkTile {item} />
         </a>
         <a
@@ -208,11 +209,13 @@
           data-tile
           href={`/items/${item.id}`}
           class:note={item.kind === "note"}
-          aria-label={item.kind === "note" ? undefined : (item.name ?? "Image")}
+          aria-label={item.kind === "note" ? `Note: ${item.name}` : (item.name ?? "Image")}
           onfocus={() => (selected = index)}
         >
           {#if item.kind === "note"}
-            <span class="excerpt">{item.excerpt}</span>
+            <span class="kind" aria-hidden="true">Note</span>
+            <span class="note-title">{item.name}</span>
+            {#if item.excerpt}<span class="excerpt">{item.excerpt}</span>{/if}
           {:else}
             <Thumbnail id={item.id} retry={items} failed={item.thumbnailFailed ?? false} />
           {/if}
@@ -275,35 +278,70 @@
 
   a.note {
     position: relative;
-    padding: var(--space-2);
     background: var(--gradient-bar);
     color: var(--color-text);
     text-decoration: none;
   }
 
   a.link {
+    position: relative;
     display: flex;
     flex-direction: column;
     color: var(--color-text);
     text-decoration: none;
   }
 
-  a.note::after {
-    content: "";
+  .kind {
     position: absolute;
-    inset: auto 0 0;
-    height: var(--space-4);
-    background: linear-gradient(transparent, var(--color-surface-raised));
+    top: var(--space-1);
+    left: var(--space-1);
+    z-index: 1;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+    text-transform: uppercase;
+    opacity: 0.85;
     pointer-events: none;
   }
 
-  .excerpt {
+  a.note {
+    box-sizing: border-box;
+    container-type: size;
+    padding: var(--space-4) var(--space-2) var(--space-2);
+  }
+
+  .note-title {
     display: block;
+    margin-bottom: var(--space-1);
     overflow: hidden;
+    font-size: var(--font-size);
+    font-weight: bold;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .excerpt {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--color-text-muted);
     font-size: var(--font-size-small);
     line-height: 1.35;
-    white-space: pre-wrap;
     overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    -webkit-box-orient: vertical;
+    line-clamp: 5;
+    -webkit-line-clamp: 5;
+  }
+
+  @container (min-height: 180px) {
+    .excerpt {
+      line-clamp: 10;
+      -webkit-line-clamp: 10;
+    }
   }
 
   a:hover {
