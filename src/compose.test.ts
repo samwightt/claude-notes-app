@@ -50,4 +50,22 @@ describe('compose.yaml', () => {
 			expect(envExample).toMatch(new RegExp(`^${name}=.+`, 'm'));
 		}
 	});
+
+	it('escapes runtime variables in the db healthcheck', () => {
+		expect(compose.services.db.healthcheck?.test.join(' ')).toContain('$${POSTGRES_USER}');
+	});
+
+	it('keeps DATABASE_URL consistent with the Postgres variables', () => {
+		const env = (name: string) => envExample.match(new RegExp(`^${name}=(.*)$`, 'm'))?.[1];
+		const url = new URL(env('DATABASE_URL') ?? '');
+		expect(url.username).toBe(env('POSTGRES_USER'));
+		expect(url.password).toBe(env('POSTGRES_PASSWORD'));
+		expect(url.pathname).toBe(`/${env('POSTGRES_DB')}`);
+		expect(compose.services.db.ports).toContain(`127.0.0.1:${url.port}:5432`);
+	});
+
+	it('keeps S3_ENDPOINT on the published storage port', () => {
+		const endpoint = new URL(envExample.match(/^S3_ENDPOINT=(.*)$/m)?.[1] ?? '');
+		expect(compose.services.storage.ports).toContain(`127.0.0.1:${endpoint.port}:9000`);
+	});
 });

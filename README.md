@@ -20,9 +20,9 @@ Needs `BETTER_AUTH_SECRET`, `ORIGIN` and `PASSKEY_RP_ID` (see `.env.example`); f
 
 ## Services
 
-`compose.yaml` runs Postgres and RustFS. Ports are published on `127.0.0.1` only, credentials come from `.env` (compose refuses to start if one is missing), and `mise run up` waits for both healthchecks. `DATABASE_URL` repeats the Postgres credentials, so change them in both places.
+`compose.yaml` runs Postgres and RustFS. Ports are published on `127.0.0.1` only, credentials come from `.env` (compose refuses to start if one is missing), and `mise run up` waits for both healthchecks. `DATABASE_URL` repeats the Postgres credentials, so change them in both places. Postgres only reads `POSTGRES_*` when it first creates the volume, so on an existing install change the password with `ALTER USER` or recreate the `pgdata` volume (which loses its data). The `.env.example` values are for local dev only; pick real secrets anywhere the machine is reachable.
 
-To bump a pinned image, edit the tag in `compose.yaml` (`postgres` to a new minor, `rustfs/rustfs` to a new release), run `mise run up` and `pnpm test`, and read the changelog first. A Postgres major upgrade needs a dump and restore, not just a tag change. The RustFS healthcheck uses `curl` inside the image, so recheck it when bumping.
+To bump a pinned image, edit the tag in `compose.yaml` (`postgres` to a new minor, `rustfs/rustfs` to a new release), run `mise run up` and `pnpm test`, and read the changelog first. A Postgres major upgrade needs a dump and restore, not just a tag change. The RustFS healthcheck tries `curl` then `wget` inside the image, so recheck it when bumping.
 
 ## Storage
 
