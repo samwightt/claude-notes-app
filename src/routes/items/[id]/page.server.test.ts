@@ -18,6 +18,7 @@ const run = (userId: string, id: string) =>
     olderId: string | null;
     strip: string[];
     boardPage: number;
+    position: { current: number; total: number };
   }>;
 
 const ids: string[] = [];
@@ -80,6 +81,12 @@ describe("/items/[id] load", () => {
     expect((await run("alice", ids[60])).boardPage).toBe(1);
     expect((await run("alice", ids[1])).boardPage).toBe(1);
     expect((await run("alice", ids[0])).boardPage).toBe(2);
+  });
+
+  it("reports the position among the user's board items, not other users'", async () => {
+    expect((await run("alice", ids[60])).position).toEqual({ current: 1, total: 62 });
+    expect((await run("alice", ids[0])).position).toEqual({ current: 61, total: 62 });
+    expect((await run("bob", bobImage)).position).toEqual({ current: 1, total: 1 });
   });
 
   it("loads a note with its whole text", async () => {

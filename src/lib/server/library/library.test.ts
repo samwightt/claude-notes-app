@@ -224,6 +224,7 @@ describe("library board with notes", () => {
       newerId: third.id,
       olderId: first.id,
       index: 1,
+      total: 3,
     });
   });
 
@@ -246,6 +247,7 @@ describe("library board with notes", () => {
       newerId: newest.id,
       olderId: oldest.id,
       index: 1,
+      total: 3,
     });
   });
 
@@ -259,6 +261,7 @@ describe("library board with notes", () => {
       newerId: newer.id,
       olderId: older.id,
       index: 1,
+      total: 3,
     });
   });
 
@@ -438,6 +441,7 @@ describe("library image neighbours", () => {
       newerId: third.id,
       olderId: first.id,
       index: 1,
+      total: 3,
     });
     expect(await alice.items.neighbours(third.id)).toMatchObject({ newerId: null, index: 0 });
     expect(await alice.items.neighbours(first.id)).toMatchObject({ olderId: null, index: 2 });
@@ -451,6 +455,7 @@ describe("library image neighbours", () => {
       newerId: null,
       olderId: null,
       index: 0,
+      total: 1,
     });
   });
 });
@@ -531,6 +536,7 @@ describe("library image neighbours with equal timestamps", () => {
         newerId: board[i - 1] ?? null,
         olderId: board[i + 1] ?? null,
         index: i,
+        total: 4,
       });
     }
   });

@@ -261,7 +261,13 @@ export function library(db: Executor, userId: string) {
           .select({ total: count() })
           .from(items)
           .where(and(boardCondition(), sql`${keyset} > ${anchor}`));
-        return { newerId: newer[0] ?? null, olderId: older[0] ?? null, index: ahead.total };
+        const [all] = await db.select({ total: count() }).from(items).where(boardCondition());
+        return {
+          newerId: newer[0] ?? null,
+          olderId: older[0] ?? null,
+          index: ahead.total,
+          total: all.total,
+        };
       },
       async imageStrip(id: string, radius = 5) {
         const images = and(eq(items.userId, userId), eq(items.kind, "image"), live);
