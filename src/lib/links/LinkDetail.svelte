@@ -6,6 +6,7 @@
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import DetailHeader from "#lib/detail/DetailHeader.svelte";
+  import TagEditor from "#lib/detail/TagEditor.svelte";
   import { pageHref } from "#lib/grid/pagination.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
   import { setTrashed } from "#lib/trash/client.js";
@@ -223,6 +224,7 @@
           </dd>
         {/if}
       </dl>
+      <TagEditor tags={data.tags} knownTags={data.knownTags} form={data.addTagForm} />
       <div class="actions">
         <a class="button" href={link.url} target="_blank" rel="noopener noreferrer"
           >Open link ↗</a

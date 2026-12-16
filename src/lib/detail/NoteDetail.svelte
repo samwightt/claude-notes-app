@@ -4,6 +4,8 @@
   import { onDestroy, tick, untrack } from "svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import DetailHeader from "./DetailHeader.svelte";
+  import TagEditor from "./TagEditor.svelte";
+  import type { TagData } from "./types.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
   import { createAutosave } from "#lib/notes/autosave.svelte.js";
@@ -19,7 +21,10 @@
     boardPage,
     newerId,
     olderId,
-  }: {
+    tags,
+    knownTags,
+    addTagForm,
+  }: TagData & {
     note: DetailNote;
     boardPage: number;
     newerId: string | null;
@@ -197,6 +202,9 @@
       </button>
     {/if}
   </article>
+  <div class="tags">
+    <TagEditor {tags} {knownTags} form={addTagForm} />
+  </div>
 </section>
 
 <style>
@@ -210,6 +218,11 @@
     max-width: 72ch;
     min-height: 40vh;
     padding: var(--space-3);
+  }
+
+  .tags {
+    max-width: 72ch;
+    padding: 0 var(--space-3) var(--space-3);
   }
 
   time {
