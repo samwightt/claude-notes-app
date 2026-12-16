@@ -4,6 +4,7 @@ import {
   count,
   desc,
   eq,
+  exists,
   gte,
   inArray,
   isNotNull,
@@ -61,6 +62,20 @@ function dateOrder({ field, sort }: DateFilter) {
 export function library(db: Database, userId: string) {
   if (!userId) throw new Error("A library needs a user id");
   const live = isNull(items.deletedAt);
+  const hasTag = (name: string) =>
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(itemTags)
+        .innerJoin(tags, eq(tags.id, itemTags.tagId))
+        .where(
+          and(
+            eq(itemTags.itemId, items.id),
+            eq(tags.userId, userId),
+            sql`lower(${tags.name}) = lower(${name})`,
+          ),
+        ),
+    );
   const touch = (id: string) =>
     db
       .update(items)
@@ -89,6 +104,14 @@ export function library(db: Database, userId: string) {
           .limit(1);
         return row ?? null;
       },
+      async findLive(ids: string[]) {
+        const valid = ids.filter((id) => v.is(uuid, id));
+        if (valid.length === 0) return [];
+        return db
+          .select()
+          .from(items)
+          .where(and(eq(items.userId, userId), live, inArray(items.id, valid)));
+      },
       list: () =>
         db
           .select()
@@ -113,7 +136,7 @@ export function library(db: Database, userId: string) {
             ),
           )
           .orderBy(desc(items.createdAt), desc(items.id)),
-      async countBoard(filter?: DateFilter) {
+      async countBoard(filter?: DateFilter, tag?: string | null) {
         const rows = await db
           .select({ kind: items.kind, total: count() })
           .from(items)
@@ -123,6 +146,7 @@ export function library(db: Database, userId: string) {
               boardKinds,
               live,
               ...(filter ? dateConditions(filter) : []),
+              ...(tag ? [hasTag(tag)] : []),
             ),
           )
           .groupBy(items.kind);
@@ -136,10 +160,12 @@ export function library(db: Database, userId: string) {
         limit,
         offset,
         filter,
+        tag,
       }: {
         limit: number;
         offset: number;
         filter?: DateFilter;
+        tag?: string | null;
       }) =>
         db
           .select()
@@ -150,6 +176,7 @@ export function library(db: Database, userId: string) {
               boardKinds,
               live,
               ...(filter ? dateConditions(filter) : []),
+              ...(tag ? [hasTag(tag)] : []),
             ),
           )
           .orderBy(...(filter ? dateOrder(filter) : [desc(items.createdAt), desc(items.id)]))
@@ -341,6 +368,17 @@ export function library(db: Database, userId: string) {
           .values({ ...values, userId })
           .returning();
         return row;
+      },
+      async listWithCounts() {
+        const liveBoardItem = and(eq(items.userId, userId), live, boardKinds);
+        return db
+          .select({ id: tags.id, name: tags.name, count: count(items.id) })
+          .from(tags)
+          .leftJoin(itemTags, eq(itemTags.tagId, tags.id))
+          .leftJoin(items, and(eq(items.id, itemTags.itemId), liveBoardItem))
+          .where(eq(tags.userId, userId))
+          .groupBy(tags.id, tags.name)
+          .orderBy(sql`lower(${tags.name})`);
       },
       async forItem(itemId: string) {
         if (!isUuid(itemId)) return [];

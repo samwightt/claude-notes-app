@@ -109,6 +109,17 @@ describe("POST /items/:id/refetch", () => {
   });
 });
 
+describe("POST /items/:id/refetch for non-links", () => {
+  it("answers 404 for a note and enqueues nothing", async () => {
+    const [note] = await db
+      .insert(items)
+      .values({ userId: "alice", kind: "note", body: "x" })
+      .returning();
+    await expect(post({ id: "alice" }, note.id)).rejects.toMatchObject({ status: 404 });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+});
+
 describe("/items/:id load for links", () => {
   it("returns the link with its neighbours for the owner only", async () => {
     const data = (await load({
