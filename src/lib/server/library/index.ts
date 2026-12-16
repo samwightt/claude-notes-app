@@ -89,6 +89,14 @@ export function library(db: Database, userId: string) {
           .limit(1);
         return row ?? null;
       },
+      async findLive(ids: string[]) {
+        const valid = ids.filter((id) => v.is(uuid, id));
+        if (valid.length === 0) return [];
+        return db
+          .select()
+          .from(items)
+          .where(and(eq(items.userId, userId), live, inArray(items.id, valid)));
+      },
       list: () =>
         db
           .select()

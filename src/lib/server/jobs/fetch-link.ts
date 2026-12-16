@@ -106,7 +106,7 @@ export async function requestRefetch(
 ) {
   const owned = library(db, userId);
   const item = await owned.items.find(itemId);
-  if (!item || item.kind !== "link") return false;
+  if (!item || item.kind !== "link" || item.deletedAt) return false;
   await db
     .update(items)
     .set({ fetchStatus: "pending", fetchError: null })

@@ -106,6 +106,20 @@ describe("listFailures", () => {
     expect(failures.find((f) => f.kind === "thumbnail")?.name).toBe("photo.png");
   });
 
+  it("skips exhausted hash jobs for trashed items and other users' items", async () => {
+    const { db, image } = await setup();
+    const trashed = await image("u1", { deletedAt: new Date() });
+    const theirs = await image("u2");
+    for (const [item, userId] of [
+      [trashed, "u1"],
+      [theirs, "u1"],
+    ] as const) {
+      await addTestJob(db, HASH_TASK, { itemId: item.id, userId }, { maxAttempts: 1 });
+      await setTestJob(db, `${HASH_TASK}:${item.id}`, { attempts: 1, lastError: "dead" });
+    }
+    expect(await listFailures(db, "u1")).toEqual([]);
+  });
+
   it("hides other users' failures and trashed items", async () => {
     const { db, image } = await setup();
     await image("u2", { thumbnailError: "theirs" });
