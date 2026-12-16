@@ -79,30 +79,30 @@
     color: var(--color-text-muted);
   }
 
-  .body :global(input:not([type="checkbox"])) {
+  .panel-body :global(input:not([type="checkbox"])) {
     display: block;
     width: 100%;
     box-sizing: border-box;
     margin-top: var(--space-1);
   }
 
-  .body :global(label) {
+  .panel-body :global(label) {
     display: block;
     margin-bottom: var(--space-2);
   }
 
-  .body :global(hr) {
+  .panel-body :global(hr) {
     border: 0;
     border-top: 1px solid var(--color-border);
     margin: var(--space-3) 0;
   }
 
-  .body :global(.error) {
+  .panel-body :global(.error) {
     margin: var(--space-1) 0 var(--space-2);
     color: var(--color-error);
   }
 
-  .body :global(button) {
+  .panel-body :global(button) {
     display: block;
     width: 100%;
   }
