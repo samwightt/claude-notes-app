@@ -184,6 +184,22 @@ export const invite = pgTable("invite", {
   revokedAt: timestamp({ withTimezone: true }),
 });
 
+export const deviceLinks = pgTable(
+  "device_links",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    tokenHash: text().notNull().unique(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    usedAt: timestamp({ withTimezone: true }),
+    revokedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("device_links_user_id_idx").on(t.userId)],
+);
+
 export const userSettings = pgTable("user_settings", {
   userId: text()
     .primaryKey()
@@ -191,6 +207,9 @@ export const userSettings = pgTable("user_settings", {
   theme: text({ enum: ["device", "light", "dark"] })
     .notNull()
     .default("device"),
+  boardView: text({ enum: ["grid", "table"] })
+    .notNull()
+    .default("grid"),
   density: text({ enum: ["compact", "comfortable", "large"] })
     .notNull()
     .default("comfortable"),
@@ -232,7 +251,7 @@ export const signInEvent = pgTable(
     userId: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    method: text({ enum: ["passkey", "password"] }).notNull(),
+    method: text({ enum: ["passkey", "password", "link"] }).notNull(),
     success: boolean().notNull(),
     device: text().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

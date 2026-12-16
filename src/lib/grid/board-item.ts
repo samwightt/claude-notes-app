@@ -11,22 +11,32 @@ export type BoardItem =
       count: number;
       coverId: string | null;
       thumbnailFailed?: boolean;
+      createdAt?: string;
     }
-  | { id: string; kind: "image"; name: string | null; thumbnailFailed?: boolean }
-  | { id: string; kind: "note"; name: string; excerpt: string }
-  | ({ kind: "link" } & LinkTileItem);
+  | {
+      id: string;
+      kind: "image";
+      name: string | null;
+      thumbnailFailed?: boolean;
+      createdAt?: string;
+    }
+  | { id: string; kind: "note"; name: string; excerpt: string; createdAt?: string }
+  | ({ kind: "link"; createdAt?: string } & LinkTileItem);
 
 export type BoardRow = LinkTileRow & {
   kind: string;
   body: string | null;
   originalName: string | null;
   thumbnailError: string | null;
+  createdAt?: Date;
 };
 
 export function toBoardItem(row: BoardRow, group?: GroupCell): BoardItem {
+  const createdAt = row.createdAt?.toISOString();
   if (row.kind === "set") {
     return {
       id: row.id,
+      createdAt,
       kind: "set",
       name: row.title ?? "Group",
       count: group?.count ?? 0,
@@ -37,14 +47,16 @@ export function toBoardItem(row: BoardRow, group?: GroupCell): BoardItem {
   if (row.kind === "note") {
     return {
       id: row.id,
+      createdAt,
       kind: "note",
       name: row.title ?? noteName(row.body),
       excerpt: noteExcerpt(row.title ? row.body : noteRest(row.body)),
     };
   }
-  if (row.kind === "link") return { kind: "link", ...toLinkTile(row) };
+  if (row.kind === "link") return { kind: "link", createdAt, ...toLinkTile(row) };
   return {
     id: row.id,
+    createdAt,
     kind: "image",
     name: row.title ?? row.originalName,
     thumbnailFailed: !!row.thumbnailError,

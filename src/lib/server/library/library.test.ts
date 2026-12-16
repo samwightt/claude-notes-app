@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
 import { items, tagAliases, tags } from "../db/schema";
 import { eq, sql } from "drizzle-orm";
-import { isTrashableKind, library } from ".";
+import { isLibraryKind, library } from ".";
 
 async function setup() {
   const db = await createTestDb();
@@ -135,6 +135,28 @@ describe("library settings", () => {
     await bob.settings.setTheme("light");
     expect(await alice.settings.getTheme()).toBe("dark");
     expect(await bob.settings.getTheme()).toBe("light");
+  });
+});
+
+describe("library board view setting", () => {
+  it("defaults to grid and stores the view per user without touching the theme", async () => {
+    const { alice, bob } = await setup();
+    expect(await alice.settings.getBoardView()).toBe("grid");
+    await alice.settings.setTheme("dark");
+    await alice.settings.setBoardView("table");
+    await bob.settings.setBoardView("grid");
+    expect(await alice.settings.getBoardView()).toBe("table");
+    expect(await alice.settings.getTheme()).toBe("dark");
+    expect(await bob.settings.getBoardView()).toBe("grid");
+    await alice.settings.setBoardView("grid");
+    expect(await alice.settings.getBoardView()).toBe("grid");
+  });
+
+  it("keeps the board view when the theme changes", async () => {
+    const { alice } = await setup();
+    await alice.settings.setBoardView("table");
+    await alice.settings.setTheme("light");
+    expect(await alice.settings.getBoardView()).toBe("table");
   });
 });
 
@@ -286,8 +308,8 @@ describe("library board with notes", () => {
     expect(await bob.items.restore(set.id)).toBe(false);
     expect(await alice.items.listTrashed()).toEqual([]);
     expect(await alice.items.purgeTrashedBefore(new Date(Date.now() + 1000))).toEqual([]);
-    expect(isTrashableKind("link")).toBe(true);
-    expect(isTrashableKind("set")).toBe(false);
+    expect(isLibraryKind("link")).toBe(true);
+    expect(isLibraryKind("set")).toBe(false);
   });
 
   it("trashes and restores a note like an image", async () => {
@@ -563,6 +585,41 @@ describe("library image neighbours with equal timestamps", () => {
     await alice.items.trash(mine.id);
     expect(await links(alice)).toHaveLength(1);
     expect(await bob.items.findLinksByUrl("https://example.com/b")).toEqual([]);
+  });
+});
+
+describe("library image text edits", () => {
+  it("makes edited text searchable until the image is trashed", async () => {
+    const { alice } = await setup();
+    const image = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.items.updateImageText(image.id, { title: "Lighthouse", body: "Stormy harbour" });
+    const found = async (q: string) =>
+      (await alice.items.search(q, { limit: 10, offset: 0 })).items.map((i) => i.id);
+    expect(await found("lighthouse")).toEqual([image.id]);
+    expect(await found("harbour")).toEqual([image.id]);
+    await alice.items.trash(image.id);
+    expect(await found("lighthouse")).toEqual([]);
+  });
+
+  it("stores the title and description of an owned live image", async () => {
+    const { alice, bob } = await setup();
+    const image = await alice.items.insert({ kind: "image", ...imageFile() });
+    expect(await alice.items.updateImageText(image.id, { title: "T", body: "D" })).toBe(true);
+    expect(await alice.items.find(image.id)).toMatchObject({ title: "T", body: "D" });
+    expect(await alice.items.updateImageText(image.id, { title: null, body: null })).toBe(true);
+    expect(await alice.items.find(image.id)).toMatchObject({ title: null, body: null });
+    expect(await bob.items.updateImageText(image.id, { title: "X", body: "Y" })).toBe(false);
+    expect(await alice.items.find(image.id)).toMatchObject({ title: null });
+  });
+
+  it("refuses notes, trashed images and malformed ids", async () => {
+    const { alice } = await setup();
+    const note = await alice.items.insert({ kind: "note", body: "n" });
+    const image = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.items.trash(image.id);
+    expect(await alice.items.updateImageText(note.id, { title: "x", body: null })).toBe(false);
+    expect(await alice.items.updateImageText(image.id, { title: "x", body: null })).toBe(false);
+    expect(await alice.items.updateImageText("nope", { title: "x", body: null })).toBe(false);
   });
 });
 

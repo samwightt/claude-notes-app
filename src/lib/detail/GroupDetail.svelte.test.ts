@@ -29,6 +29,7 @@ vi.mock("./group-edit.js", async (importOriginal) => ({
 const item = (id: string): DetailItem => ({
   id,
   title: null,
+  description: null,
   originalName: `${id}.png`,
   mimeType: "image/png",
   sizeBytes: 1024,
@@ -72,7 +73,7 @@ describe("group detail", () => {
   it("shows the current image, the position, the group text and the image metadata", async () => {
     render(GroupDetail, { data: data(2) });
     await expect.element(page.getByRole("heading", { name: "Comic", exact: true })).toBeVisible();
-    await expect.element(page.getByText("2 / 3")).toBeVisible();
+    await expect.element(page.getByText("2 of 3")).toBeVisible();
     await expect
       .element(page.getByRole("img", { name: "b.png" }))
       .toHaveAttribute("src", "/items/b/display");
@@ -87,16 +88,24 @@ describe("group detail", () => {
       .toHaveAttribute("href", "/items/g1?n=3");
   });
 
-  it("steps with the buttons and stops at the ends", async () => {
-    render(GroupDetail, { data: data(1) });
+  it("links Previous and Next to the neighbouring positions and disables them at the ends", async () => {
+    const shown = await render(GroupDetail, { data: data(1) });
     await expect.element(page.getByRole("button", { name: "← Previous" })).toBeDisabled();
-    await page.getByRole("button", { name: "Next →" }).click();
-    expect(mocks.goto).toHaveBeenCalledWith("/items/g1?n=2", { reset: false });
-  });
-
-  it("disables Next on the last image", async () => {
+    await expect
+      .element(page.getByRole("link", { name: "Next →" }))
+      .toHaveAttribute("href", "/items/g1?n=2");
+    shown.unmount();
     render(GroupDetail, { data: data(3) });
     await expect.element(page.getByRole("button", { name: "Next →" })).toBeDisabled();
+    await expect
+      .element(page.getByRole("link", { name: "← Previous" }))
+      .toHaveAttribute("href", "/items/g1?n=2");
+  });
+
+  it("goes back to the board with Escape", async () => {
+    render(GroupDetail, { data: data(2) });
+    press("Escape");
+    expect(mocks.goto).toHaveBeenCalledWith("/");
   });
 
   it("steps with arrow and vim keys", async () => {
@@ -126,7 +135,7 @@ describe("group detail", () => {
   it("says when the group is empty", async () => {
     render(GroupDetail, { data: data(1, { memberIds: [], item: null }) });
     await expect.element(page.getByText("This group has no images yet.")).toBeVisible();
-    await expect.element(page.getByText("0 / 0")).toBeVisible();
+    await expect.element(page.getByText(/ of /)).not.toBeInTheDocument();
   });
 
   describe("editing", () => {

@@ -5,9 +5,11 @@
   import type { DetailData } from "./types.js";
   import Filmstrip from "./Filmstrip.svelte";
   import ImageMetadata from "./ImageMetadata.svelte";
+  import ImageText from "./ImageText.svelte";
   import ItemHistory from "./ItemHistory.svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
+  import { useDetailBack } from "./use-detail-back.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
   import { setTrashed } from "#lib/trash/client.js";
 
@@ -20,6 +22,8 @@
   async function moveToTrash() {
     if (await setTrashed(item.id, true)) await goto(boardHref);
   }
+
+  useDetailBack(() => boardHref);
 
   useActions(() => [
     {
@@ -41,12 +45,6 @@
       keys: arrowAndVim.right,
       run: () => void goto(`/items/${data.olderId}`),
       enabled: () => data.olderId !== null,
-    },
-    {
-      id: "detail.back",
-      label: "Back to the board",
-      keys: ["Escape"],
-      run: () => void goto(boardHref),
     },
   ]);
 </script>
@@ -71,6 +69,7 @@
       <Filmstrip ids={data.strip} currentId={item.id} />
     </div>
     <aside aria-label="Image details">
+      <ImageText id={item.id} title={item.title} description={item.description} />
       <ImageMetadata {item} />
       <ItemHistory events={data.events} />
       <TagEditor tags={data.tags} knownTags={data.knownTags} form={data.addTagForm} />

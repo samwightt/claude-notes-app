@@ -13,6 +13,11 @@
   import AddLink from "#lib/links/AddLink.svelte";
   import { untrack } from "svelte";
   import { goto, invalidateAll } from "$app/navigation";
+  import ViewSwitch from "#lib/grid/ViewSwitch.svelte";
+  import { nextBoardView, type BoardView } from "#lib/grid/board-view.js";
+  import { saveBoardView } from "#lib/grid/view-client.js";
+  import { useActions } from "#lib/actions/use-actions.svelte.js";
+  import { toasts } from "#lib/toast/toasts.svelte.js";
 
   let { data } = $props();
   let uploader = $state<ReturnType<typeof Uploader>>();
@@ -25,6 +30,32 @@
     serverDensity = next;
     density = next;
   });
+  let chosen = $state<BoardView | null>(null);
+  const view = $derived(chosen ?? data.boardView);
+
+  $effect.pre(() => {
+    void data.boardView;
+    chosen = null;
+  });
+
+  async function setView(next: BoardView) {
+    const previous = view;
+    chosen = next;
+    if (!(await saveBoardView(next))) {
+      if (chosen === next) chosen = previous;
+      toasts.error("Could not save the view");
+    }
+  }
+
+  useActions(() => [
+    {
+      id: "board.view.toggle",
+      label: "Switch between grid and table view",
+      keys: ["v"],
+      run: () => setView(nextBoardView(view)),
+      enabled: () => !empty,
+    },
+  ]);
   const ranged = $derived(hasDateRange(new URLSearchParams(data.query)));
   const filtered = $derived(ranged || !!data.tag || !!data.search);
   const empty = $derived(data.total === 0 && !filtered);
@@ -39,6 +70,10 @@
   );
 </script>
 
+{#snippet switcher()}
+  <ViewSwitch {view} onchange={setView} />
+{/snippet}
+
 <Uploader bind:this={uploader} bind:dragging overlay={!empty} />
 
 <section class="panel" data-wide data-density={density}>
@@ -49,6 +84,7 @@
         ? `${data.total} ${data.total === 1 ? "result" : "results"} for “${data.search}”`
         : rangeLabel(data.counts, data.page, PAGE_SIZE)}
     onupload={empty ? undefined : () => uploader?.choose()}
+    switcher={empty ? undefined : switcher}
     bind:density
   />
   <div class="actions">
@@ -69,6 +105,7 @@
       page={data.page}
       pages={data.pages}
       query={data.query}
+      {view}
       knownTags={data.suggestions}
     />
     <Pagination page={data.page} pages={data.pages} query={data.query} />

@@ -14,7 +14,8 @@ import { PAGE_SIZE, pageCount, pageHref, parsePage } from "../lib/grid/paginatio
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-  const { items, tags } = library(db, requireUser(locals.user).id);
+  const user = requireUser(locals.user);
+  const { items, tags, settings } = library(db, user.id);
   const requested = parsePage(url.searchParams.get("page"));
   const filter = parseDateFilter(url.searchParams);
   const requestedTag = parseTagFilter(url.searchParams);
@@ -41,6 +42,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     rows.filter((row) => row.kind === "set").map((row) => row.id),
   );
   return {
+    boardView: await settings.getBoardView(),
     tag,
     search: searching ? search : "",
     tags: await tags.listWithCounts(),

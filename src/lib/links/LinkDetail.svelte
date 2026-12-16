@@ -7,6 +7,7 @@
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import DetailHeader from "#lib/detail/DetailHeader.svelte";
   import TagEditor from "#lib/detail/TagEditor.svelte";
+  import { useDetailBack } from "#lib/detail/use-detail-back.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
   import { setTrashed } from "#lib/trash/client.js";
@@ -111,6 +112,8 @@
     if (dirty) toasts.error("Your unsaved edits to the link were discarded.");
   });
 
+  useDetailBack(() => boardHref);
+
   useActions(() => [
     { id: "link.open", label: "Open link in a new tab", keys: ["o"], run: openLink },
     { id: "link.copy", label: "Copy link address", keys: ["c"], run: () => void copyUrl() },
@@ -141,18 +144,12 @@
       run: () => void goto(`/items/${data.olderId}`),
       enabled: () => data.olderId !== null,
     },
-    {
-      id: "detail.back",
-      label: "Back to the board",
-      keys: ["Escape"],
-      run: () => void goto(boardHref),
-    },
   ]);
 </script>
 
 <svelte:head><title>{name}</title></svelte:head>
 
-<section class="panel">
+<section class="panel" data-wide>
   <DetailHeader
     {name}
     noun="item"
