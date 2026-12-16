@@ -53,3 +53,7 @@ To bump a pinned image, edit the tag in `compose.yaml` (`postgres` to a new mino
 ## Duplicates
 
 Every image gets a SHA-256 of the original at upload and a 64-bit difference hash (dHash) from the `hash-image` worker job. Duplicates are never blocked: `POST /api/upload` always creates the item and returns `{ id, exactDuplicates }`, the ids of earlier items with identical bytes. `GET /api/items/:id/duplicates` returns `{ exact, near }`, where near matches are within `DUPLICATE_MAX_DISTANCE` bits (default 6 of 64, integer 0 to 64), closest first. The worker queues hashing for any existing images that lack hashes each time it starts.
+
+## Invite tokens
+
+An invite link is `/setup?invite=<token>`. The token is a bearer secret, so after `/setup` loads the page keeps it in memory only and removes it from the address bar with `replaceState` (a reload shows the closed page; ask for a new link if needed). `/setup` is served with `Referrer-Policy: no-referrer`. The passkey plugin only reads its registration `context` from the query string of `GET /passkey/generate-register-options`, which ends up in access logs, so the token is not sent there: the client sends it in an `X-Magpie-Invite` header on the passkey requests and the server reads it from the header. The first `GET /setup?invite=...` request still carries the token in its URL, once; that is inherent to link-based invites. Fully avoiding it would need the token in the URL fragment.

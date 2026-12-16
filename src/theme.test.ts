@@ -4,37 +4,25 @@ import { describe, expect, it } from "vite-plus/test";
 
 const css = readFileSync("src/app.css", "utf8");
 
-const blockBody = (selector: string) => {
-  const start = css.indexOf(selector);
-  if (start < 0) throw new Error(`missing ${selector}`);
-  const open = css.indexOf("{", start);
-  let depth = 0;
-  for (let i = open; i < css.length; i++) {
-    if (css[i] === "{") depth++;
-    if (css[i] === "}" && --depth === 0) return css.slice(open + 1, i);
-  }
-  throw new Error("unbalanced");
-};
+const rootBody = css.slice(css.indexOf(":root {\n  --font-sans"));
+const declarations = Object.fromEntries(
+  [...rootBody.slice(0, rootBody.indexOf("\n}")).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [
+    m[1],
+    m[2].trim(),
+  ]),
+);
 
-const vars = (body: string) =>
-  Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+const pick = (value: string, side: 0 | 1) =>
+  value.replace(
+    /light-dark\(\s*([^,()]+(?:\([^)]*\))?)\s*,\s*([^()]+(?:\([^)]*\))?)\)/g,
+    (_, l, d) => (side === 0 ? l.trim() : d.trim()),
+  );
 
-const dark = vars(blockBody(":root {"));
-const light = vars(blockBody(':root[data-theme="light"]'));
-const auto = vars(blockBody(":root:not([data-theme"));
+const resolve = (side: 0 | 1) =>
+  Object.fromEntries(Object.entries(declarations).map(([k, v]) => [k, pick(v, side)]));
 
-const layout = new Set([
-  "--touch-target",
-  "--font-sans",
-  "--font-size",
-  "--font-size-large",
-  "--radius",
-]);
-const isLayout = (name: string) => layout.has(name) || name.startsWith("--space-");
-const themed = (v: Record<string, string>) =>
-  Object.keys(v)
-    .filter((n) => !isLayout(n))
-    .sort();
+const light = resolve(0);
+const dark = resolve(1);
 
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -50,21 +38,6 @@ const contrast = (a: string, b: string) => {
 const stops = (gradient: string) => gradient.match(/#[0-9a-f]{6}/gi) ?? [];
 
 describe("theme tokens", () => {
-  it("defines the same variable names in dark, light and auto-light", () => {
-    expect(themed(light)).toEqual(themed(dark));
-    expect(themed(auto)).toEqual(themed(dark));
-  });
-
-  it("sets color-scheme per theme and only auto-applies light when no theme is forced", () => {
-    expect(dark["color-scheme"] ?? css.match(/:root \{[^}]*color-scheme: dark/)?.[0]).toBeTruthy();
-    expect(css).toContain(':root:not([data-theme="dark"]):not([data-theme="light"])');
-    expect(blockBody(':root[data-theme="light"]')).toContain("color-scheme: light");
-  });
-
-  it("uses identical values for the explicit and automatic light themes", () => {
-    expect(auto).toEqual(light);
-  });
-
   const minContrast = (t: Record<string, string>) => {
     const ratios: number[] = [];
     for (const bg of ["--color-page", "--color-surface", "--color-surface-raised"]) {
@@ -113,5 +86,22 @@ describe("shadow tokens", () => {
       /box-shadow:[^;]*\S\s+var\(--shadow-/.test(readFileSync(f, "utf8")),
     );
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("theme resolution", () => {
+  it("resolves distinct light and dark values from each light-dark() token", () => {
+    expect(light["--color-page"]).toBe("#d4d7db");
+    expect(dark["--color-page"]).toBe("#2b2d31");
+    expect(stops(light["--gradient-bar"])).toEqual(["#f6f7f8", "#d9dce0"]);
+    expect(stops(dark["--gradient-bar"])).toEqual(["#4d5157", "#3a3d42"]);
+  });
+
+  it("gives every themed color different light and dark values, except the fixed ones", () => {
+    const fixed = new Set(["--color-accent-contrast", "--gradient-button"]);
+    const same = Object.keys(declarations).filter(
+      (n) => /^--(color|gradient|shadow)-/.test(n) && !fixed.has(n) && light[n] === dark[n],
+    );
+    expect(same).toEqual([]);
   });
 });
