@@ -79,6 +79,10 @@
     cursor: pointer;
   }
 
+  input {
+    accent-color: var(--color-accent);
+  }
+
   label:has(input:checked) {
     border-color: var(--color-accent);
   }
