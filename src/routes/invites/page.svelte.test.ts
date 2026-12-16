@@ -70,7 +70,7 @@ describe("invites page", () => {
       await expect.element(page.getByRole("cell", { name: "pending" })).toBeVisible();
       await expect.element(page.getByRole("cell", { name: "used", exact: true })).toBeVisible();
       await expect.element(page.getByRole("cell", { name: "revoked" })).toBeVisible();
-      await expect.element(page.getByRole("cell", { name: "Robin" })).toBeVisible();
+      await expect.element(page.getByRole("cell", { name: /Robin/ })).toBeVisible();
     });
 
     it("offers revoke only on pending invites", async () => {
@@ -122,14 +122,17 @@ describe("invites page", () => {
       });
     });
 
-    it("shows the table header on a wide screen", async () => {
-      await page.viewport(1024, 768);
-      render(Page, { props: { form: null, data: data(invites) } });
-      const header = document.querySelector("thead th:nth-child(2)")!;
-      expect(header.textContent).toBe("Created");
-      expect(header.getBoundingClientRect().width).toBeGreaterThan(20);
-      expect(getComputedStyle(document.querySelector(".label")!).display).toBe("none");
-      await page.viewport(414, 896);
+    describe("on a wide screen", () => {
+      afterEach(() => page.viewport(414, 896));
+
+      it("shows the table header on a wide screen", async () => {
+        await page.viewport(1024, 768);
+        render(Page, { props: { form: null, data: data(invites) } });
+        const header = document.querySelector("thead th:nth-child(2)")!;
+        expect(header.textContent).toBe("Created");
+        expect(header.getBoundingClientRect().width).toBeGreaterThan(20);
+        expect(getComputedStyle(document.querySelector(".label")!).display).toBe("none");
+      });
     });
 
     it("says so when there are no invites", async () => {

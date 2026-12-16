@@ -70,10 +70,10 @@
         {#each data.invites as invite, index (invite.id)}
           <tr class:selected={index === selectedIndex} onclick={() => (selected = index)}>
             <td data-status={invite.status} class="status">{invite.status}</td>
-            <td data-label="Created"><span class="label" aria-hidden="true">Created</span>{dateFormat.format(invite.createdAt)}</td>
-            <td data-label="Expires"><span class="label" aria-hidden="true">Expires</span>{dateFormat.format(invite.expiresAt)}</td>
+            <td data-label="Created"><span class="label">Created</span>{dateFormat.format(invite.createdAt)}</td>
+            <td data-label="Expires"><span class="label">Expires</span>{dateFormat.format(invite.expiresAt)}</td>
             <td data-label="Used by">
-              {#if invite.usedByName}<span class="label" aria-hidden="true">Used by</span>{invite.usedByName}{/if}
+              {#if invite.usedByName}<span class="label">Used by</span>{invite.usedByName}{/if}
             </td>
             <td class="actions">
               {#if invite.status === "pending"}
