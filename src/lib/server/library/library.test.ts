@@ -243,6 +243,26 @@ describe("library image neighbours with equal timestamps", () => {
   });
 });
 
+describe("library note edits", () => {
+  it("updates only the owner's live notes", async () => {
+    const { db, alice, bob } = await setup();
+    const note = await alice.items.insert({ kind: "note", body: "old" });
+    const [image] = await db
+      .insert(items)
+      .values({ userId: "alice", kind: "image", ...imageFile() })
+      .returning();
+    expect(await bob.items.updateNoteBody(note.id, "hijack")).toBe(false);
+    expect(await alice.items.updateNoteBody(image.id, "nope")).toBe(false);
+    expect(await alice.items.updateNoteBody("not-a-uuid", "nope")).toBe(false);
+    expect(await alice.items.updateNoteBody(note.id, "new")).toBe(true);
+    expect((await alice.items.find(note.id))?.body).toBe("new");
+    expect((await alice.items.find(image.id))?.body).toBeNull();
+    await alice.items.trash(note.id);
+    expect(await alice.items.updateNoteBody(note.id, "late")).toBe(false);
+    expect((await alice.items.find(note.id))?.body).toBe("new");
+  });
+});
+
 describe("library trash", () => {
   it("hides trashed images from the board, counts, neighbours and lists", async () => {
     const { alice } = await setup();

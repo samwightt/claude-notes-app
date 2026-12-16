@@ -6,7 +6,9 @@
 </script>
 
 {#if data.kind === "note"}
-  <NoteDetail note={data.note} boardPage={data.boardPage} />
+  {#key data.note.id}
+    <NoteDetail note={data.note} boardPage={data.boardPage} />
+  {/key}
 {:else}
   <ImageDetail {data} />
 {/if}
