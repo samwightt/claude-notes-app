@@ -28,6 +28,7 @@ export default defineConfig({
           environment: "node",
           testTimeout: 30_000,
           globalSetup: ["src/lib/server/db/global-setup.ts"],
+          setupFiles: ["src/lib/server/db/test-setup.ts"],
           include: ["src/**/*.test.ts"],
           exclude: ["src/**/*.svelte.test.ts"],
         },

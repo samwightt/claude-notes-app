@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { PGlite } from "@electric-sql/pglite";
+import type { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vite-plus/test";
+import { openTestClient } from "./test-helpers";
 
 const folders = readdirSync("./drizzle").sort();
 const target = folders.findIndex((f) => f.endsWith("_per_user_library"));
@@ -11,7 +12,7 @@ async function run(client: PGlite, folder: string) {
 }
 
 async function legacyDb() {
-  const client = new PGlite();
+  const client = openTestClient();
   for (const folder of folders.slice(0, target)) await run(client, folder);
   return client;
 }
