@@ -96,6 +96,12 @@ export class Toasts {
     return id;
   }
 
+  note = (kind: Toast["kind"], message: string, action?: ToastAction) => {
+    const id = this.#nextId++;
+    this.#record({ id, message, kind, count: 1, action });
+    return id;
+  };
+
   success = (message: string, options?: ToastOptions) => this.#push("success", message, options);
   error = (message: string) => this.#push("error", message);
 }

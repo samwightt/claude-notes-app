@@ -7,6 +7,7 @@ import type { SaveNoteResult } from "#lib/notes/client.js";
 import type { SaveLinkResult } from "#lib/links/client.js";
 import { UploadError } from "./upload-errors.js";
 import Uploader from "./Uploader.svelte";
+import { createToasts } from "#lib/toast/toasts.svelte.js";
 
 const mocks = vi.hoisted(() => ({
   invalidateAll: vi.fn<() => Promise<void>>(),
@@ -185,6 +186,52 @@ describe("Uploader", () => {
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
   });
 
+  describe("notification history", () => {
+    function choose(files: File[]) {
+      const input = page.getByTestId("upload-input").element() as HTMLInputElement;
+      chooseInto(input, files);
+    }
+
+    it("records a summary of a successful batch", async () => {
+      const toasts = createToasts();
+      render(Uploader, { toasts });
+      choose([image("one.png"), image("two.png")]);
+      await expect.poll(() => toasts.history[0]?.message).toBe("Uploaded 2 images");
+      expect(toasts.history[0].kind).toBe("success");
+      expect(toasts.items).toEqual([]);
+    });
+
+    it("records each failure as an unread error with a Retry that survives dismissing the toast", async () => {
+      const toasts = createToasts();
+      mocks.upload.mockRejectedValueOnce(new UploadError({ kind: "http", status: 413 }));
+      render(Uploader, { toasts });
+      choose([image("big.png")]);
+      await expect
+        .poll(() => toasts.history[0]?.message)
+        .toBe("Upload failed: big.png: The file is too large.");
+      expect(toasts.history[0].kind).toBe("error");
+      expect(toasts.hasUnreadError).toBe(true);
+      await page.getByRole("button", { name: "Dismiss all" }).click();
+      toasts.runHistoryAction(toasts.history[0].id);
+      await expect.poll(() => mocks.upload.mock.calls.length).toBe(2);
+      await expect.poll(() => toasts.history[0]?.message).toBe("Uploaded 1 image");
+    });
+
+    it("does not upload twice when the toast already retried the file", async () => {
+      const toasts = createToasts();
+      mocks.upload.mockRejectedValueOnce(new UploadError({ kind: "network" }));
+      render(Uploader, { toasts });
+      choose([image("flaky.png")]);
+      await expect.poll(() => toasts.history.length).toBe(1);
+      const entry = toasts.history[0];
+      await page.getByRole("button", { name: "Retry", exact: true }).first().click();
+      await expect.poll(() => mocks.upload.mock.calls.length).toBe(2);
+      await expect.poll(() => toasts.history[0]?.message).toBe("Uploaded 1 image");
+      toasts.runHistoryAction(entry.id);
+      expect(mocks.upload).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe("drop hint", () => {
     const hint = "or paste, or drop files anywhere on the page";
 
@@ -211,6 +258,7 @@ describe("Uploader", () => {
     const toasts = {
       success: vi.fn<(message: string) => number>(),
       error: vi.fn<(message: string) => number>(),
+      note: vi.fn<(kind: "success" | "error", message: string) => number>(),
     };
 
     function text(type: string, value: string, files: File[] = []) {

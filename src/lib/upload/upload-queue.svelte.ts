@@ -44,7 +44,8 @@ export function hasFiles(transfer: DataTransfer | null) {
 
 export function createUploadQueue(options: {
   upload: Uploader;
-  onSettled?: () => void;
+  onSettled?: (summary: { succeeded: number; failed: number }) => void;
+  onFailed?: (entry: UploadEntry, file: File) => void;
   concurrency?: number;
 }) {
   const concurrency = options.concurrency ?? 3;
@@ -53,6 +54,8 @@ export function createUploadQueue(options: {
   const retained = new Map<number, File>();
   let nextId = 1;
   let running = 0;
+  let succeeded = 0;
+  let failed = 0;
 
   function patch(id: number, changes: Partial<UploadEntry>) {
     entries = entries.map((entry) => (entry.id === id ? { ...entry, ...changes } : entry));
@@ -64,9 +67,16 @@ export function createUploadQueue(options: {
     try {
       await options.upload(job.file, (fraction) => patch(id, { progress: fraction }));
       patch(id, { status: "done", progress: 1 });
+      succeeded++;
     } catch (error) {
       const message = error instanceof UploadError ? error.message : GENERIC_UPLOAD_ERROR;
       patch(id, { status: "error", error: message });
+      failed++;
+      try {
+        options.onFailed?.({ ...job.entry, status: "error", error: message }, job.file);
+      } catch {
+        // a failing observer must not break the queue
+      }
     }
   }
 
@@ -102,8 +112,11 @@ export function createUploadQueue(options: {
         running--;
         if (pending.length > 0) pump();
         else if (running === 0) {
+          const summary = { succeeded, failed };
+          succeeded = 0;
+          failed = 0;
           try {
-            options.onSettled?.();
+            options.onSettled?.(summary);
           } catch {
             return;
           }
