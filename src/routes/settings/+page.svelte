@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ComponentProps } from "svelte";
   import type { SuperValidated } from "sveltekit-superforms";
   import type { Theme } from "../../lib/theme";
   import { invalidateAll } from "$app/navigation";
@@ -8,6 +9,7 @@
   import KeyboardSettings from "./KeyboardSettings.svelte";
   import PasskeySettings from "./PasskeySettings.svelte";
   import PasswordSettings from "./PasswordSettings.svelte";
+  import SignInActivity from "./SignInActivity.svelte";
   import SettingsSection from "./SettingsSection.svelte";
   import ThemeSetting from "./ThemeSetting.svelte";
 
@@ -17,6 +19,7 @@
       themeForm: SuperValidated<{ theme: Theme }>;
       shortcuts?: Record<string, string[]>;
       password: { enabled: boolean; username: string | null; hasPassword: boolean };
+      activity: ComponentProps<typeof SignInActivity>["activity"];
     };
     client?: PasskeyClient;
     passwordClient?: PasswordClient;
@@ -38,6 +41,7 @@
     { id: "keyboard", title: "Keyboard" },
     { id: "passkeys", title: "Passkeys" },
     ...(data.password.enabled ? [{ id: "password", title: "Password" }] : []),
+    { id: "activity", title: "Sign-in activity" },
   ]);
 </script>
 
@@ -77,6 +81,9 @@
       />
     </SettingsSection>
   {/if}
+  <SettingsSection id="activity" title="Sign-in activity">
+    <SignInActivity activity={data.activity} />
+  </SettingsSection>
 </div>
 
 <style>

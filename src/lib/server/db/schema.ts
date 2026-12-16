@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   bigint,
+  boolean,
   check,
   doublePrecision,
   index,
@@ -174,5 +175,20 @@ export const passwordThrottle = pgTable("password_throttle", {
   lockedUntil: bigint({ mode: "number" }).notNull().default(0),
   strikes: integer().notNull().default(0),
 });
+
+export const signInEvent = pgTable(
+  "sign_in_event",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    method: text({ enum: ["passkey", "password"] }).notNull(),
+    success: boolean().notNull(),
+    device: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sign_in_event_user_created_idx").on(t.userId, t.createdAt)],
+);
 
 export * from "./auth-schema";

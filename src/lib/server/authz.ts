@@ -37,6 +37,13 @@ export function requireUser(actor: Viewer, message?: string): Actor {
   return actor;
 }
 
+export const accountEntries = ["settings", "invites", "shortcuts", "sign-out"] as const;
+export type AccountEntry = (typeof accountEntries)[number];
+
+export function accountMenu(actor: Viewer): AccountEntry[] {
+  return actor ? [...accountEntries] : [];
+}
+
 // Rules take `db` so a grants table can be read here later without touching callers.
 export function authz(_db: Database) {
   const owns = (actor: Viewer, resource: Resource) =>

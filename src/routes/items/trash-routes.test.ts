@@ -95,6 +95,30 @@ describe("trashing and restoring", () => {
     expect((await trashed("alice")).items).toEqual([]);
   });
 
+  it("trashes and restores a link, shows it in the trash and keeps it from other users", async () => {
+    const [link] = await db
+      .insert(items)
+      .values({
+        userId: "alice",
+        kind: "link",
+        url: "https://example.com/a",
+        normalizedUrl: "https://example.com/a",
+        fetchStatus: "ready",
+        title: "A post",
+      })
+      .returning();
+    await expect(call(trash, { id: "bob" }, link.id)).rejects.toMatchObject({ status: 404 });
+    expect((await call(trash, { id: "alice" }, link.id)).status).toBe(204);
+    expect((await trashed("alice")).items).toMatchObject([
+      { id: link.id, kind: "link", name: "A post", daysLeft: 14 },
+    ]);
+    await expect(
+      detail.load({ locals: { user: { id: "alice" } }, params: { id: link.id } } as never),
+    ).rejects.toMatchObject({ status: 404 });
+    expect((await call(restore, { id: "alice" }, link.id)).status).toBe(204);
+    expect((await trashed("alice")).items).toEqual([]);
+  });
+
   it("conflicts when the image is already in the requested state", async () => {
     await expect(call(restore, { id: "alice" })).rejects.toMatchObject({ status: 409 });
     await call(trash, { id: "alice" });

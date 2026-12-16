@@ -22,7 +22,8 @@ describe("shared button states", () => {
     const style = getComputedStyle(disabled);
     expect(style.opacity).toBe("1");
     expect(style.cursor).toBe("not-allowed");
-    expect(style.borderTopStyle).toBe("dashed");
+    expect(style.borderTopStyle).toBe("solid");
+    expect(style.boxShadow).toBe("none");
     expect(style.backgroundImage).not.toBe(getComputedStyle(primary).backgroundImage);
     expect(style.color).not.toBe(getComputedStyle(primary).color);
   });
@@ -168,5 +169,17 @@ describe("form field background", () => {
   it("keeps fields darker than the panel in the dark theme", () => {
     const { colors } = fieldBackground("dark");
     expect(colors).toEqual(Array(3).fill("rgb(31, 33, 36)"));
+  });
+});
+
+describe("visually-hidden utility", () => {
+  it("collapses text visually while keeping it in the document", () => {
+    const span = mount('<span class="visually-hidden">label</span>').querySelector("span")!;
+    const style = getComputedStyle(span);
+    expect(style.position).toBe("absolute");
+    expect(style.width).toBe("1px");
+    expect(style.height).toBe("1px");
+    expect(style.display).not.toBe("none");
+    expect(span.textContent).toBe("label");
   });
 });

@@ -12,6 +12,7 @@ import {
 import { passwordPaths } from "../../password-client";
 import type { Database } from "../db/types";
 import { clearAttempts, reserveAttempt, userThrottleKey } from "./password-throttle";
+import { recordSignIn } from "./sign-in-activity";
 import { assertCanRemovePassword } from "./sign-in-methods";
 import { completeRegistration, inviteFromHeaders, resolveNewUser } from "./registration";
 
@@ -153,9 +154,21 @@ export function passwordAuth({ enabled, db }: { enabled: boolean; db: Database }
             : null;
           const hash = account?.password ?? (await dummyHash(ctx.context));
           const matches = await ctx.context.password.verify({ hash, password });
+          if (user && !(account?.password && matches)) {
+            await recordSignIn(db, user.id, {
+              method: "password",
+              success: false,
+              headers: ctx.headers,
+            });
+          }
           if (!user || !account?.password || !matches) throw wrongSignIn();
           await clearAttempts(db, normalizeUsername(username));
           await startSession(ctx, ctx.context, user.id, rememberMe);
+          await recordSignIn(db, user.id, {
+            method: "password",
+            success: true,
+            headers: ctx.headers,
+          });
           return ctx.json({ ok: true });
         },
       ),

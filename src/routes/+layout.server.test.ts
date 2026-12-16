@@ -20,14 +20,20 @@ const run = (user: unknown, theme = "device") =>
 
 describe("root layout load", () => {
   it("reports a signed-in user, their theme and their own shortcut overrides", async () => {
-    expect(await run({ id: "u" }, "dark")).toEqual({
+    expect(await run({ id: "u", name: "Ada" }, "dark")).toEqual({
       signedIn: true,
+      account: { name: "Ada", entries: ["settings", "invites", "shortcuts", "sign-out"] },
       theme: "dark",
       shortcuts: { "detail.newer": ["n"] },
     });
   });
 
   it("reports no user and no overrides when signed out", async () => {
-    expect(await run(null)).toEqual({ signedIn: false, theme: "device", shortcuts: {} });
+    expect(await run(null)).toEqual({
+      signedIn: false,
+      account: null,
+      theme: "device",
+      shortcuts: {},
+    });
   });
 });

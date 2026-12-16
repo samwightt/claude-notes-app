@@ -16,11 +16,6 @@
     xhrUpload,
   } from "./upload-queue.svelte.js";
 
-  const queue = createUploadQueue({
-    upload: xhrUpload(),
-    onSettled: () => void invalidateAll(),
-  });
-
   type Props = {
     dragging?: boolean;
     overlay?: boolean;
@@ -28,7 +23,7 @@
     children?: Snippet;
     save?: (url: string) => Promise<SaveLinkResult>;
     saveNote?: (body: string) => Promise<SaveNoteResult>;
-    toasts?: Pick<typeof sharedToasts, "success" | "error">;
+    toasts?: Pick<typeof sharedToasts, "success" | "error" | "note">;
   };
   let {
     dragging = $bindable(false),
@@ -39,6 +34,32 @@
     saveNote = saveNoteRequest,
     toasts = sharedToasts,
   }: Props = $props();
+
+  const retried = new Set<number>();
+
+  const queue = createUploadQueue({
+    onRetry: (id) => retried.add(id),
+    upload: xhrUpload(),
+    onSettled: ({ succeeded }) => {
+      if (succeeded > 0) toasts.note("success", succeeded === 1 ? "Uploaded 1 image" : `Uploaded ${succeeded} images`);
+      void invalidateAll();
+    },
+    onFailed: (entry, file) =>
+      toasts.note("error", `Upload failed: ${entry.name}: ${entry.error}`, {
+        label: "Retry",
+        run: () => retryFromHistory(entry.id, file),
+      }),
+  });
+
+  function retryFromHistory(id: number, file: File) {
+    if (retried.has(id)) return;
+    const current = queue.entries.find((candidate) => candidate.id === id);
+    if (!current) {
+      retried.add(id);
+      return queue.add([file]);
+    }
+    if (current.status === "error") queue.retry(id);
+  }
 
   let internalDrag = false;
 

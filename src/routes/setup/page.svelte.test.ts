@@ -36,6 +36,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           shortcuts: {},
           open: true,
@@ -54,6 +55,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           shortcuts: {},
           open: true,
@@ -74,6 +76,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           shortcuts: {},
           open: true,
@@ -98,6 +101,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           shortcuts: {},
           open: true,
@@ -120,6 +124,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           shortcuts: {},
           open: true,
@@ -140,6 +145,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           shortcuts: {},
           open: true,
@@ -159,6 +165,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           shortcuts: {},
           open: true,
@@ -181,6 +188,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           shortcuts: {},
           open: false,
@@ -201,6 +209,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           shortcuts: {},
           open: true,
@@ -217,6 +226,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           shortcuts: {},
           open: true,
@@ -235,6 +245,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           shortcuts: {},
           open: true,

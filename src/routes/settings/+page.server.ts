@@ -1,7 +1,8 @@
-import { fail } from "@sveltejs/kit";
+import { fail, redirect } from "@sveltejs/kit";
 import { message, superValidate } from "sveltekit-superforms";
 import { valibot } from "sveltekit-superforms/adapters";
 import { auth, getAuthAdapter } from "../../lib/server/auth";
+import { listSignInActivity } from "../../lib/server/auth/sign-in-activity";
 import { hasPassword } from "../../lib/server/auth/sign-in-methods";
 import { getConfig } from "../../lib/server/config";
 import { themeSchema } from "../../lib/theme";
@@ -43,10 +44,21 @@ export const load: PageServerLoad = async ({ locals, request }) => {
     password,
     themeForm: await superValidate({ theme: await locals.getTheme() }, valibot(themeSchema)),
     passkeys,
+    activity: await listSignInActivity(db, user.id),
   };
 };
 
 export const actions: Actions = {
+  signOutEverywhere: async ({ locals, request }) => {
+    requireUser(locals.user);
+    const includeCurrent = (await request.formData()).get("includeCurrent") === "on";
+    if (includeCurrent) {
+      await auth.api.revokeSessions({ headers: request.headers });
+      redirect(303, "/login");
+    }
+    await auth.api.revokeOtherSessions({ headers: request.headers });
+    return { signedOutElsewhere: true };
+  },
   theme: async ({ request, locals }) => {
     const user = requireUser(locals.user);
     const form = await superValidate(request, valibot(themeSchema));

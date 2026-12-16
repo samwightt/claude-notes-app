@@ -24,7 +24,7 @@
   {#each toasts.items as toast (toast.id)}
     <div class="toast" transition:motionFly data-kind={toast.kind} role={toast.kind === "error" ? "alert" : "status"}>
       <span>{toast.message}</span>
-      {#if toast.count > 1}<span class="count" aria-hidden="true">×{toast.count}</span><span class="sr-only">{toast.count} times</span>{/if}
+      {#if toast.count > 1}<span class="count" aria-hidden="true">×{toast.count}</span><span class="visually-hidden">{toast.count} times</span>{/if}
       {#if toast.action}
         {@const action = toast.action}
         <button type="button" onclick={() => toasts.runAction(toast.id)}>{action.label}</button>
@@ -60,15 +60,6 @@
   .count {
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
-  }
-
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   .close {

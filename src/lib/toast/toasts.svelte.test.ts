@@ -154,6 +154,17 @@ describe("toasts", () => {
       expect(toasts.history[0].action).toBeUndefined();
     });
 
+    it("notes history-only entries without showing a toast", () => {
+      const toasts = createToasts();
+      const run = vi.fn<() => void>();
+      const id = toasts.note("error", "Upload failed", { label: "Retry", run });
+      expect(toasts.items).toEqual([]);
+      expect(toasts.hasUnreadError).toBe(true);
+      expect(toasts.history[0]).toMatchObject({ id, kind: "error", message: "Upload failed" });
+      toasts.runHistoryAction(id);
+      expect(run).toHaveBeenCalledOnce();
+    });
+
     it("tracks unread errors until marked read", () => {
       vi.useFakeTimers();
       const toasts = createToasts();
