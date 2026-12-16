@@ -92,7 +92,7 @@ export function library(db: Database, userId: string) {
         const rows = await db
           .update(items)
           .set({ deletedAt: now })
-          .where(and(eq(items.userId, userId), eq(items.id, id), live))
+          .where(and(eq(items.userId, userId), eq(items.id, id), live, isNull(items.groupId)))
           .returning({ id: items.id });
         return rows.length > 0;
       },

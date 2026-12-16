@@ -261,4 +261,12 @@ describe("library trash", () => {
     expect(await alice.items.find(old.id)).toBeNull();
     expect(await alice.items.find(recent.id)).not.toBeNull();
   });
+
+  it("refuses to trash an image that belongs to a group", async () => {
+    const { alice } = await setup();
+    const set = await alice.items.insert({ kind: "set" });
+    const member = await alice.items.insert({ kind: "image", groupId: set.id, position: 0 });
+    expect(await alice.items.trash(member.id)).toBe(false);
+    expect(await alice.items.listTrashedImages()).toEqual([]);
+  });
 });

@@ -1,10 +1,21 @@
 <script lang="ts">
   import Thumbnail from "#lib/grid/Thumbnail.svelte";
+  import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { setTrashed } from "./client.js";
   import { remainingLabel } from "./retention.js";
 
   type TrashedImage = { id: string; name: string | null; daysLeft: number };
   let { images }: { images: TrashedImage[] } = $props();
+
+  useActions(() => [
+    {
+      id: "trash.restore-newest",
+      label: "Restore the most recently trashed image",
+      keys: ["r"],
+      run: () => void setTrashed(images[0].id, false),
+      enabled: () => images.length > 0,
+    },
+  ]);
 </script>
 
 <section class="panel">

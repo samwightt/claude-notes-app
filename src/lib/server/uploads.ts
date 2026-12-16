@@ -112,7 +112,7 @@ export async function saveImageUpload({
     });
     const exactDuplicates = await findExactDuplicates(db, contentSha256, {
       excludeId: row.id,
-      scope: owned.items.owned(),
+      scope: owned.items.owned(owned.items.live),
     }).catch(() => []);
     return { id: row.id, exactDuplicates };
   } catch (error) {
