@@ -43,8 +43,10 @@ describe("motion tokens", () => {
 });
 
 describe("control transitions", () => {
-  const durationMs = (el: Element) =>
-    parseFloat(getComputedStyle(el).transitionDuration.split(",")[0]) * 1000;
+  const durationsMs = (el: Element) =>
+    getComputedStyle(el)
+      .transitionDuration.split(",")
+      .map((d) => parseFloat(d) * 1000);
 
   const mount = (html: string) => {
     const host = document.createElement("div");
@@ -58,7 +60,7 @@ describe("control transitions", () => {
       `<button>Go</button><a class="button" href="/">Go</a><input /><textarea></textarea><select></select>`,
     );
     for (const el of host.children) {
-      expect(durationMs(el)).toBe(100);
+      for (const d of durationsMs(el)) expect(d).toBe(100);
       expect(getComputedStyle(el).transitionTimingFunction).toContain("cubic-bezier(0.2, 0, 0, 1)");
     }
     expect(getComputedStyle(host.querySelector("button")!).transitionProperty).toContain("filter");
@@ -71,7 +73,7 @@ describe("control transitions", () => {
   it("collapse to 0 under prefers-reduced-motion", async () => {
     const host = mount(`<button>Go</button><input />`);
     await emulateReducedMotion("reduce");
-    for (const el of host.children) expect(durationMs(el)).toBe(0);
+    for (const el of host.children) for (const d of durationsMs(el)) expect(d).toBe(0);
     host.remove();
   });
 });
