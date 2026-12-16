@@ -2,20 +2,30 @@
   import Uploader from "#lib/upload/Uploader.svelte";
   import ImageGrid from "#lib/grid/ImageGrid.svelte";
   import LibraryHeader from "#lib/grid/LibraryHeader.svelte";
+  import TagFilter from "#lib/grid/TagFilter.svelte";
   import Pagination from "#lib/grid/Pagination.svelte";
   import EmptyLibrary from "#lib/upload/EmptyLibrary.svelte";
   import NoteComposer from "#lib/notes/NoteComposer.svelte";
+  import DateFilterBar from "#lib/grid/DateFilterBar.svelte";
+  import { hasDateRange } from "#lib/grid/date-filter.js";
   import { rangeLabel } from "#lib/grid/count-label.js";
   import { PAGE_SIZE } from "#lib/grid/pagination.js";
   import AddLink from "#lib/links/AddLink.svelte";
-  import DateFilterBar from "#lib/grid/DateFilterBar.svelte";
   import { goto, invalidateAll } from "$app/navigation";
 
   let { data } = $props();
   let uploader = $state<ReturnType<typeof Uploader>>();
   let dragging = $state(false);
-  const empty = $derived(data.total === 0 && !data.dateQuery);
-  const noMatches = $derived(data.total === 0 && !!data.dateQuery);
+  const ranged = $derived(hasDateRange(new URLSearchParams(data.query)));
+  const filtered = $derived(ranged || !!data.tag);
+  const empty = $derived(data.total === 0 && !filtered);
+  const noMatchMessage = $derived(
+    ranged
+      ? data.tag
+        ? "No items match these filters."
+        : "No items match this date filter."
+      : `Nothing is tagged “${data.tag}”.`,
+  );
 </script>
 
 <Uploader bind:this={uploader} bind:dragging overlay={!empty} />
@@ -29,16 +39,17 @@
     <AddLink onsaved={invalidateAll} />
     <NoteComposer />
   </div>
+  <TagFilter tags={data.tags} active={data.tag} query={data.query} />
   {#if !empty}
-    <DateFilterBar query={data.dateQuery} onchange={(href) => void goto(href, { reset: false })} />
+    <DateFilterBar query={data.query} onchange={(href) => void goto(href, { reset: false })} />
   {/if}
-  {#if noMatches}
-    <p class="none" role="status">No items match this date filter.</p>
-  {:else if empty}
+  {#if empty}
     <EmptyLibrary {dragging} onchoose={() => uploader?.choose()} />
+  {:else if data.items.length === 0}
+    <p class="none" role="status">{noMatchMessage}</p>
   {:else}
-    <ImageGrid items={data.items} page={data.page} pages={data.pages} query={data.dateQuery} />
-    <Pagination page={data.page} pages={data.pages} query={data.dateQuery} />
+    <ImageGrid items={data.items} page={data.page} pages={data.pages} query={data.query} />
+    <Pagination page={data.page} pages={data.pages} query={data.query} />
   {/if}
 </section>
 
@@ -48,6 +59,12 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-surface);
+  }
+
+  .none {
+    margin: 0;
+    padding: var(--space-3) var(--space-2);
+    color: var(--color-text-muted);
   }
 
   .actions {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { useActions } from "#lib/actions/use-actions.svelte.js";
-  import { dateFields, dateFilterQuery, type DateField } from "./date-filter.js";
+  import { dateFields, dateFilterKeys, dateFilterQuery, type DateField } from "./date-filter.js";
   import { datePresets, describeRange, fieldLabels, localDay } from "./date-presets.js";
   import { pageHref } from "./pagination.js";
 
@@ -22,10 +22,11 @@
     pending = null;
   });
   const current = $derived(new URLSearchParams(pending ?? query));
-  const field = $derived((current.get("field") ?? "uploaded") as DateField);
-  const sort = $derived(current.get("sort") === "oldest" ? "oldest" : "newest");
-  const from = $derived(current.get("from"));
-  const to = $derived(current.get("to"));
+  const normal = $derived(dateFilterQuery(current));
+  const field = $derived((normal.get("field") ?? "uploaded") as DateField);
+  const sort = $derived(normal.get("sort") === "oldest" ? "oldest" : "newest");
+  const from = $derived(normal.get("from"));
+  const to = $derived(normal.get("to"));
   const summary = $derived(describeRange(field, from, to));
   let open = $state(false);
 
@@ -36,9 +37,12 @@
       else next.delete(key);
     }
     if (next.get("from") || next.get("to")) next.set("tz", String(tz));
-    const normalized = dateFilterQuery(next);
-    pending = normalized.toString();
-    onchange(pageHref(1, normalized));
+    const result = dateFilterQuery(next);
+    for (const [key, value] of next) {
+      if (!(dateFilterKeys as readonly string[]).includes(key)) result.append(key, value);
+    }
+    pending = result.toString();
+    onchange(pageHref(1, result));
   }
 
   const clear = () => apply({ from: null, to: null });

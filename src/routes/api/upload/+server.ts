@@ -1,4 +1,5 @@
 import { error, json } from "@sveltejs/kit";
+import { parseLastModified } from "../../../lib/server/validation";
 import type { RequestHandler } from "./$types";
 import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
@@ -19,12 +20,6 @@ function declaredLength(request: Request) {
   const header = request.headers.get("content-length");
   if (header === null || !/^\d+$/.test(header.trim())) return null;
   return Number(header);
-}
-
-function parseLastModified(value: FormDataEntryValue | null | undefined) {
-  if (typeof value !== "string" || value.trim() === "") return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
 }
 
 export const POST: RequestHandler = async ({ request, locals }) => {

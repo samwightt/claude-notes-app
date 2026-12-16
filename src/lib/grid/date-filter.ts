@@ -70,3 +70,10 @@ export function dateFilterQuery(params: URLSearchParams): URLSearchParams {
   if ((from || to) && tz) query.set("tz", String(tz));
   return query;
 }
+
+export const dateFilterKeys = ["field", "sort", "from", "to", "tz"] as const;
+
+export function hasDateRange(params: URLSearchParams) {
+  const query = dateFilterQuery(params);
+  return query.has("from") || query.has("to");
+}

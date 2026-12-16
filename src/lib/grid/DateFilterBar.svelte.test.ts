@@ -93,6 +93,18 @@ describe("DateFilterBar", () => {
     expect(onchange).toHaveBeenLastCalledWith("/?from=2026-02-01&to=2026-02-05&tz=-300");
   });
 
+  it("keeps unrelated params such as the tag filter", async () => {
+    const onchange = setup("tag=memes");
+    await openPanel();
+    await page.getByRole("button", { name: "Today" }).click();
+    expect(onchange).toHaveBeenCalledWith("/?from=2026-03-10&to=2026-03-10&tz=-300&tag=memes");
+  });
+
+  it("ignores junk date params when showing the chip", async () => {
+    setup("field=nope&from=bad");
+    await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+  });
+
   it("only offers the clear action while a range is set", async () => {
     setup();
     expect(registry.list().map((a) => a.id)).not.toContain("board.clear-date-filter");

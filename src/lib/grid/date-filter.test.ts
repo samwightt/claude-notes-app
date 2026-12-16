@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { dateFilterQuery, parseDateFilter } from "./date-filter";
+import { dateFilterQuery, hasDateRange, parseDateFilter } from "./date-filter";
 
 const parse = (query: string) => parseDateFilter(new URLSearchParams(query));
 
@@ -63,5 +63,13 @@ describe("dateFilterQuery", () => {
 
   it("drops tz when there is no range", () => {
     expect(query("tz=-300&sort=oldest")).toBe("sort=oldest");
+  });
+});
+
+describe("hasDateRange", () => {
+  it("is true only for a valid from or to", () => {
+    expect(hasDateRange(new URLSearchParams("from=2026-03-01"))).toBe(true);
+    expect(hasDateRange(new URLSearchParams("to=2026-03-01&tag=x"))).toBe(true);
+    expect(hasDateRange(new URLSearchParams("sort=oldest&from=bad"))).toBe(false);
   });
 });
