@@ -126,6 +126,7 @@ describe("theme resolution", () => {
       "--color-accent-contrast",
       "--color-danger-contrast",
       "--color-statusbar",
+      "--color-qr-background",
       "--gradient-button",
     ]);
     const same = Object.keys(declarations).filter(

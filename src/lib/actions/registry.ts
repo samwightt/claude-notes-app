@@ -23,6 +23,13 @@ export type Action = {
   repeat?: boolean;
 };
 
+export type PasteHandler = {
+  id: string;
+  description: string;
+  run: (data: DataTransfer) => boolean;
+  enabled?: () => boolean;
+};
+
 export type Collision = { key: string; ids: string[] };
 
 function layerRank(action: Action) {
@@ -41,6 +48,7 @@ export function createRegistry(
   const actions = new Map<string, Action>();
   const known = new Map<string, Action>();
   let overrides: Record<string, string[]> = {};
+  const pasteHandlers = new Map<string, PasteHandler>();
   const listeners = new Set<() => void>();
 
   function notify() {
@@ -146,6 +154,28 @@ export function createRegistry(
     return true;
   }
 
+  function registerPaste(...added: PasteHandler[]) {
+    for (const handler of added) {
+      if (pasteHandlers.has(handler.id)) {
+        throw new Error(`Paste handler already registered: ${handler.id}`);
+      }
+    }
+    for (const handler of added) pasteHandlers.set(handler.id, handler);
+    return () => {
+      for (const handler of added) {
+        if (pasteHandlers.get(handler.id) === handler) pasteHandlers.delete(handler.id);
+      }
+    };
+  }
+
+  function dispatchPaste(data: DataTransfer) {
+    for (const handler of pasteHandlers.values()) {
+      if (handler.enabled && !handler.enabled()) continue;
+      if (handler.run(data)) return true;
+    }
+    return false;
+  }
+
   function subscribe(listener: () => void) {
     listeners.add(listener);
     return () => {
@@ -160,6 +190,8 @@ export function createRegistry(
     known: knownActions,
     setOverrides,
     dispatch,
+    registerPaste,
+    dispatchPaste,
     collisions,
     subscribe,
   };
@@ -196,6 +228,14 @@ export function handleKeydown(registry: Registry, event: KeyboardEvent) {
     return false;
   }
   const handled = registry.dispatch(normalizeKey(event), event.repeat, typing);
+  if (handled) event.preventDefault();
+  return handled;
+}
+
+export function handlePaste(registry: Registry, event: ClipboardEvent) {
+  if (event.defaultPrevented || !event.clipboardData) return false;
+  if (isTypingTarget(event.target)) return false;
+  const handled = registry.dispatchPaste(event.clipboardData);
   if (handled) event.preventDefault();
   return handled;
 }

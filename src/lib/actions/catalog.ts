@@ -20,6 +20,13 @@ export const actionCatalog: CatalogAction[] = [
   { id: "filmstrip.next", label: "Next in filmstrip", keys: arrowAndVim.right, layer: "form" },
   { id: "group.previous", label: "Previous image in group", keys: arrowAndVim.left },
   { id: "group.next", label: "Next image in group", keys: arrowAndVim.right },
+  { id: "detail.edit-text", label: "Edit title and description", keys: ["e"] },
+  {
+    id: "detail.cancel-edit-text",
+    label: "Cancel editing the title and description",
+    keys: ["Escape"],
+    layer: "form",
+  },
   { id: "group.edit", label: "Edit the group", keys: ["e"] },
   {
     id: "group.select-previous",
@@ -91,6 +98,7 @@ export const actionCatalog: CatalogAction[] = [
   { id: "grid.open-original", label: "Open selected link in a new tab", keys: ["o"] },
   { id: "grid.newer", label: "Newer page", keys: ["PageUp"] },
   { id: "grid.older", label: "Older page", keys: ["PageDown"] },
+  { id: "board.view.toggle", label: "Switch between grid and table view", keys: ["v"] },
   { id: "link.open", label: "Open link in a new tab", keys: ["o"] },
   { id: "link.copy", label: "Copy link address", keys: ["c"] },
   { id: "link.refetch", label: "Refetch link details", keys: ["f"] },
@@ -116,6 +124,11 @@ export const actionCatalog: CatalogAction[] = [
   { id: "toast.undo", label: "Undo", keys: ["z"], layer: "toast" },
   { id: "name-form.cancel", label: "Cancel the name form", keys: ["Escape"], layer: "form" },
   { id: "settings.theme.cycle", label: "Cycle theme (Device, Light, Dark)", keys: ["t"] },
+  {
+    id: "settings.device-link.create",
+    label: "Create a sign-in link for another device",
+    keys: ["d"],
+  },
   { id: "settings.passkey.add", label: "Add a passkey", keys: ["a"] },
   {
     id: "settings.passkey.cancel",
@@ -127,3 +140,26 @@ export const actionCatalog: CatalogAction[] = [
   { id: "invites.previous", label: "Select previous invite", keys: arrowAndVim.up },
   { id: "invites.revoke", label: "Revoke selected invite", keys: ["x"] },
 ];
+
+export const scopeLabels: Record<string, string> = {
+  detail: "Image",
+  note: "Notes",
+  notifications: "Notifications",
+  nav: "Navigation",
+  grid: "Board",
+  board: "Board",
+  group: "Groups",
+  link: "Links",
+  upload: "Uploads",
+  toast: "Toasts",
+  settings: "Settings",
+  shortcuts: "Help",
+  filmstrip: "Filmstrip",
+  trash: "Trash",
+  account: "Account",
+  tags: "Tags",
+  invites: "Invites",
+  "name-form": "Settings",
+};
+
+export const scopeOf = (id: string) => scopeLabels[id.split(".")[0]] ?? "General";

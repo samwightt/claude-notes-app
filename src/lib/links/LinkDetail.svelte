@@ -149,7 +149,7 @@
 
 <svelte:head><title>{name}</title></svelte:head>
 
-<section class="panel">
+<section class="panel" data-wide>
   <DetailHeader
     {name}
     noun="item"

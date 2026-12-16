@@ -11,6 +11,7 @@ import * as schema from "../db/schema";
 import type { Database } from "../db/types";
 import { DEFAULT_CLIENT_IP_HEADER } from "../config";
 import { passkeyOptions } from "../passkey-config";
+import { deviceLinkAuth } from "./device-link-plugin";
 import { passwordAuth as passwordPlugin } from "./password";
 import { passkeySignInActivity } from "./sign-in-activity";
 import { mapLastMethodErrors, signInMethodGuard } from "./sign-in-methods";
@@ -125,6 +126,7 @@ export function createAuth({
       }),
       authModels,
       passwordPlugin({ enabled: passwordAuth, db: db as unknown as Database, setupGate }),
+      deviceLinkAuth({ db: db as unknown as Database }),
       signInMethodGuard({ passwordEnabled: passwordAuth }),
       passkeySignInActivity({ db: db as unknown as Database }),
       ...plugins,

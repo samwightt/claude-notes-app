@@ -1,5 +1,10 @@
+import type { Attachment } from "svelte/attachments";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { swipe, swipeDirection } from "./swipe";
+
+function attach(node: HTMLElement, attachment: Attachment<HTMLElement>) {
+  return attachment(node) as () => void;
+}
 
 function gesture(
   node: HTMLElement,
@@ -23,12 +28,12 @@ describe("swipeDirection", () => {
   });
 });
 
-describe("swipe action", () => {
+describe("swipe attachment", () => {
   it("calls onleft and onright for touch swipes", () => {
     const node = document.createElement("div");
     const onleft = vi.fn<() => void>();
     const onright = vi.fn<() => void>();
-    swipe(node, { onleft, onright });
+    attach(node, swipe({ onleft, onright }));
     gesture(node, [200, 100], [100, 100]);
     expect(onleft).toHaveBeenCalledOnce();
     gesture(node, [100, 100], [200, 100]);
@@ -38,23 +43,20 @@ describe("swipe action", () => {
   it("ignores mouse drags and short moves", () => {
     const node = document.createElement("div");
     const onleft = vi.fn<() => void>();
-    swipe(node, { onleft });
+    attach(node, swipe({ onleft }));
     gesture(node, [200, 100], [100, 100], "mouse");
     gesture(node, [200, 100], [180, 100]);
     expect(onleft).not.toHaveBeenCalled();
   });
 
-  it("uses updated handlers and stops after destroy", () => {
+  it("stops listening when the attachment is cleaned up", () => {
     const node = document.createElement("div");
-    const first = vi.fn<() => void>();
-    const second = vi.fn<() => void>();
-    const action = swipe(node, { onleft: first });
-    action.update({ onleft: second });
+    const onleft = vi.fn<() => void>();
+    const cleanup = attach(node, swipe({ onleft }));
     gesture(node, [200, 100], [100, 100]);
-    expect(second).toHaveBeenCalledOnce();
-    action.destroy();
+    expect(onleft).toHaveBeenCalledOnce();
+    cleanup();
     gesture(node, [200, 100], [100, 100]);
-    expect(second).toHaveBeenCalledOnce();
-    expect(first).not.toHaveBeenCalled();
+    expect(onleft).toHaveBeenCalledOnce();
   });
 });
