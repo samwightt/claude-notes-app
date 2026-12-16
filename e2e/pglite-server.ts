@@ -3,8 +3,9 @@ import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { pgliteExtensions } from "../src/lib/server/db/pglite-extensions";
 
-const db = new PGlite();
+const db = new PGlite({ extensions: pgliteExtensions });
 await migrate(drizzle({ client: db }), { migrationsFolder: "./drizzle" });
 await new PGLiteSocketServer({ db, port: 5433, host: "127.0.0.1", maxConnections: 10 }).start();
 

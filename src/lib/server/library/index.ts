@@ -22,6 +22,7 @@ import { DEFAULT_DENSITY, type Density } from "../../density";
 import { DEFAULT_THEME, type Theme } from "../../theme";
 import {
   itemEvents,
+  itemSearchText,
   itemTags,
   items,
   shortcutOverrides,
@@ -37,7 +38,19 @@ export type GroupSummary = { count: number; coverId: string | null; coverFailed:
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewEvent = { kind: ItemEventKind; source: string; message?: string | null };
 type Runner = { execute(query: SQL): Promise<{ rows: unknown[] }> };
+type Transactable = {
+  transaction<T>(run: (tx: Executor) => Promise<T>): Promise<T>;
+};
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
+
+const FUZZY_THRESHOLD = "0.4";
+const MAX_SEARCH_TERMS = 8;
+
+export function searchTerms(query: string) {
+  return [...query.toLowerCase().matchAll(/[\p{L}\p{M}\p{N}]+/gu)]
+    .map((match) => match[0])
+    .slice(0, MAX_SEARCH_TERMS);
+}
 
 export const trashableKinds = ["image", "note", "link"] as const;
 export const isTrashableKind = (kind: string): kind is (typeof trashableKinds)[number] =>
@@ -230,6 +243,71 @@ export function library(db: Executor, userId: string) {
             ),
           )
           .orderBy(desc(items.createdAt), desc(items.id)),
+      async search(query: string, { limit, offset }: { limit: number; offset: number }) {
+        const terms = searchTerms(query);
+        if (terms.length === 0) return { items: [], total: 0 };
+        const text = terms.join(" ");
+        const tsQuery = sql`to_tsquery('simple', ${terms.map((term) => `${term}:*`).join(" & ")})`;
+        const vector = sql`to_tsvector('simple', ${itemSearchText})`;
+        const tagCondition = or(
+          ...terms.flatMap((term) => [
+            sql`lower(${tags.name}) like ${`${term}%`}`,
+            sql`${term} <% ${tags.name}`,
+          ]),
+        );
+        const textMatch = and(
+          ...terms.map((term) =>
+            or(
+              sql`${vector} @@ to_tsquery('simple', ${`${term}:*`})`,
+              sql`${term} <% ${itemSearchText}`,
+            ),
+          ),
+        );
+        const textIds = db
+          .select({ id: items.id })
+          .from(items)
+          .where(and(eq(items.userId, userId), textMatch));
+        const tagIds = db
+          .select({ id: itemTags.itemId })
+          .from(itemTags)
+          .innerJoin(tags, eq(tags.id, itemTags.tagId))
+          .where(and(eq(tags.userId, userId), tagCondition));
+        const where = and(
+          eq(items.userId, userId),
+          boardKinds,
+          live,
+          inArray(items.id, textIds.union(tagIds)),
+        );
+        const tagBoost = exists(
+          db
+            .select({ one: sql`1` })
+            .from(itemTags)
+            .innerJoin(tags, eq(tags.id, itemTags.tagId))
+            .where(and(eq(itemTags.itemId, items.id), eq(tags.userId, userId), tagCondition)),
+        );
+        const score = sql`(ts_rank(${vector}, ${tsQuery}) + word_similarity(${text}, ${itemSearchText}) + case when ${tagBoost} then 0.5 else 0 end)`;
+        return (db as unknown as Transactable).transaction(async (tx) => {
+          const runner = tx as unknown as Runner;
+          const { rows: before } = await runner.execute(
+            sql`select current_setting('pg_trgm.word_similarity_threshold') as value`,
+          );
+          await runner.execute(
+            sql`select set_config('pg_trgm.word_similarity_threshold', ${FUZZY_THRESHOLD}, true)`,
+          );
+          const rows = await tx
+            .select()
+            .from(items)
+            .where(where)
+            .orderBy(desc(score), desc(items.createdAt), desc(items.id))
+            .limit(limit)
+            .offset(offset);
+          const [{ total }] = await tx.select({ total: count() }).from(items).where(where);
+          await runner.execute(
+            sql`select set_config('pg_trgm.word_similarity_threshold', ${(before[0] as { value: string }).value}, true)`,
+          );
+          return { items: rows, total };
+        });
+      },
       async countBoard(filter?: DateFilter, tag?: string | null) {
         const rows = await db
           .select({ kind: items.kind, total: count() })
