@@ -192,3 +192,21 @@ export async function completeRegistration(
   });
   if (!claimed) throw closed();
 }
+
+export class InviteLimitError extends Error {}
+
+export async function assertInviteCapacity(
+  adapter: DBAdapter,
+  createdBy: string,
+  maxPending: number,
+  now = new Date(),
+) {
+  const pending = (await listInvites(adapter, createdBy, now)).filter(
+    (invite) => invite.status === "pending",
+  );
+  if (pending.length >= maxPending) {
+    throw new InviteLimitError(
+      `You already have ${maxPending} pending invites. Revoke one or wait for them to be used or expire.`,
+    );
+  }
+}

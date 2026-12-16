@@ -1,9 +1,11 @@
 import { enqueueFetchLink } from "./jobs/queue";
 import { library } from "./library";
+import { assertWithinQuota } from "./quota";
 import { parseLinkUrl } from "../link-url";
 import type { Database } from "./db/types";
 
 async function saveLink(db: Database, userId: string, input: string) {
+  await assertWithinQuota(db, userId);
   const { url, normalizedUrl, host } = parseLinkUrl(input);
   const item = await library(db, userId).items.insert({
     kind: "link",

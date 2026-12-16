@@ -319,6 +319,10 @@ export function library(db: Executor, userId: string) {
           .orderBy(asc(itemEvents.createdAt), asc(itemEvents.id));
       },
     },
+    async itemCount() {
+      const [row] = await db.select({ total: count() }).from(items).where(eq(items.userId, userId));
+      return row?.total ?? 0;
+    },
     async usage() {
       const [row] = await db
         .select({

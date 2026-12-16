@@ -4,7 +4,9 @@ import { inviteHeader } from "../../auth-context";
 import { createTestDb } from "../db/test-helpers";
 import { afterRegistration, createAuth } from "./create-auth";
 import {
+  assertInviteCapacity,
   completeRegistration,
+  InviteLimitError,
   createInvite,
   hashToken,
   inviteTtlMs,
@@ -469,5 +471,28 @@ describe("setup token", () => {
     const second = await resolveNewUser(adapter, ctx("Robin"), invite, gate());
     await completeRegistration(adapter, second, ctx("Robin"), invite, {}, gate());
     expect(await userCount(adapter)).toBe(2);
+  });
+});
+
+describe("assertInviteCapacity", () => {
+  it("allows invites below the limit and refuses at it, per user", async () => {
+    const { adapter } = await setup();
+    const alice = await register(adapter, "Alice");
+    const bob = await register(adapter, "Bob", (await createInvite(adapter, alice.id)).token);
+    await createInvite(adapter, alice.id);
+    await expect(assertInviteCapacity(adapter, alice.id, 2)).resolves.toBeUndefined();
+    await createInvite(adapter, alice.id);
+    await expect(assertInviteCapacity(adapter, alice.id, 2)).rejects.toBeInstanceOf(
+      InviteLimitError,
+    );
+    await expect(assertInviteCapacity(adapter, bob.id, 2)).resolves.toBeUndefined();
+  });
+
+  it("does not count expired invites", async () => {
+    const { adapter } = await setup();
+    const alice = await register(adapter, "Alice");
+    const old = new Date(Date.now() - inviteTtlMs - 1000);
+    await createInvite(adapter, alice.id, old);
+    await expect(assertInviteCapacity(adapter, alice.id, 1)).resolves.toBeUndefined();
   });
 });

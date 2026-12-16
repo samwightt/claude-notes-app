@@ -173,9 +173,16 @@ export async function retryItem(
   return retryLoaded(db, userId, item, kind, deps);
 }
 
-export async function retryAll(db: Database, userId: string, deps: RetryDeps = defaultRetryDeps) {
+export async function retryAll(
+  db: Database,
+  userId: string,
+  deps: RetryDeps = defaultRetryDeps,
+  limit = Number.POSITIVE_INFINITY,
+) {
   const results = await Promise.all(
-    (await findFailures(db, userId)).map((found) => retryFound(db, userId, found, deps)),
+    (await findFailures(db, userId))
+      .slice(0, limit)
+      .map((found) => retryFound(db, userId, found, deps)),
   );
   return results.filter(Boolean).length;
 }

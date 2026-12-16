@@ -4,6 +4,10 @@ export const DEFAULT_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
 export const DEFAULT_DUPLICATE_DISTANCE = 6;
 export const DEFAULT_OCR_TIMEOUT_MS = 60_000;
 export const DEFAULT_CLIENT_IP_HEADER = "x-forwarded-for";
+export const DEFAULT_MAX_PENDING_INVITES = 20;
+export const DEFAULT_MAX_ITEMS_PER_USER = 100_000;
+export const DEFAULT_MAX_STORAGE_BYTES = 50 * 1024 ** 3;
+export const DEFAULT_RETRY_ALL_LIMIT = 50;
 export const MIN_SECRET_LENGTH = 32;
 export const MIN_SETUP_TOKEN_LENGTH = 16;
 export const MIN_CREDENTIAL_LENGTH = 8;
@@ -102,6 +106,19 @@ const webEntries = {
       ),
     ),
   ),
+  MAX_PENDING_INVITES: v.optional(
+    positiveInt("MAX_PENDING_INVITES"),
+    String(DEFAULT_MAX_PENDING_INVITES),
+  ),
+  MAX_ITEMS_PER_USER: v.optional(
+    positiveInt("MAX_ITEMS_PER_USER"),
+    String(DEFAULT_MAX_ITEMS_PER_USER),
+  ),
+  MAX_STORAGE_BYTES_PER_USER: v.optional(
+    positiveInt("MAX_STORAGE_BYTES_PER_USER"),
+    String(DEFAULT_MAX_STORAGE_BYTES),
+  ),
+  RETRY_ALL_LIMIT: v.optional(positiveInt("RETRY_ALL_LIMIT"), String(DEFAULT_RETRY_ALL_LIMIT)),
   NODE_ENV: v.optional(v.string()),
 };
 
@@ -138,6 +155,12 @@ export interface Config extends WorkerConfig {
   };
   uploadMaxBytes: number;
   bodySizeLimit: number;
+  limits: {
+    maxPendingInvites: number;
+    maxItemsPerUser: number;
+    maxStorageBytesPerUser: number;
+    retryAllLimit: number;
+  };
 }
 
 export class ConfigError extends Error {
@@ -281,6 +304,12 @@ export function parseConfig(
     },
     uploadMaxBytes: e.UPLOAD_MAX_BYTES,
     bodySizeLimit: e.BODY_SIZE_LIMIT,
+    limits: {
+      maxPendingInvites: e.MAX_PENDING_INVITES,
+      maxItemsPerUser: e.MAX_ITEMS_PER_USER,
+      maxStorageBytesPerUser: e.MAX_STORAGE_BYTES_PER_USER,
+      retryAllLimit: e.RETRY_ALL_LIMIT,
+    },
   };
 }
 
