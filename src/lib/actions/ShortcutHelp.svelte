@@ -18,6 +18,7 @@
     id: "shortcuts.close",
     label: "Close keyboard shortcuts",
     keys: ["Escape"],
+    layer: "dialog",
     run: () => (open = false),
     enabled: () => open,
     modal: () => open,

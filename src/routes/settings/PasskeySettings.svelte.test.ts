@@ -1,7 +1,7 @@
 import { page, userEvent } from "vite-plus/test/browser";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
-import { registry } from "#lib/actions/registry.js";
+import { handleKeydown, registry } from "#lib/actions/registry.js";
 import type { PasskeyClient, PasskeyRow } from "#lib/passkeys.js";
 import PasskeySettings from "./PasskeySettings.svelte";
 
@@ -98,6 +98,10 @@ describe("PasskeySettings add", () => {
 });
 
 describe("PasskeySettings escape from a form", () => {
+  const onKeydown = (event: KeyboardEvent) => handleKeydown(registry, event);
+  beforeEach(() => window.addEventListener("keydown", onKeydown));
+  afterEach(() => window.removeEventListener("keydown", onKeydown));
+
   it("closes the add form with Escape while typing in it", async () => {
     setup([row("p1", "1Password")]);
     await page.getByRole("button", { name: "Add passkey" }).click();

@@ -64,14 +64,11 @@
     },
     {
       id: "settings.passkey.cancel",
-      label: "Cancel passkey edit",
+      label: "Cancel removing the passkey",
       keys: ["Escape"],
-      enabled: () => adding || renaming !== null || removing !== null,
-      run: () => {
-        adding = false;
-        renaming = null;
-        removing = null;
-      },
+      layer: "dialog",
+      enabled: () => removing !== null,
+      run: () => (removing = null),
     },
   ]);
 </script>
