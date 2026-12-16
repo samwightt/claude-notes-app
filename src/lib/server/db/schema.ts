@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { doublePrecision, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const items = pgTable(
   "items",
@@ -8,6 +8,11 @@ export const items = pgTable(
     title: text(),
     body: text(),
     storageKey: text(),
+    capturedAt: timestamp({ withTimezone: true }),
+    latitude: doublePrecision(),
+    longitude: doublePrecision(),
+    cameraMake: text(),
+    cameraModel: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("items_created_at_idx").on(t.createdAt)],
