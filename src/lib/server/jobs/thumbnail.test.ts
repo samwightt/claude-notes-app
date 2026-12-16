@@ -68,7 +68,7 @@ describe("generateThumbnail", () => {
     await storage.put("images/r.jpg", new Uint8Array(rotated), "image/jpeg");
     const [item] = await db
       .insert(items)
-      .values({ userId, kind: "image", storageKey: "images/r.jpg", mimeType: "image/png" })
+      .values({ userId, kind: "image", storageKey: "images/r.jpg", mimeType: "image/jpeg" })
       .returning();
     await generateThumbnail(item.id, userId, { db, storage });
     const stored = await storage.get(thumbnailKey("images/r.jpg"));

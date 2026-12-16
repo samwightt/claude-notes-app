@@ -30,8 +30,8 @@ createServer((req, res) => {
     reply(
       res,
       db.query(
-        `INSERT INTO items ("userId", kind, "originalName", "createdAt")
-         SELECT (SELECT id FROM "user" LIMIT 1), 'image', 'img-' || n || '.png', now() - n * interval '1 minute'
+        `INSERT INTO items ("userId", kind, "storageKey", "mimeType", "originalName", "createdAt")
+         SELECT (SELECT id FROM "user" LIMIT 1), 'image', 'seed/img-' || n, 'image/png', 'img-' || n || '.png', now() - n * interval '1 minute'
          FROM generate_series(1, $1::int) AS n`,
         [count],
       ),
