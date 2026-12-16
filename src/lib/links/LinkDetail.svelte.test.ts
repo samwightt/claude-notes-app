@@ -112,6 +112,27 @@ describe("LinkDetail", () => {
     expect(mocks.requestLinkRefetch).not.toHaveBeenCalled();
   });
 
+  it("shows a pending Refetch as a plain disabled button, not as busy", async () => {
+    render(LinkDetail, { data: data({ status: "pending", fetchedAt: null }) });
+    const refetch = page.getByRole("button", { name: "Refetch" });
+    await expect.element(refetch).toBeDisabled();
+    await expect.element(refetch).toHaveAttribute("aria-busy", "false");
+    expect(getComputedStyle(refetch.element()).animationName).toBe("none");
+    expect(getComputedStyle(refetch.element()).cursor).toBe("not-allowed");
+  });
+
+  it("shows Refetch as busy only while the user's own request is running", async () => {
+    let finish: (ok: boolean) => void = () => {};
+    mocks.requestLinkRefetch.mockReturnValue(new Promise<boolean>((resolve) => (finish = resolve)));
+    render(LinkDetail, { data: data() });
+    const refetch = page.getByRole("button", { name: "Refetch" });
+    await expect.element(refetch).toHaveAttribute("aria-busy", "false");
+    await refetch.click();
+    await expect.element(refetch).toHaveAttribute("aria-busy", "true");
+    finish(true);
+    await expect.element(refetch).toHaveAttribute("aria-busy", "false");
+  });
+
   it("fills the form from a finished fetch unless the user has typed", async () => {
     const screen = await render(LinkDetail, {
       data: data({ status: "pending", title: null, description: null }),
@@ -148,6 +169,16 @@ describe("LinkDetail", () => {
       title: "Mine",
       description: "About things",
     });
+  });
+
+  it("disables Save changes again when an edit is reverted", async () => {
+    render(LinkDetail, { data: data() });
+    const save = page.getByRole("button", { name: "Save changes" });
+    const title = page.getByRole("textbox", { name: "Title" });
+    await title.fill("Different");
+    await expect.element(save).toBeEnabled();
+    await title.fill("A fine post");
+    await expect.element(save).toBeDisabled();
   });
 
   it("moves to the trash and returns to the board page", async () => {
