@@ -68,8 +68,10 @@ test("uploads pasted and dropped images and reports a rejected file", async ({ p
 });
 
 test("choosing files with the u shortcut opens the picker", async ({ page }) => {
-  await signUp(page);
+  // Playwright enables file chooser interception asynchronously when the listener is added.
+  // Subscribe before anything else so the interception is live by the time `u` is pressed.
   const chooser = page.waitForEvent("filechooser");
+  await signUp(page);
   await page.keyboard.press("u");
   expect(await chooser).toBeTruthy();
 });

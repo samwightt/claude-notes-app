@@ -3,6 +3,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "e2e",
   workers: 1,
+  reporter: process.env.CI ? [["list"], ["github"]] : "list",
   webServer: [
     { command: "pnpm exec tsx e2e/pglite-server.ts", port: 5433 },
     { command: "pnpm exec tsx e2e/fake-s3.ts", port: 9100 },
