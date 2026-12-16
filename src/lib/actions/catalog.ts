@@ -64,6 +64,13 @@ export const actionCatalog: CatalogAction[] = [
   { id: "grid.open-original", label: "Open selected link in a new tab", keys: ["o"] },
   { id: "grid.newer", label: "Newer page", keys: ["PageUp"] },
   { id: "grid.older", label: "Older page", keys: ["PageDown"] },
+  {
+    id: "grid.density.cycle",
+    label: "Cycle tile density (Compact, Comfortable, Large)",
+    keys: ["d"],
+  },
+  { id: "board.view.toggle", label: "Switch between grid and table view", keys: ["v"] },
+  { id: "tags.add", label: "Add a tag", keys: ["t"] },
   { id: "link.open", label: "Open link in a new tab", keys: ["o"] },
   { id: "link.copy", label: "Copy link address", keys: ["c"] },
   { id: "link.refetch", label: "Refetch link details", keys: ["f"] },
