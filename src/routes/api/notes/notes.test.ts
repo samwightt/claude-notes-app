@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { stubConfigEnv } from "#lib/server/test-env.js";
 import { items } from "#lib/server/db/schema.js";
 import { createTestDb, createTestUser } from "#lib/server/db/test-helpers.js";
 import { library } from "#lib/server/library/index.js";
@@ -18,6 +19,8 @@ const { POST } = await import("./+server");
 let db: Awaited<ReturnType<typeof createTestDb>>;
 
 beforeEach(async () => {
+  vi.unstubAllEnvs();
+  stubConfigEnv();
   db = await createTestDb();
   await createTestUser(db, "alice");
   await createTestUser(db, "bob");
@@ -33,6 +36,16 @@ const post = (user: unknown, body: unknown) =>
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
   } as never) as Promise<Response>;
+
+describe("POST /api/notes quota", () => {
+  it("refuses a note with 413 once the user reaches the item limit, without affecting others", async () => {
+    stubConfigEnv({ MAX_ITEMS_PER_USER: "1" });
+    expect((await post({ id: "alice" }, { body: "one" })).status).toBe(201);
+    await expect(post({ id: "alice" }, { body: "two" })).rejects.toMatchObject({ status: 413 });
+    expect((await post({ id: "bob" }, { body: "mine" })).status).toBe(201);
+    expect(await db.select().from(items)).toHaveLength(2);
+  });
+});
 
 describe("POST /api/notes", () => {
   it("creates one note row owned by the signed-in user", async () => {

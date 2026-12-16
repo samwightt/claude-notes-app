@@ -1,0 +1,298 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "709a62f2-c90c-4527-a89a-33a2938eae81",
+  "prevIds": [
+    "61ccb317-69cb-4a15-b507-55b8055bb3cb",
+    "2199cae7-3f4e-428e-aa2d-ce40f76eb2b3"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tag_alias"
+      ],
+      "writes": [
+        "s|tbl|public.tag_alias",
+        "n|tbl|public.tag_alias",
+        "e|tbl|public.tag_alias",
+        "n|rel|public.tag_alias",
+        "n|type|public.tag_alias",
+        "n|rel|public.tag_alias_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tag_alias",
+        "tag_alias_user_id_lower_alias_unique"
+      ],
+      "writes": [
+        "s|idx|public.tag_alias_user_id_lower_alias_unique",
+        "n|idx|public.tag_alias_user_id_lower_alias_unique",
+        "e|idx|public.tag_alias_user_id_lower_alias_unique",
+        "n|rel|public.tag_alias_user_id_lower_alias_unique"
+      ],
+      "reads": [
+        "n|tbl|public.tag_alias",
+        "n|sch|public",
+        "n|col|public.tag_alias.userId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tag_alias",
+        "tag_alias_tag_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.tag_alias_tag_id_idx",
+        "n|idx|public.tag_alias_tag_id_idx",
+        "e|idx|public.tag_alias_tag_id_idx",
+        "n|rel|public.tag_alias_tag_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tag_alias",
+        "n|sch|public",
+        "n|col|public.tag_alias.tagId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tag_alias"
+      ],
+      "writes": [
+        "s|fk|public.tag_alias.tag_alias_userId_user_id_fkey",
+        "n|fk|public.tag_alias.tag_alias_userId_user_id_fkey",
+        "e|fk|public.tag_alias.tag_alias_userId_user_id_fkey",
+        "n|con|public.tag_alias.tag_alias_userId_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tag_alias",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.tag_alias.userId",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tag_alias"
+      ],
+      "writes": [
+        "s|fk|public.tag_alias.tag_alias_tagId_tags_id_fkey",
+        "n|fk|public.tag_alias.tag_alias_tagId_tags_id_fkey",
+        "e|fk|public.tag_alias.tag_alias_tagId_tags_id_fkey",
+        "n|con|public.tag_alias.tag_alias_tagId_tags_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tag_alias",
+        "n|sch|public",
+        "n|tbl|public.tags",
+        "n|sch|public",
+        "n|col|public.tag_alias.tagId",
+        "n|col|public.tags.id",
+        "e|uniqueness|public.tags.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tag_alias",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tag_alias",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tag_alias",
+        "name": "userId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tag_alias",
+        "name": "tagId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tag_alias",
+        "name": "alias",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tag_alias",
+        "name": "tag_alias_user_id_lower_alias_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "userId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "lower(\"alias\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tag_alias",
+        "name": "tag_alias_tag_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "tagId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tag_alias",
+        "name": "tag_alias_userId_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "userId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tag_alias",
+        "name": "tag_alias_tagId_tags_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "tagId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tags",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tag_alias",
+        "name": "tag_alias_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

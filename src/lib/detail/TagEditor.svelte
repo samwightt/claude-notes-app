@@ -34,7 +34,7 @@
 </script>
 
 <section aria-label="Tags">
-  <h3>Tags</h3>
+  <h3 class="field-label">Tags</h3>
   {#if tags.length}
     <ul>
       {#each tags as tag (tag.id)}
@@ -48,7 +48,7 @@
       {/each}
     </ul>
   {:else}
-    <p class="empty">No tags yet.</p>
+    <p class="empty-state">No tags yet.</p>
   {/if}
   <form class="add" method="POST" action="?/addTag" use:enhance>
     <input
@@ -75,10 +75,6 @@
 
   h3 {
     margin: 0 0 var(--space-1);
-    color: var(--color-text-muted);
-    font-size: var(--font-size);
-    font-weight: normal;
-    text-transform: uppercase;
   }
 
   ul {
@@ -124,9 +120,8 @@
     font-size: var(--font-size-large);
   }
 
-  .empty {
+  .empty-state {
     margin: 0 0 var(--space-2);
-    color: var(--color-text-muted);
   }
 
   .add {

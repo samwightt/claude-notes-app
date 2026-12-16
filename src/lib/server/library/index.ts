@@ -20,7 +20,15 @@ import { isUuid } from "../validation";
 import type { Executor } from "../db/types";
 import { DEFAULT_DENSITY, type Density } from "../../density";
 import { DEFAULT_THEME, type Theme } from "../../theme";
-import { itemEvents, itemTags, items, shortcutOverrides, tags, userSettings } from "../db/schema";
+import {
+  itemEvents,
+  itemTags,
+  items,
+  shortcutOverrides,
+  tagAliases,
+  tags,
+  userSettings,
+} from "../db/schema";
 import { USER_SOURCE, type ItemEventKind } from "../../item-events";
 import type { DateFilter } from "../../grid/date-filter";
 
@@ -86,10 +94,45 @@ export function library(db: Executor, userId: string) {
           and(
             eq(itemTags.itemId, items.id),
             eq(tags.userId, userId),
-            sql`lower(${tags.name}) = lower(${name})`,
+            or(
+              sql`lower(${tags.name}) = lower(${name})`,
+              inArray(
+                tags.id,
+                db
+                  .select({ id: tagAliases.tagId })
+                  .from(tagAliases)
+                  .where(
+                    and(
+                      eq(tagAliases.userId, userId),
+                      sql`lower(${tagAliases.alias}) = lower(${name})`,
+                    ),
+                  ),
+              ),
+            ),
           ),
         ),
     );
+  const findTag = async (name: string) => {
+    const [direct] = await db
+      .select()
+      .from(tags)
+      .where(and(eq(tags.userId, userId), sql`lower(${tags.name}) = lower(${name})`))
+      .limit(1);
+    if (direct) return direct;
+    const [viaAlias] = await db
+      .select({ tag: tags })
+      .from(tagAliases)
+      .innerJoin(tags, eq(tags.id, tagAliases.tagId))
+      .where(
+        and(
+          eq(tagAliases.userId, userId),
+          eq(tags.userId, userId),
+          sql`lower(${tagAliases.alias}) = lower(${name})`,
+        ),
+      )
+      .limit(1);
+    return viaAlias?.tag ?? null;
+  };
   const boardCondition = (filter?: DateFilter, tag?: string | null, cells = false) =>
     and(
       eq(items.userId, userId),
@@ -355,6 +398,10 @@ export function library(db: Executor, userId: string) {
           .orderBy(asc(itemEvents.createdAt), asc(itemEvents.id));
       },
     },
+    async itemCount() {
+      const [row] = await db.select({ total: count() }).from(items).where(eq(items.userId, userId));
+      return row?.total ?? 0;
+    },
     async usage() {
       const [row] = await db
         .select({
@@ -438,11 +485,64 @@ export function library(db: Executor, userId: string) {
       owned: (extra?: SQL) => and(eq(tags.userId, userId), extra),
       list: () => db.select().from(tags).where(eq(tags.userId, userId)).orderBy(tags.name),
       async insert(values: NewTag) {
+        if (await findTag(values.name.trim())) throw new Error("That name is already in use");
         const [row] = await db
           .insert(tags)
           .values({ ...values, userId })
           .returning();
         return row;
+      },
+      async resolveName(rawName: string) {
+        const name = rawName.trim();
+        return (await findTag(name))?.name ?? name;
+      },
+      async suggestions() {
+        const names = await db
+          .select({ name: tags.name })
+          .from(tags)
+          .where(eq(tags.userId, userId));
+        const aliases = await db
+          .select({ name: tagAliases.alias })
+          .from(tagAliases)
+          .where(eq(tagAliases.userId, userId));
+        return [...names, ...aliases].map((row) => row.name).sort((a, b) => a.localeCompare(b));
+      },
+      aliasesFor: (tagId: string) =>
+        db
+          .select({ id: tagAliases.id, alias: tagAliases.alias })
+          .from(tagAliases)
+          .where(and(eq(tagAliases.userId, userId), eq(tagAliases.tagId, tagId)))
+          .orderBy(tagAliases.alias),
+      async addAlias(tagId: string, rawAlias: string) {
+        const alias = rawAlias.trim();
+        if (!alias) return { ok: false as const, reason: "empty" as const };
+        if (!isUuid(tagId)) return { ok: false as const, reason: "not-found" as const };
+        const [tag] = await db
+          .select({ id: tags.id })
+          .from(tags)
+          .where(and(eq(tags.userId, userId), eq(tags.id, tagId)))
+          .limit(1);
+        if (!tag) return { ok: false as const, reason: "not-found" as const };
+        if (await findTag(alias)) return { ok: false as const, reason: "taken" as const };
+        const [row] = await db
+          .insert(tagAliases)
+          .values({ userId, tagId, alias })
+          .onConflictDoNothing()
+          .returning()
+          .catch((error: unknown) => {
+            if ((error as { cause?: { code?: string } }).cause?.code === "23505") return [];
+            throw error;
+          });
+        if (!row) return { ok: false as const, reason: "taken" as const };
+        return { ok: true as const, alias: { id: row.id, alias: row.alias } };
+      },
+      async removeAlias(aliasId: string) {
+        if (!isUuid(aliasId)) return false;
+        const removed = await db
+          .delete(tagAliases)
+          .where(and(eq(tagAliases.userId, userId), eq(tagAliases.id, aliasId)))
+          .returning();
+        return removed.length > 0;
       },
       async listWithCounts() {
         const liveBoardItem = and(eq(items.userId, userId), live, boardKinds);
@@ -467,15 +567,27 @@ export function library(db: Executor, userId: string) {
           )
           .orderBy(tags.name);
       },
+      async count() {
+        const [row] = await db.select({ total: count() }).from(tags).where(eq(tags.userId, userId));
+        return row?.total ?? 0;
+      },
+      async hasName(rawName: string) {
+        const [row] = await db
+          .select({ id: tags.id })
+          .from(tags)
+          .where(and(eq(tags.userId, userId), sql`lower(${tags.name}) = lower(${rawName.trim()})`))
+          .limit(1);
+        return row !== undefined;
+      },
       async addToItem(itemId: string, rawName: string) {
         const name = rawName.trim();
         if (!name || !(await itemExists(itemId))) return null;
-        await db.insert(tags).values({ name, userId }).onConflictDoNothing();
-        const [tag] = await db
-          .select()
-          .from(tags)
-          .where(and(eq(tags.userId, userId), sql`lower(${tags.name}) = lower(${name})`))
-          .limit(1);
+        let tag = await findTag(name);
+        if (!tag) {
+          await db.insert(tags).values({ name, userId }).onConflictDoNothing();
+          tag = await findTag(name);
+        }
+        if (!tag) return null;
         const linked = await db
           .insert(itemTags)
           .values({ itemId, tagId: tag.id })

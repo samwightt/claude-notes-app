@@ -116,6 +116,24 @@ export const tags = pgTable(
   ],
 );
 
+export const tagAliases = pgTable(
+  "tag_alias",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    tagId: uuid()
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+    alias: text().notNull(),
+  },
+  (t) => [
+    uniqueIndex("tag_alias_user_id_lower_alias_unique").on(t.userId, sql`lower(${t.alias})`),
+    index("tag_alias_tag_id_idx").on(t.tagId),
+  ],
+);
+
 export const itemTags = pgTable(
   "item_tags",
   {
