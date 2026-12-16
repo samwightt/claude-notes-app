@@ -5,7 +5,14 @@ import { items } from "./db/schema";
 type Db = PgAsyncDatabase<PgQueryResultHKT, any>;
 type Item = typeof items.$inferSelect;
 
-export class GroupError extends Error {}
+export class GroupError extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 404 | 409 = 400,
+  ) {
+    super(message);
+  }
+}
 
 async function requireSet(db: Db, userId: string, id: string, lock = false) {
   const query = db
@@ -13,7 +20,7 @@ async function requireSet(db: Db, userId: string, id: string, lock = false) {
     .from(items)
     .where(and(eq(items.userId, userId), eq(items.id, id)));
   const [row] = await (lock ? query.for("update") : query);
-  if (!row || row.kind !== "set") throw new GroupError("Group not found");
+  if (!row || row.kind !== "set") throw new GroupError("Group not found", 404);
   return row;
 }
 
@@ -88,9 +95,11 @@ export async function addMember(
     const [image] = await tx
       .select()
       .from(items)
-      .where(and(eq(items.userId, userId), eq(items.id, imageId)));
-    if (!image || image.kind !== "image") throw new GroupError("Only images can join a group");
-    if (image.groupId) throw new GroupError("Image is already in a group");
+      .where(and(eq(items.userId, userId), eq(items.id, imageId)))
+      .for("update");
+    if (!image) throw new GroupError("Image not found", 404);
+    if (image.kind !== "image") throw new GroupError("Only images can join a group");
+    if (image.groupId) throw new GroupError("Image is already in a group", 409);
     const size = await memberCount(tx, userId, groupId);
     const at = position === undefined ? size : Math.min(Math.max(position, 0), size);
     await tx
@@ -113,11 +122,99 @@ export async function removeMember(db: Db, userId: string, imageId: string) {
       .where(and(eq(items.userId, userId), eq(items.id, imageId)));
     if (!image?.groupId) return;
     await requireSet(tx, userId, image.groupId, true);
+    await assertStillIn(tx, userId, imageId, image.groupId);
     await tx
       .update(items)
       .set({ groupId: null, position: null })
       .where(and(eq(items.userId, userId), eq(items.id, imageId)));
     await renumberGroup(tx, userId, image.groupId);
+    if ((await memberCount(tx, userId, image.groupId)) === 0) {
+      await tx.delete(items).where(and(eq(items.userId, userId), eq(items.id, image.groupId)));
+    }
+  });
+}
+
+async function assertStillIn(db: Db, userId: string, imageId: string, groupId: string) {
+  const [current] = await db
+    .select()
+    .from(items)
+    .where(and(eq(items.userId, userId), eq(items.id, imageId)))
+    .for("update");
+  if (current?.groupId !== groupId) throw new GroupError("Image changed groups; retry", 409);
+}
+
+export async function moveInGroup(db: Db, userId: string, imageId: string, position: number) {
+  if (!Number.isInteger(position)) throw new GroupError("Position must be an integer");
+  await db.transaction(async (tx) => {
+    const [image] = await tx
+      .select()
+      .from(items)
+      .where(and(eq(items.userId, userId), eq(items.id, imageId)));
+    if (!image) throw new GroupError("Image not found", 404);
+    if (!image.groupId) throw new GroupError("Image is not in a group");
+    const groupId = image.groupId;
+    await requireSet(tx, userId, groupId, true);
+    await assertStillIn(tx, userId, imageId, groupId);
+    const members = await tx
+      .select({ id: items.id })
+      .from(items)
+      .where(and(eq(items.userId, userId), eq(items.groupId, groupId)))
+      .orderBy(asc(items.position));
+    const ids = members.map((m) => m.id);
+    ids.splice(ids.indexOf(imageId), 1);
+    ids.splice(Math.min(Math.max(position, 0), ids.length), 0, imageId);
+    for (const [i, id] of ids.entries()) {
+      await tx
+        .update(items)
+        .set({ position: -i - 1 })
+        .where(and(eq(items.userId, userId), eq(items.id, id)));
+    }
+    await tx
+      .update(items)
+      .set({ position: sql`-${items.position} - 1` })
+      .where(and(eq(items.userId, userId), eq(items.groupId, groupId)));
+  });
+}
+
+export async function appendToGroup(
+  db: Db,
+  userId: string,
+  targetId: string,
+  imageId: string,
+  position?: number,
+) {
+  if (targetId === imageId) throw new GroupError("Cannot group an image with itself");
+  return db.transaction(async (tx) => {
+    const [target] = await tx
+      .select()
+      .from(items)
+      .where(and(eq(items.userId, userId), eq(items.id, targetId)));
+    if (!target) throw new GroupError("Group not found", 404);
+    if (target.kind === "set") {
+      await addMember(tx, userId, targetId, imageId, position);
+      return targetId;
+    }
+    if (target.kind !== "image" || target.groupId) {
+      throw new GroupError("Target must be an image that is not in a group, or a group");
+    }
+    const [image] = await tx
+      .select()
+      .from(items)
+      .where(and(eq(items.userId, userId), eq(items.id, imageId)))
+      .for("update");
+    if (!image) throw new GroupError("Image not found", 404);
+    if (image.kind !== "image") throw new GroupError("Only images can join a group");
+    if (image.groupId) throw new GroupError("Image is already in a group", 409);
+    const group = await createGroup(tx, userId);
+    await addMember(tx, userId, group.id, targetId);
+    await addMember(
+      tx,
+      userId,
+      group.id,
+      imageId,
+      position === undefined ? undefined : Math.max(position, 0),
+    );
+    return group.id;
   });
 }
 
