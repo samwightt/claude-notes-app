@@ -176,12 +176,17 @@ describe("device link sign-in", () => {
   });
 
   describe("pending links when access is cut off", () => {
-    const post = (env: Awaited<ReturnType<typeof setup>>, path: string, cookie: string) =>
+    const post = (
+      env: Awaited<ReturnType<typeof setup>>,
+      path: string,
+      cookie: string,
+      body: unknown = {},
+    ) =>
       env.auth.handler(
         new Request(`http://localhost/api/auth${path}`, {
           method: "POST",
           headers: { "content-type": "application/json", origin: "http://localhost", cookie },
-          body: JSON.stringify({}),
+          body: JSON.stringify(body),
         }),
       );
 
@@ -198,6 +203,19 @@ describe("device link sign-in", () => {
         expect(await listDeviceLinks(env.db, "bob")).toHaveLength(1);
       },
     );
+
+    it("revokes unused links when a passkey is deleted, but not when the deletion is refused", async () => {
+      const env = await setup();
+      await env.addUser("carol", ["p1", "p2"]);
+      await issueDeviceLink(env.db, "carol");
+      const cookie = (await env.headersFor("carol")).get("cookie")!;
+      const refused = await post(env, "/passkey/delete-passkey", cookie, { id: "nope" });
+      expect(refused.status).toBeGreaterThanOrEqual(400);
+      expect(await listDeviceLinks(env.db, "carol")).toHaveLength(1);
+      const ok = await post(env, "/passkey/delete-passkey", cookie, { id: "p1" });
+      expect(ok.status).toBe(200);
+      expect(await listDeviceLinks(env.db, "carol")).toEqual([]);
+    });
 
     it("leaves links alone for requests that are not signed in", async () => {
       const env = await setup();

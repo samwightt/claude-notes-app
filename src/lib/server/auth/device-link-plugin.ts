@@ -8,11 +8,7 @@ import type { Database } from "../db/types";
 import { DEVICE_SESSION_TTL_MS, redeemDeviceLink, revokePendingDeviceLinks } from "./device-links";
 import { recordSignIn } from "./sign-in-activity";
 
-const linkRevokingPaths = [
-  "/passkey/delete-passkey",
-  "/revoke-sessions",
-  "/revoke-other-sessions",
-] as const;
+const sessionRevokingPaths = ["/revoke-sessions", "/revoke-other-sessions"];
 
 const invalid = () =>
   new APIError("UNAUTHORIZED", { message: "This link is invalid or has expired." });
@@ -41,8 +37,18 @@ export function deviceLinkAuth({ db }: { db: Database }) {
           }),
         },
         {
-          matcher: (ctx) => (linkRevokingPaths as readonly string[]).includes(ctx.path ?? ""),
+          matcher: (ctx) => sessionRevokingPaths.includes(ctx.path ?? ""),
           handler: createAuthMiddleware(async (ctx) => {
+            const session = await getSessionFromCtx(ctx);
+            if (session) await revokePendingDeviceLinks(db, session.user.id);
+          }),
+        },
+      ],
+      after: [
+        {
+          matcher: (ctx) => ctx.path === "/passkey/delete-passkey",
+          handler: createAuthMiddleware(async (ctx) => {
+            if (ctx.context.returned instanceof Error) return;
             const session = await getSessionFromCtx(ctx);
             if (session) await revokePendingDeviceLinks(db, session.user.id);
           }),

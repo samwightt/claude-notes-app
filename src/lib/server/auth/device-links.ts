@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, count, desc, eq, gt, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import * as v from "valibot";
 import type { Database } from "../db/types";
 import { deviceLinks } from "../db/schema";
@@ -22,6 +22,21 @@ export async function issueDeviceLink(db: Database, userId: string, now = new Da
 }
 
 export class DeviceLinkLimitError extends Error {}
+
+export function issueDeviceLinkWithinLimit(
+  db: Database,
+  userId: string,
+  maxPending: number,
+  now = new Date(),
+) {
+  return db.transaction(async (tx) => {
+    await (tx as unknown as { execute(query: unknown): Promise<unknown> }).execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`device-links:${userId}`}))`,
+    );
+    await assertDeviceLinkCapacity(tx as unknown as Database, userId, maxPending, now);
+    return issueDeviceLink(tx as unknown as Database, userId, now);
+  });
+}
 
 export async function assertDeviceLinkCapacity(
   db: Database,

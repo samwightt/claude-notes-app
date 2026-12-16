@@ -4,9 +4,8 @@ import { valibot } from "sveltekit-superforms/adapters";
 import { auth, getAuthAdapter } from "../../lib/server/auth";
 import { listSignInActivity } from "../../lib/server/auth/sign-in-activity";
 import {
-  assertDeviceLinkCapacity,
   DeviceLinkLimitError,
-  issueDeviceLink,
+  issueDeviceLinkWithinLimit,
   listDeviceLinks,
   revokeDeviceLink,
 } from "../../lib/server/auth/device-links";
@@ -79,8 +78,11 @@ export const actions: Actions = {
     requireFreshSession(locals.sessionCreatedAt);
     let created;
     try {
-      await assertDeviceLinkCapacity(db, user.id, getConfig().limits.maxPendingDeviceLinks);
-      created = await issueDeviceLink(db, user.id);
+      created = await issueDeviceLinkWithinLimit(
+        db,
+        user.id,
+        getConfig().limits.maxPendingDeviceLinks,
+      );
     } catch (e) {
       if (e instanceof DeviceLinkLimitError) return fail(429, { message: e.message });
       throw e;

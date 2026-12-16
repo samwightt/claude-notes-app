@@ -8,6 +8,7 @@ import {
   DEVICE_LINK_TTL_MS,
   DeviceLinkLimitError,
   issueDeviceLink,
+  issueDeviceLinkWithinLimit,
   listDeviceLinks,
   peekDeviceLink,
   purgeDeviceLinks,
@@ -129,6 +130,18 @@ describe("device link capacity", () => {
     await expect(assertDeviceLinkCapacity(db, alice, 2, now)).rejects.toBeInstanceOf(
       DeviceLinkLimitError,
     );
+  });
+
+  it("holds the cap under concurrent requests", async () => {
+    const { db, alice } = await setup();
+    const results = await Promise.allSettled(
+      Array.from({ length: 6 }, () => issueDeviceLinkWithinLimit(db, alice, 2, now)),
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+    for (const r of results.filter((r) => r.status === "rejected")) {
+      expect(r.reason).toBeInstanceOf(DeviceLinkLimitError);
+    }
+    expect(await listDeviceLinks(db, alice, now)).toHaveLength(2);
   });
 
   it("does not count expired, used or revoked links, or another user's", async () => {
