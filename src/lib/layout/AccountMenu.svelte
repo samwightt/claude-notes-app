@@ -42,14 +42,18 @@
   }
 
   async function doSignOut() {
-    hide(false);
+    hide();
     const result = await signOutAndLeave({ signOut, navigate });
     if (!result.ok) toasts.error(result.message);
   }
 
   function showShortcuts() {
-    hide(false);
+    hide();
     registry.dispatch("?");
+  }
+
+  function onMenuKeydown(event: KeyboardEvent) {
+    if (event.key === "Tab") hide();
   }
 
   function onOutsidePointer(event: PointerEvent) {
@@ -118,7 +122,7 @@
     <span class="caret" aria-hidden="true">▾</span>
   </button>
   {#if open}
-    <div class="menu" role="menu" aria-label="Account" bind:this={menu}>
+    <div class="menu" role="menu" aria-label="Account" tabindex="-1" bind:this={menu} onkeydown={onMenuKeydown}>
       {#if entries.includes("settings")}
         <a role="menuitem" href="/settings" onclick={() => hide(false)}>Settings</a>
       {/if}

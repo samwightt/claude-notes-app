@@ -31,4 +31,16 @@ describe("signOutAndLeave", () => {
     });
     expect(result).toEqual({ ok: false, message: "Could not sign out." });
   });
+
+  it("reports a failure when sign out throws", async () => {
+    const navigate = vi.fn<SignOutDeps["navigate"]>();
+    const result = await signOutAndLeave({
+      signOut: async () => {
+        throw new Error("offline");
+      },
+      navigate,
+    });
+    expect(result).toEqual({ ok: false, message: "Could not sign out." });
+    expect(navigate).not.toHaveBeenCalled();
+  });
 });

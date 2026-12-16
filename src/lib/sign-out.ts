@@ -4,7 +4,12 @@ export type SignOutDeps = {
 };
 
 export async function signOutAndLeave({ signOut, navigate }: SignOutDeps) {
-  const result = await signOut();
+  let result;
+  try {
+    result = await signOut();
+  } catch {
+    return { ok: false as const, message: "Could not sign out." };
+  }
   if (result?.error)
     return { ok: false as const, message: result.error.message ?? "Could not sign out." };
   await navigate("/login", { invalidateAll: true });

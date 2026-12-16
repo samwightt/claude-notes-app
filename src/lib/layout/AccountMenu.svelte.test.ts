@@ -1,5 +1,5 @@
 import { page, userEvent } from "vite-plus/test/browser";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
 import { toasts } from "#lib/toast/toasts.svelte.js";
@@ -19,7 +19,8 @@ const trigger = () => page.getByRole("button", { name: "Account menu for Ada" })
 
 describe("AccountMenu", () => {
   const onKeydown = (event: KeyboardEvent) => handleKeydown(registry, event);
-  window.addEventListener("keydown", onKeydown);
+  beforeAll(() => window.addEventListener("keydown", onKeydown));
+  afterAll(() => window.removeEventListener("keydown", onKeydown));
 
   it("opens from the trigger and lists every entry", async () => {
     setup();
@@ -72,6 +73,18 @@ describe("AccountMenu", () => {
     setup();
     await trigger().click();
     await userEvent.click(document.body);
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("closes when keyboard focus leaves the menu", async () => {
+    render(AccountMenu, {
+      name: "Ada",
+      entries: [...all],
+      signOut: vi.fn<SignOutDeps["signOut"]>(),
+      navigate: vi.fn<SignOutDeps["navigate"]>(),
+    } as never);
+    await trigger().click();
+    await userEvent.keyboard("{Tab}");
     await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
   });
 
