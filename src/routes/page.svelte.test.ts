@@ -5,7 +5,7 @@ import Page from "./+page.svelte";
 
 vi.mock("$app/navigation", () => ({ invalidateAll: vi.fn<() => Promise<void>>() }));
 
-const empty = { images: [], total: 0, page: 1, pages: 1 };
+const empty = { items: [], counts: { images: 0, notes: 0 }, total: 0, page: 1, pages: 1 };
 
 describe("library page", () => {
   it("shows the empty state with a single upload button", async () => {
@@ -13,6 +13,24 @@ describe("library page", () => {
     await expect.element(page.getByText("Nothing saved yet.")).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Upload images" })).toBeVisible();
     expect(page.getByRole("button", { name: "Upload images" }).elements()).toHaveLength(1);
+  });
+
+  it("counts notes and images together in the header", async () => {
+    render(Page, {
+      data: {
+        items: [
+          { id: "n", kind: "note", name: "Memo", excerpt: "Memo" },
+          { id: "i", kind: "image", name: "a.png" },
+        ],
+        counts: { images: 1, notes: 1 },
+        total: 2,
+        page: 1,
+        pages: 1,
+      },
+    } as never);
+    await expect.element(page.getByText("2 items")).toBeVisible();
+    await expect.element(page.getByRole("link", { name: "Memo" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "New note" })).toBeVisible();
   });
 
   it("opens the file chooser from the empty state button", async () => {

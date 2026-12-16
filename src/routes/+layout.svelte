@@ -24,6 +24,7 @@
     max-width: var(--page-max);
     margin: 0 auto;
     padding: var(--space-2);
+    padding-bottom: calc(var(--space-2) + var(--toast-clearance, 0px));
   }
 
   main:has(:global([data-wide])) {

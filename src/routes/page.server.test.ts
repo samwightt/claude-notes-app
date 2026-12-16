@@ -18,7 +18,8 @@ const run = (userId: string, search = "") =>
     page: number;
     pages: number;
     total: number;
-    images: Array<{ id: string; name: string | null }>;
+    counts: { images: number; notes: number };
+    items: Array<{ id: string; kind: string; name: string | null; excerpt?: string }>;
   }>;
 
 describe("/ load", () => {
@@ -39,21 +40,27 @@ describe("/ load", () => {
         originalName: `a${i}.png`,
         createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)),
       })),
-      { userId: "alice", kind: "note" as const, body: "hi" },
+      {
+        userId: "alice",
+        kind: "note" as const,
+        body: "hi there\nsecond line",
+        createdAt: new Date(Date.UTC(2025, 0, 1)),
+      },
       { userId: "bob", kind: "image" as const, ...imageFile(), originalName: "bob.png" },
     ]);
   });
 
   it("shows the newest 60 images on page 1", async () => {
     const data = await run("alice");
-    expect(data).toMatchObject({ page: 1, pages: 2, total: 61 });
-    expect(data.images).toHaveLength(60);
-    expect(data.images[0].name).toBe("a60.png");
+    expect(data).toMatchObject({ page: 1, pages: 2, total: 62, counts: { images: 61, notes: 1 } });
+    expect(data.items).toHaveLength(60);
+    expect(data.items[0].name).toBe("a60.png");
   });
 
   it("shows the remainder on page 2", async () => {
     const data = await run("alice", "?page=2");
-    expect(data.images.map((image) => image.name)).toEqual(["a0.png"]);
+    expect(data.items.map((item) => item.name)).toEqual(["a0.png", "hi there"]);
+    expect(data.items[1]).toMatchObject({ kind: "note", excerpt: "hi there\nsecond line" });
   });
 
   it("treats junk page numbers as page 1", async () => {
@@ -71,11 +78,11 @@ describe("/ load", () => {
   it("redirects to the root when the library is empty and a later page is asked for", async () => {
     await createTestUser(db as never, "carol");
     await expect(run("carol", "?page=3")).rejects.toMatchObject({ status: 303, location: "/" });
-    expect(await run("carol")).toMatchObject({ page: 1, pages: 1, total: 0, images: [] });
+    expect(await run("carol")).toMatchObject({ page: 1, pages: 1, total: 0, items: [] });
   });
 
   it("only shows the signed-in user's images", async () => {
     const data = await run("bob");
-    expect(data.images.map((image) => image.name)).toEqual(["bob.png"]);
+    expect(data.items.map((item) => item.name)).toEqual(["bob.png"]);
   });
 });

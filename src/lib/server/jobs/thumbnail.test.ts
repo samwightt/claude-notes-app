@@ -76,12 +76,23 @@ describe("generateThumbnail", () => {
     expect([meta.width, meta.height]).toEqual([100, 200]);
   });
 
-  it("throws, so the job is retried, while the original is missing", async () => {
+  it("marks the item permanently failed when the original is missing", async () => {
     const { db, item, userId } = await setup();
     const empty = createMemoryStorage();
-    await expect(generateThumbnail(item.id, userId, { db, storage: empty })).rejects.toThrow(
-      "not in storage",
+    await expect(generateThumbnail(item.id, userId, { db, storage: empty })).rejects.toBeInstanceOf(
+      UnprocessableImageError,
     );
+    const [saved] = await db.select().from(items).where(eq(items.id, item.id));
+    expect(saved.thumbnailError).toBe("original missing");
+    expect(saved.thumbnailErrorAt).toBeInstanceOf(Date);
+  });
+
+  it("resets the repair counter once the thumbnail exists", async () => {
+    const { db, storage, item, userId } = await setup();
+    await db.update(items).set({ thumbnailRepairs: 2 }).where(eq(items.id, item.id));
+    await generateThumbnail(item.id, userId, { db, storage });
+    const [saved] = await db.select().from(items).where(eq(items.id, item.id));
+    expect(saved.thumbnailRepairs).toBe(0);
   });
 
   it("skips deleted items and notes", async () => {

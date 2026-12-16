@@ -41,4 +41,17 @@ describe("root layout", () => {
     render(Layout, { props: { children, data: { signedIn: false, theme: "device" as const } } });
     expect(getComputedStyle(document.querySelector("main")!).maxWidth).toBe("1800px");
   });
+
+  it("leaves room at the bottom for the upload toast", async () => {
+    const children = createRawSnippet(() => ({ render: () => "<p>tiles</p>" }));
+    render(Layout, { props: { children, data: { signedIn: false, theme: "device" as const } } });
+    const main = document.querySelector("main")!;
+    const before = parseFloat(getComputedStyle(main).paddingBottom);
+    document.documentElement.style.setProperty("--toast-clearance", "120px");
+    try {
+      expect(parseFloat(getComputedStyle(main).paddingBottom)).toBe(before + 120);
+    } finally {
+      document.documentElement.style.removeProperty("--toast-clearance");
+    }
+  });
 });

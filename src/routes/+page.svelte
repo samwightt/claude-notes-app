@@ -3,31 +3,39 @@
   import ImageGrid from "#lib/grid/ImageGrid.svelte";
   import Pagination from "#lib/grid/Pagination.svelte";
   import EmptyLibrary from "#lib/upload/EmptyLibrary.svelte";
+  import NoteComposer from "#lib/notes/NoteComposer.svelte";
+  import { countLabel } from "#lib/grid/count-label.js";
 
   let { data } = $props();
   let uploader = $state<ReturnType<typeof Uploader>>();
   let dragging = $state(false);
-  const empty = $derived(data.images.length === 0);
+  const empty = $derived(data.items.length === 0);
 </script>
 
 <Uploader bind:this={uploader} bind:dragging overlay={!empty} toolbar={!empty} />
+
+<div class="compose"><NoteComposer /></div>
 
 <section class="panel" data-wide>
   <h2>
     Library
     {#if data.total > 0}
-      <span class="count">{data.total} {data.total === 1 ? "image" : "images"}</span>
+      <span class="count">{countLabel(data.counts)}</span>
     {/if}
   </h2>
   {#if empty}
     <EmptyLibrary {dragging} onchoose={() => uploader?.choose()} />
   {:else}
-    <ImageGrid images={data.images} page={data.page} pages={data.pages} />
+    <ImageGrid items={data.items} page={data.page} pages={data.pages} />
     <Pagination page={data.page} pages={data.pages} />
   {/if}
 </section>
 
 <style>
+  .compose {
+    margin-bottom: var(--space-2);
+  }
+
   .panel {
     border: 1px solid var(--color-border);
     border-radius: var(--radius);

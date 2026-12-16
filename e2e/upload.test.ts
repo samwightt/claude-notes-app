@@ -58,7 +58,7 @@ test("uploads pasted and dropped images and reports a rejected file", async ({ p
   }, png.toString("base64"));
 
   const list = page.getByRole("region", { name: "Uploads" });
-  await expect(list.locator('[data-status="done"]')).toHaveCount(2);
+  await expect(list.getByText("2 uploaded")).toBeVisible();
   await expect(list.locator('[data-status="error"]')).toHaveCount(1);
   await expect(page.getByRole("alert")).toContainText("This file type isn't supported");
 

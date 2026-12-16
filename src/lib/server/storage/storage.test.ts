@@ -28,6 +28,13 @@ describe("memory storage", () => {
     expect(await storage.get("k")).toBeNull();
     expect(storage.keys()).toEqual([]);
   });
+
+  it("reports whether an object exists", async () => {
+    const storage = createMemoryStorage();
+    expect(await storage.exists("k")).toBe(false);
+    await storage.put("k", text("x"));
+    expect(await storage.exists("k")).toBe(true);
+  });
 });
 
 describe.skipIf(!process.env.S3_INTEGRATION)("s3 storage against RustFS", () => {
@@ -126,6 +133,18 @@ describe("s3 storage with a stubbed client", () => {
     expect(await storage.get("k")).toBeNull();
     error = s3Error("NotFound", 404);
     expect(await storage.get("k")).toBeNull();
+  });
+
+  it("checks existence with a HEAD request instead of reading the body", async () => {
+    let error: Error | undefined;
+    const calls = stubSend((name) => (name === "HeadObjectCommand" && error ? error : {}));
+    const storage = createS3Storage(config);
+    expect(await storage.exists("k")).toBe(true);
+    error = s3Error("NotFound", 404);
+    expect(await storage.exists("k")).toBe(false);
+    error = s3Error("InternalError", 500);
+    await expect(storage.exists("k")).rejects.toBeInstanceOf(StorageError);
+    expect(calls).not.toContain("GetObjectCommand");
   });
 
   it("wraps broken storage in a StorageError that keeps the cause", async () => {
