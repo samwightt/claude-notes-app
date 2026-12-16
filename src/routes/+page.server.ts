@@ -30,6 +30,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     tag,
     tags: await tags.listWithCounts(),
     query: new URLSearchParams([...url.searchParams].filter(([key]) => key !== "page")).toString(),
+    density: await library(db, requireUser(locals.user).id).settings.getDensity(),
     page: requested,
     pages,
     total,
