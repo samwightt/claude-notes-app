@@ -25,6 +25,7 @@
 
   const { form, errors, enhance } = superForm(defaults(valibot(schema)), {
     SPA: true,
+    applyAction: false,
     validators: valibot(schema),
     async onUpdate({ form }) {
       if (!form.valid) return;
