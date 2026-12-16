@@ -28,6 +28,7 @@
     entries.filter((entry) => entry.status === "done" || entry.status === "error"),
   );
   const failed = $derived(entries.filter((entry) => entry.status === "error"));
+  const succeeded = $derived(entries.filter((entry) => entry.status === "done"));
   const settledOk = $derived(entries.length > 0 && active.length === 0 && failed.length === 0);
 
   let expandedChoice = $state<boolean | null>(null);
@@ -75,6 +76,32 @@
     },
   ]);
 
+  const rows = $derived([
+    ...failed,
+    ...active,
+    ...(succeeded.length === 1 ? succeeded : []),
+  ]);
+
+  const failureSummary = $derived.by(() => {
+    const [first] = failed;
+    if (!first) return null;
+    const more = failed.length > 1 ? ` and ${failed.length - 1} more` : "";
+    return `${failed.length} failed: ${first.name}: ${first.error}${more}`;
+  });
+
+  const busy = $derived(active.length > 0);
+
+  let toastHeight = $state(0);
+  $effect(() => {
+    if (entries.length === 0 || toastHeight === 0) return;
+    const root = document.documentElement;
+    root.style.setProperty(
+      "--toast-clearance",
+      `calc(${toastHeight}px + var(--space-3) + env(safe-area-inset-bottom))`,
+    );
+    return () => root.style.removeProperty("--toast-clearance");
+  });
+
   const title = $derived(
     active.length > 0
       ? `Uploading ${active.length} of ${entries.length}`
@@ -85,12 +112,17 @@
 </script>
 
 {#if entries.length > 0}
-  <section class="toast" transition:motionFly aria-label="Uploads">
+  <section
+    class="toast"
+    transition:motionFly
+    aria-label="Uploads"
+    bind:offsetHeight={toastHeight}
+  >
     <header>
       <span role="status" class="title">{title}</span>
       <div class="actions">
         {#if failed.length > 0}
-          <button type="button" onclick={retryFailed}>
+          <button type="button" class={{ secondary: busy }} onclick={retryFailed}>
             {failed.length === 1 ? "Retry" : "Retry failed"}
           </button>
         {/if}
@@ -116,14 +148,19 @@
         value={overall}
       ></progress>
     {/if}
+    {#if !expanded && failureSummary}
+      <p class="summary" title={failureSummary}>{failureSummary}</p>
+    {/if}
     {#if expanded}
       <ul>
-        {#each entries as entry (entry.id)}
+        {#each rows as entry (entry.id)}
           <li data-status={entry.status}>
             <span class="name">{entry.name}</span>
             {#if entry.status === "error"}
               <span class="error" role="alert">{entry.error}</span>
-              <button type="button" onclick={() => retry(entry.id)}>Retry</button>
+              <button type="button" class={{ secondary: busy }} onclick={() => retry(entry.id)}>
+                Retry
+              </button>
               <button type="button" class="secondary" onclick={() => dismiss(entry.id)}>
                 Dismiss
               </button>
@@ -137,6 +174,12 @@
             {/if}
           </li>
         {/each}
+        {#if succeeded.length > 1}
+          <li data-status="done" data-summary>
+            <span class="name">{succeeded.length} uploaded</span>
+            <span class="state">Uploaded</span>
+          </li>
+        {/if}
       </ul>
     {/if}
   </section>
@@ -149,13 +192,20 @@
     bottom: var(--space-3);
     z-index: 20;
     width: 360px;
-    max-height: 50vh;
+    max-height: min(50vh, calc(100vh - 2 * var(--space-3)));
+    max-height: min(50dvh, calc(100dvh - 2 * var(--space-3)));
     display: flex;
     flex-direction: column;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-surface);
     box-shadow: var(--shadow-popover);
+  }
+
+  header,
+  .overall,
+  .summary {
+    flex: none;
   }
 
   header {
@@ -188,8 +238,18 @@
     accent-color: var(--color-accent);
   }
 
+  .summary {
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-error);
+  }
+
   ul {
     min-height: 0;
+    overscroll-behavior: contain;
     list-style: none;
     margin: 0;
     padding: 0;
@@ -251,7 +311,8 @@
       left: var(--space-2);
       bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
       width: auto;
-      max-height: 40vh;
+      max-height: min(40vh, calc(100vh - 2 * var(--space-3)));
+      max-height: min(40dvh, calc(100dvh - 2 * var(--space-3)));
       overflow: hidden;
     }
   }
