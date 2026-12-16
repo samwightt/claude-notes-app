@@ -3,9 +3,11 @@ import { page } from "vite-plus/test/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { registry } from "#lib/actions/registry.js";
+import type { SaveNoteResult } from "#lib/notes/client.js";
 import type { SaveLinkResult } from "#lib/links/client.js";
 import { UploadError } from "./upload-errors.js";
 import Uploader from "./Uploader.svelte";
+import { createToasts } from "#lib/toast/toasts.svelte.js";
 
 const mocks = vi.hoisted(() => ({
   invalidateAll: vi.fn<() => Promise<void>>(),
@@ -184,6 +186,67 @@ describe("Uploader", () => {
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
   });
 
+  describe("notification history", () => {
+    function choose(files: File[]) {
+      const input = page.getByTestId("upload-input").element() as HTMLInputElement;
+      chooseInto(input, files);
+    }
+
+    it("records a summary of a successful batch", async () => {
+      const toasts = createToasts();
+      render(Uploader, { toasts });
+      choose([image("one.png"), image("two.png")]);
+      await expect.poll(() => toasts.history[0]?.message).toBe("Uploaded 2 images");
+      expect(toasts.history[0].kind).toBe("success");
+      expect(toasts.items).toEqual([]);
+    });
+
+    it("records each failure as an unread error with a Retry that survives dismissing the toast", async () => {
+      const toasts = createToasts();
+      mocks.upload.mockRejectedValueOnce(new UploadError({ kind: "http", status: 413 }));
+      render(Uploader, { toasts });
+      choose([image("big.png")]);
+      await expect
+        .poll(() => toasts.history[0]?.message)
+        .toBe("Upload failed: big.png: The file is too large.");
+      expect(toasts.history[0].kind).toBe("error");
+      expect(toasts.hasUnreadError).toBe(true);
+      await page.getByRole("button", { name: "Dismiss all" }).click();
+      toasts.runHistoryAction(toasts.history[0].id);
+      await expect.poll(() => mocks.upload.mock.calls.length).toBe(2);
+      await expect.poll(() => toasts.history[0]?.message).toBe("Uploaded 1 image");
+    });
+
+    it("does not re-upload from the history after a queue retry succeeded and was cleared", async () => {
+      const toasts = createToasts();
+      mocks.upload.mockRejectedValueOnce(new UploadError({ kind: "network" }));
+      render(Uploader, { toasts });
+      choose([image("flaky.png")]);
+      await expect.poll(() => toasts.history.length).toBe(1);
+      const entry = toasts.history[0];
+      await page.getByRole("button", { name: "Retry", exact: true }).first().click();
+      await expect.poll(() => toasts.history[0]?.message).toBe("Uploaded 1 image");
+      await page.getByRole("button", { name: "Dismiss all" }).click();
+      toasts.runHistoryAction(entry.id);
+      toasts.runHistoryAction(entry.id);
+      expect(mocks.upload).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not upload twice when the toast already retried the file", async () => {
+      const toasts = createToasts();
+      mocks.upload.mockRejectedValueOnce(new UploadError({ kind: "network" }));
+      render(Uploader, { toasts });
+      choose([image("flaky.png")]);
+      await expect.poll(() => toasts.history.length).toBe(1);
+      const entry = toasts.history[0];
+      await page.getByRole("button", { name: "Retry", exact: true }).first().click();
+      await expect.poll(() => mocks.upload.mock.calls.length).toBe(2);
+      await expect.poll(() => toasts.history[0]?.message).toBe("Uploaded 1 image");
+      toasts.runHistoryAction(entry.id);
+      expect(mocks.upload).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe("drop hint", () => {
     const hint = "or paste, or drop files anywhere on the page";
 
@@ -206,9 +269,11 @@ describe("Uploader", () => {
 
   describe("pasting and dropping a URL", () => {
     const save = vi.fn<(url: string) => Promise<SaveLinkResult>>();
+    const saveNote = vi.fn<(body: string) => Promise<SaveNoteResult>>();
     const toasts = {
       success: vi.fn<(message: string) => number>(),
       error: vi.fn<(message: string) => number>(),
+      note: vi.fn<(kind: "success" | "error", message: string) => number>(),
     };
 
     function text(type: string, value: string, files: File[] = []) {
@@ -218,6 +283,7 @@ describe("Uploader", () => {
     }
 
     beforeEach(() => {
+      saveNote.mockReset().mockResolvedValue({ ok: true });
       save.mockReset().mockResolvedValue({ ok: true, message: "Link saved" });
       toasts.success.mockReset();
       toasts.error.mockReset();
@@ -233,15 +299,51 @@ describe("Uploader", () => {
       expect(mocks.upload).not.toHaveBeenCalled();
     });
 
-    it("leaves pasted prose alone", async () => {
-      render(Uploader, { save, toasts });
+    it("saves prose containing a URL as a note, not a link", async () => {
+      render(Uploader, { save, saveNote, toasts });
       const event = fire(
         document.body,
         "paste",
         text("text/plain", "read https://example.com later"),
       );
-      expect(event.defaultPrevented).toBe(false);
+      expect(event.defaultPrevented).toBe(true);
+      await expect.poll(() => saveNote.mock.calls).toEqual([["read https://example.com later"]]);
       expect(save).not.toHaveBeenCalled();
+    });
+
+    it("saves pasted text as a note, shows a toast and refreshes the board", async () => {
+      render(Uploader, { save, saveNote, toasts });
+      fire(document.body, "paste", text("text/plain", "line one\nline two"));
+      await expect.poll(() => saveNote.mock.calls).toEqual([["line one\nline two"]]);
+      await expect.poll(() => toasts.success.mock.calls).toEqual([["Note saved"]]);
+      await expect.poll(() => mocks.invalidateAll.mock.calls.length).toBe(1);
+    });
+
+    it("ignores a blank paste and a paste into a text field", async () => {
+      render(Uploader, { save, saveNote, toasts });
+      expect(fire(document.body, "paste", text("text/plain", "  \n ")).defaultPrevented).toBe(
+        false,
+      );
+      const typing = document.createElement("input");
+      typing.className = "typing";
+      document.body.append(typing);
+      expect(fire(typing, "paste", text("text/plain", "typed")).defaultPrevented).toBe(false);
+      expect(saveNote).not.toHaveBeenCalled();
+    });
+
+    it("keeps pasted files as images even when text is present", async () => {
+      render(Uploader, { save, saveNote, toasts });
+      fire(document.body, "paste", text("text/plain", "caption", [image("with-text.png")]));
+      await expect.poll(() => mocks.upload.mock.calls.length).toBe(1);
+      expect(saveNote).not.toHaveBeenCalled();
+    });
+
+    it("shows the error when the note cannot be saved", async () => {
+      saveNote.mockResolvedValue({ ok: false, error: "Could not save the note" });
+      render(Uploader, { save, saveNote, toasts });
+      fire(document.body, "paste", text("text/plain", "oops"));
+      await expect.poll(() => toasts.error.mock.calls).toEqual([["Could not save the note"]]);
+      expect(mocks.invalidateAll).not.toHaveBeenCalled();
     });
 
     it("keeps image behavior when a URL arrives with a file", async () => {

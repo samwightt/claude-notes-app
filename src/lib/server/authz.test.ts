@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createTestDb } from "./db/test-helpers";
-import { authz, canSignUp, gate, isPublicPath, requireUser, type Resource } from "./authz";
+import {
+  accountMenu,
+  authz,
+  canSignUp,
+  gate,
+  isPublicPath,
+  requireUser,
+  type Resource,
+} from "./authz";
 
 const db = await createTestDb();
 
@@ -76,5 +84,16 @@ describe("authz account rules", () => {
   it("requireUser returns the user or throws 401", () => {
     expect(requireUser({ id: "alice" })).toEqual({ id: "alice" });
     expect(() => requireUser(null)).toThrowError(expect.objectContaining({ status: 401 }));
+  });
+});
+
+describe("accountMenu", () => {
+  it("offers every entry to a signed-in user", () => {
+    expect(accountMenu({ id: "u" })).toEqual(["settings", "invites", "shortcuts", "sign-out"]);
+  });
+
+  it("offers nothing to an unauthenticated viewer", () => {
+    expect(accountMenu(null)).toEqual([]);
+    expect(accountMenu(undefined)).toEqual([]);
   });
 });

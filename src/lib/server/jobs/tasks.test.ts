@@ -14,6 +14,7 @@ const hashImage = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const sweepMissingThumbnails = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const purgeTrash = vi.fn<(...args: unknown[]) => Promise<number>>();
 const purgeInvites = vi.fn<(...args: unknown[]) => Promise<number>>();
+const purgeSignInEvents = vi.fn<(...args: unknown[]) => Promise<number>>();
 const sweepMissingOcr = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const repairOcr = vi.fn<(id: string, userId: string) => Promise<boolean>>();
 const repairThumbnail = vi.fn<(id: string, userId: string) => Promise<boolean>>();
@@ -27,6 +28,7 @@ vi.mock("../ocr", () => ({ getOcr: () => ocr }));
 vi.mock("./fetch-link", () => ({ fetchLink }));
 vi.mock("./hash-image", () => ({ hashImage }));
 vi.mock("../auth/purge-invites", () => ({ purgeInvites }));
+vi.mock("../auth/sign-in-activity", () => ({ purgeSignInEvents }));
 vi.mock("./purge-trash", () => ({ purgeTrash }));
 vi.mock("./sweep", () => ({ sweepMissingThumbnails, sweepMissingOcr }));
 const trackRun = vi.fn<(db: unknown, task: string, run: () => Promise<unknown>) => Promise<void>>(
@@ -52,6 +54,7 @@ const {
   THUMBNAIL_TASK,
   SWEEP_TASK,
   PURGE_INVITES_TASK,
+  PURGE_SIGN_IN_EVENTS_TASK,
   PURGE_TRASH_TASK,
 } = await import("./queue");
 const { UnprocessableImageError } = await import("../images/loader");
@@ -223,6 +226,19 @@ describe("purge invites task", () => {
     expect(purgeInvites).toHaveBeenCalledWith(db);
     expect(log).toHaveBeenCalledWith("Purged 2 old invites");
     expect(trackRun).toHaveBeenCalledWith(db, PURGE_INVITES_TASK, expect.any(Function));
+  });
+});
+
+describe("purge sign-in events task", () => {
+  it("purges old sign-in events from the database", async () => {
+    purgeSignInEvents.mockResolvedValue(3);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    await (taskList[PURGE_SIGN_IN_EVENTS_TASK] as (p: unknown, h: unknown) => Promise<void>)(
+      {},
+      {},
+    );
+    expect(purgeSignInEvents).toHaveBeenCalledWith(db);
+    expect(log).toHaveBeenCalledWith("Purged 3 old sign-in events");
   });
 });
 

@@ -36,6 +36,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           open: true,
           invite: undefined,
@@ -53,6 +54,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           open: true,
           invite: undefined,
@@ -72,6 +74,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           open: true,
           invite: undefined,
@@ -95,6 +98,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           open: true,
           invite: undefined,
@@ -116,6 +120,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           open: true,
           invite: undefined,
@@ -135,6 +140,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           open: true,
           invite: undefined,
@@ -153,6 +159,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           open: true,
           invite: "tok",
@@ -174,6 +181,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           open: false,
           invite: undefined,
@@ -193,6 +201,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           open: true,
           invite: undefined,
@@ -208,6 +217,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           open: true,
           invite: "tok",
@@ -225,6 +235,7 @@ describe("setup page", () => {
       props: {
         data: {
           signedIn: false,
+          account: null,
           theme: "device" as const,
           open: true,
           invite: undefined,

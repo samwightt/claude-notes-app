@@ -12,6 +12,7 @@ import type { Database } from "../db/types";
 import { DEFAULT_CLIENT_IP_HEADER } from "../config";
 import { passkeyOptions } from "../passkey-config";
 import { passwordAuth as passwordPlugin } from "./password";
+import { passkeySignInActivity } from "./sign-in-activity";
 import { mapLastMethodErrors, signInMethodGuard } from "./sign-in-methods";
 import { completeRegistration, inviteFromHeaders, resolveNewUser } from "./registration";
 
@@ -26,6 +27,7 @@ const authModels = {
         expiresAt: { type: "date", required: true },
         usedAt: { type: "date", required: false },
         usedBy: { type: "string", required: false },
+        revokedAt: { type: "date", required: false },
       },
     },
     appSetup: {
@@ -102,6 +104,7 @@ export function createAuth({
       authModels,
       passwordPlugin({ enabled: passwordAuth, db: db as unknown as Database }),
       signInMethodGuard({ passwordEnabled: passwordAuth }),
+      passkeySignInActivity({ db: db as unknown as Database }),
       ...plugins,
     ],
   });

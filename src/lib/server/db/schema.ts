@@ -71,7 +71,8 @@ export const items = pgTable(
   },
   (t) => [
     index("items_created_at_idx").on(t.createdAt),
-    index("items_updated_at_idx").on(t.updatedAt),
+    index("items_user_id_updated_at_idx").on(t.userId, t.updatedAt),
+    index("items_user_id_captured_at_idx").on(t.userId, t.capturedAt),
     unique("items_group_position_unique").on(t.groupId, t.position),
     check("items_group_position_paired", sql`(${t.groupId} is null) = (${t.position} is null)`),
     check("items_group_members_are_images", sql`${t.groupId} is null or ${t.kind} = 'image'`),
@@ -134,6 +135,7 @@ export const invite = pgTable("invite", {
   expiresAt: timestamp({ withTimezone: true }).notNull(),
   usedAt: timestamp({ withTimezone: true }),
   usedBy: text().references(() => user.id, { onDelete: "set null" }),
+  revokedAt: timestamp({ withTimezone: true }),
 });
 
 export const userSettings = pgTable("user_settings", {
@@ -161,6 +163,21 @@ export const passwordThrottle = pgTable("password_throttle", {
   lockedUntil: bigint({ mode: "number" }).notNull().default(0),
   strikes: integer().notNull().default(0),
 });
+
+export const signInEvent = pgTable(
+  "sign_in_event",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    method: text({ enum: ["passkey", "password"] }).notNull(),
+    success: boolean().notNull(),
+    device: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sign_in_event_user_created_idx").on(t.userId, t.createdAt)],
+);
 
 export * from "./auth-schema";
 

@@ -31,6 +31,8 @@ describe("pageHref", () => {
   it("keeps the first page at the bare root", () => {
     expect(pageHref(1)).toBe("/");
     expect(pageHref(4)).toBe("/?page=4");
+    expect(pageHref(4, new URLSearchParams("field=changed&page=2"))).toBe("/?field=changed&page=4");
+    expect(pageHref(1, new URLSearchParams("sort=oldest&page=2"))).toBe("/?sort=oldest");
   });
 });
 

@@ -70,6 +70,10 @@ export function createRegistry(options: { onCollision?: (collision: Collision) =
     return [...actions.values()].filter(isEnabled);
   }
 
+  function find(id: string) {
+    return actions.get(id);
+  }
+
   function active(typing = false) {
     let candidates = list();
     if (candidates.some((candidate) => candidate.modal?.())) {
@@ -115,7 +119,7 @@ export function createRegistry(options: { onCollision?: (collision: Collision) =
     };
   }
 
-  return { register, list, dispatch, collisions, subscribe };
+  return { register, find, list, dispatch, collisions, subscribe };
 }
 
 export function isTypingTarget(target: EventTarget | null) {

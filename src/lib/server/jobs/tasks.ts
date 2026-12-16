@@ -10,12 +10,14 @@ import { recognizeItemText } from "./ocr";
 import { hashImage } from "./hash-image";
 import { fetchLink } from "./fetch-link";
 import { purgeInvites } from "../auth/purge-invites";
+import { purgeSignInEvents } from "../auth/sign-in-activity";
 import {
   FETCH_LINK_TASK,
   HASH_TASK,
   OCR_SWEEP_TASK,
   OCR_TASK,
   PURGE_INVITES_TASK,
+  PURGE_SIGN_IN_EVENTS_TASK,
   PURGE_TRASH_TASK,
   repairOcr,
   repairThumbnail,
@@ -81,6 +83,12 @@ export const taskList: TaskList = {
       sweepSummary(await sweepMissingOcr({ db, enqueue: repairOcr })),
     );
   },
+  [PURGE_SIGN_IN_EVENTS_TASK]: () =>
+    trackRun(db, PURGE_SIGN_IN_EVENTS_TASK, async () => {
+      const removed = await purgeSignInEvents(db);
+      if (removed > 0) console.log(`Purged ${removed} old sign-in events`);
+      return `${removed} removed`;
+    }),
   [PURGE_INVITES_TASK]: () =>
     trackRun(db, PURGE_INVITES_TASK, async () => {
       const removed = await purgeInvites(db);

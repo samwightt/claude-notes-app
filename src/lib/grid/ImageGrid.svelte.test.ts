@@ -152,12 +152,15 @@ describe("ImageGrid", () => {
     await expect.element(tile).toHaveTextContent("Shopping list milk eggs");
   });
 
-  it("opens a link tile's URL in a new tab without opener access", async () => {
+  it("links a link tile to its detail page and offers the original in a new tab", async () => {
     render(ImageGrid, { items: [link()], page: 1, pages: 1 });
-    const tile = page.getByRole("link", { name: "A fine post" });
-    await expect.element(tile).toHaveAttribute("href", "https://example.com/post");
-    await expect.element(tile).toHaveAttribute("target", "_blank");
-    await expect.element(tile).toHaveAttribute("rel", "noopener noreferrer");
+    await expect
+      .element(page.getByRole("link", { name: "A fine post", exact: true }))
+      .toHaveAttribute("href", "/items/l");
+    const original = page.getByRole("link", { name: "Open A fine post in a new tab" });
+    await expect.element(original).toHaveAttribute("href", "https://example.com/post");
+    await expect.element(original).toHaveAttribute("target", "_blank");
+    await expect.element(original).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   it("names pending and failed links by their state", async () => {
@@ -190,22 +193,32 @@ describe("ImageGrid", () => {
     await expect.element(page.getByRole("link", { name: "a.png" })).toHaveFocus();
   });
 
-  it("opens the selected link's URL with Enter instead of an item page", async () => {
+  it("opens the selected link's detail page with Enter", async () => {
     render(ImageGrid, { items: [link()], page: 1, pages: 1 });
-    const open = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     press("Home");
     (document.activeElement as HTMLElement).blur();
     press("Enter");
-    expect(open).toHaveBeenCalledOnce();
-    expect(mocks.goto).not.toHaveBeenCalled();
+    expect(mocks.goto).toHaveBeenCalledWith("/items/l");
+  });
+
+  it("opens the selected link's original page in a new tab with o", async () => {
+    render(ImageGrid, { items: [link(), images[0]], page: 1, pages: 1 });
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    press("Home");
+    press("o");
+    expect(open).toHaveBeenCalledWith("https://example.com/post", "_blank", "noopener,noreferrer");
+    open.mockClear();
+    press("l");
+    press("o");
+    expect(open).not.toHaveBeenCalled();
     open.mockRestore();
   });
 
-  it("does not offer Delete on a selected link", async () => {
+  it("moves a selected link to the trash with Delete", async () => {
     render(ImageGrid, { items: [link()], page: 1, pages: 1 });
     press("Home");
     press("Delete");
-    expect(mocks.setTrashed).not.toHaveBeenCalled();
+    expect(mocks.setTrashed).toHaveBeenCalledWith("l", true);
   });
 
   it("moves a selected note to the trash with Delete", async () => {
