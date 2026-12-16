@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { invite } from "../db/schema";
+import { appSetup, invite } from "../db/schema";
 import { createTestDb, createTestUser } from "../db/test-helpers";
 import { INVITE_RETENTION_MS, purgeInvites } from "./purge-invites";
 
@@ -50,7 +50,6 @@ describe("purgeInvites", () => {
 
   it("does not touch the first-user claim", async () => {
     const { db, remaining } = await setup();
-    const { appSetup } = await import("../db/schema");
     await db.insert(appSetup).values({ firstUserId: "u1", claimedAt: ago(365 * day) });
     await purgeInvites(db, now);
     expect(await db.select().from(appSetup)).toHaveLength(1);

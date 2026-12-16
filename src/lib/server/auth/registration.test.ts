@@ -195,15 +195,15 @@ describe("concurrent first registrations", () => {
     ).rejects.toBeInstanceOf(Error);
   });
 
-  it("rolls back a second first registration that loses the race", async () => {
+  it("reopens signup for a new first user once every user is deleted", async () => {
     const { adapter } = await setup();
     const a = await register(adapter, "A");
     await adapter.delete({ model: "user", where: [{ field: "id", value: a.id }] });
-    const b = await resolveNewUser(adapter, ctx("B"));
-    await expect(
-      adapter.transaction((tx) => completeRegistration(tx as never, b, ctx("B"))),
-    ).rejects.toBeInstanceOf(Error);
-    expect(await userCount(adapter)).toBe(0);
+    expect(await isSignupOpen(adapter)).toBe(true);
+    const b = await register(adapter, "B");
+    expect(await adapter.findMany({ model: "appSetup" })).toEqual([
+      expect.objectContaining({ id: "1", firstUserId: b.id }),
+    ]);
   });
 });
 

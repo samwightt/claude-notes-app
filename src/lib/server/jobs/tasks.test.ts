@@ -114,8 +114,9 @@ describe("sweep task", () => {
 describe("purge invites task", () => {
   it("purges old invites from the database", async () => {
     purgeInvites.mockResolvedValue(2);
-    vi.spyOn(console, "log").mockImplementation(() => {});
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
     await (taskList[PURGE_INVITES_TASK] as (p: unknown, h: unknown) => Promise<void>)({}, {});
     expect(purgeInvites).toHaveBeenCalledWith(db);
+    expect(log).toHaveBeenCalledWith("Purged 2 old invites");
   });
 });

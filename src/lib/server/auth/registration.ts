@@ -97,6 +97,7 @@ export async function completeRegistration(
   });
 
   if (first) {
+    await adapter.deleteMany({ model: "appSetup", where: [{ field: "firstUserId", value: null }] });
     await adapter.create({
       model: "appSetup",
       data: { id: 1, firstUserId: user.id, claimedAt: new Date() },
