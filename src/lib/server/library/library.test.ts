@@ -97,9 +97,24 @@ describe("library image listing", () => {
   it("counts and pages only the user's own images, newest first", async () => {
     const { alice, bob } = await setup();
     await alice.items.insert({ kind: "note", body: "not an image" });
-    const first = await alice.items.insert({ kind: "image", ...imageFile(), title: "first" });
-    const second = await alice.items.insert({ kind: "image", ...imageFile(), title: "second" });
-    const third = await alice.items.insert({ kind: "image", ...imageFile(), title: "third" });
+    const first = await alice.items.insert({
+      kind: "image",
+      ...imageFile(),
+      title: "first",
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, 0)),
+    });
+    const second = await alice.items.insert({
+      kind: "image",
+      ...imageFile(),
+      title: "second",
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, 1)),
+    });
+    const third = await alice.items.insert({
+      kind: "image",
+      ...imageFile(),
+      title: "third",
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, 2)),
+    });
     await bob.items.insert({ kind: "image", ...imageFile(), title: "bob's" });
 
     expect(await alice.items.countImages()).toBe(3);
