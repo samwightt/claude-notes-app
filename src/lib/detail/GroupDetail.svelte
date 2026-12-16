@@ -320,7 +320,7 @@
   img {
     display: block;
     max-width: 100%;
-    max-height: calc(100vh - 160px);
+    max-height: calc(100dvh - 160px);
     object-fit: contain;
   }
 
@@ -413,7 +413,7 @@
     }
 
     img {
-      max-height: 70vh;
+      max-height: 70dvh;
     }
   }
 </style>
