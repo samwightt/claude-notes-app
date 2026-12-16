@@ -5,7 +5,14 @@ const makeWorkerUtils = vi.fn<(...args: unknown[]) => Promise<{ addJob: typeof a
 
 vi.mock("graphile-worker", () => ({ makeWorkerUtils }));
 
-const { enqueueThumbnail, THUMBNAIL_MAX_ATTEMPTS, THUMBNAIL_TASK } = await import("./queue");
+const {
+  enqueueHash,
+  enqueueThumbnail,
+  HASH_MAX_ATTEMPTS,
+  HASH_TASK,
+  THUMBNAIL_MAX_ATTEMPTS,
+  THUMBNAIL_TASK,
+} = await import("./queue");
 
 describe("enqueueThumbnail", () => {
   beforeEach(() => {
@@ -26,6 +33,19 @@ describe("enqueueThumbnail", () => {
       { jobKey: `${THUMBNAIL_TASK}:a`, maxAttempts: THUMBNAIL_MAX_ATTEMPTS },
     );
     expect(addJob).toHaveBeenNthCalledWith(2, THUMBNAIL_TASK, { itemId: "b" }, expect.anything());
+  });
+});
+
+describe("enqueueHash", () => {
+  it("adds a keyed, retried hash job", async () => {
+    addJob.mockReset().mockResolvedValue();
+    makeWorkerUtils.mockReset().mockResolvedValue({ addJob });
+    await enqueueHash("a");
+    expect(addJob).toHaveBeenCalledWith(
+      HASH_TASK,
+      { itemId: "a" },
+      { jobKey: `${HASH_TASK}:a`, maxAttempts: HASH_MAX_ATTEMPTS },
+    );
   });
 });
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../../../lib/server/db/schema";
 import { createTestDb } from "../../../lib/server/db/test-helpers";
-import { enqueueThumbnail } from "../../../lib/server/jobs/queue";
+import { enqueueHash, enqueueThumbnail } from "../../../lib/server/jobs/queue";
 import { setStorage } from "../../../lib/server/storage";
 import { createMemoryStorage } from "../../../lib/server/storage/memory";
 
@@ -15,6 +15,7 @@ vi.mock("../../../lib/server/db", () => ({
 }));
 vi.mock("../../../lib/server/jobs/queue", () => ({
   enqueueThumbnail: vi.fn<(id: string) => Promise<void>>(),
+  enqueueHash: vi.fn<(id: string) => Promise<void>>(),
 }));
 
 const { POST } = await import("./+server");
@@ -53,6 +54,8 @@ describe("POST /api/upload", () => {
   beforeEach(async () => {
     vi.mocked(enqueueThumbnail).mockReset();
     vi.mocked(enqueueThumbnail).mockResolvedValue(undefined);
+    vi.mocked(enqueueHash).mockReset();
+    vi.mocked(enqueueHash).mockResolvedValue(undefined);
     storage = createMemoryStorage();
     setStorage(storage);
     db = await createTestDb();
@@ -87,6 +90,7 @@ describe("POST /api/upload", () => {
     expect(rows[0].fileLastModified?.toISOString()).toBe("2024-01-02T00:00:00.000Z");
     expect(storage.keys()).toEqual([rows[0].storageKey]);
     expect(enqueueThumbnail).toHaveBeenCalledWith(id);
+    expect(enqueueHash).toHaveBeenCalledWith(id);
   });
 
   it.each([

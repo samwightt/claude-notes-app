@@ -21,7 +21,7 @@ async function setup() {
 describe("saveImageUpload", () => {
   it("stores a PNG and creates one item with its metadata", async () => {
     const { db, storage } = await setup();
-    const id = await saveImageUpload({
+    const { id } = await saveImageUpload({
       db: db as never,
       storage,
       file: file(PNG, "meme.png", "image/png"),
@@ -95,6 +95,40 @@ describe("saveImageUpload", () => {
       saveImageUpload({ db: db as never, storage, file: file(PNG, "a.png") }),
     ).rejects.toThrow("db down");
     expect(storage.keys()).toHaveLength(0);
+  });
+});
+
+describe("saveImageUpload duplicates", () => {
+  it("stores the SHA-256 and still saves a repeated upload, reporting the earlier item", async () => {
+    const { db, storage } = await setup();
+    const first = await saveImageUpload({ db: db as never, storage, file: file(PNG, "a.png") });
+    const second = await saveImageUpload({ db: db as never, storage, file: file(PNG, "b.png") });
+    const other = await saveImageUpload({ db: db as never, storage, file: file(JPEG, "c.jpg") });
+
+    expect(first.exactDuplicates).toEqual([]);
+    expect(second.id).not.toBe(first.id);
+    expect(second.exactDuplicates).toEqual([first.id]);
+    expect(other.exactDuplicates).toEqual([]);
+    const rows = await db.select().from(items);
+    expect(rows).toHaveLength(3);
+    expect(rows.find((r) => r.id === first.id)?.contentSha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("saveImageUpload when the duplicate lookup fails", () => {
+  it("still saves the upload and reports no duplicates", async () => {
+    const { db, storage } = await setup();
+    const flaky = new Proxy(db, {
+      get: (target, prop, receiver) =>
+        prop === "select"
+          ? () => {
+              throw new Error("lookup down");
+            }
+          : Reflect.get(target, prop, receiver),
+    });
+    const result = await saveImageUpload({ db: flaky as never, storage, file: file(PNG, "a.png") });
+    expect(result.exactDuplicates).toEqual([]);
+    expect(await db.select().from(items)).toHaveLength(1);
   });
 });
 
@@ -199,7 +233,7 @@ describe("saveImageUpload with HEIC", () => {
     const db = await createTestDb();
     const storage = createMemoryStorage();
     const bytes = await heicFixture();
-    const id = await saveImageUpload({
+    const { id } = await saveImageUpload({
       db: db as never,
       storage,
       file: new File([bytes], "IMG_0001.HEIC"),
