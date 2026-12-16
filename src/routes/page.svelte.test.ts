@@ -130,6 +130,7 @@ describe("library page", () => {
   });
 
   const board = (boardView: "grid" | "table") => ({
+    ...empty,
     boardView,
     items: [
       { id: "i", kind: "image", name: "a.png", createdAt: "2026-01-02T12:00:00Z" },
