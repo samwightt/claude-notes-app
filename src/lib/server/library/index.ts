@@ -34,8 +34,7 @@ import {
 } from "../db/schema";
 import { USER_SOURCE, type ItemEventKind } from "../../item-events";
 import type { DateFilter } from "../../grid/date-filter";
-
-export type GroupSummary = { count: number; coverId: string | null; coverFailed: boolean };
+import type { GroupSummary } from "../../grid/board-item";
 
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewEvent = { kind: ItemEventKind; source: string; message?: string | null };
