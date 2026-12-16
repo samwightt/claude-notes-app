@@ -7,6 +7,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -47,5 +48,23 @@ export const tags = pgTable("tags", {
   name: text().notNull().unique(),
   description: text(),
 });
+
+export const itemLinks = pgTable(
+  "item_links",
+  {
+    itemA: uuid()
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    itemB: uuid()
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.itemA, t.itemB] }),
+    check("item_links_ordered", sql`${t.itemA} < ${t.itemB}`),
+    index("item_links_item_b_idx").on(t.itemB),
+  ],
+);
 
 export * from "./auth-schema";
