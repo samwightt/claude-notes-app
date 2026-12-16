@@ -1,14 +1,15 @@
 <script lang="ts">
   import { pageHref, pageWindow } from "./pagination.js";
 
-  let { page, pages }: { page: number; pages: number } = $props();
+  let { page, pages, query = "" }: { page: number; pages: number; query?: string } = $props();
+  const href = (target: number) => pageHref(target, new URLSearchParams(query));
   const links = $derived(pageWindow(page, pages));
 </script>
 
 {#if pages > 1}
   <nav aria-label="Pages">
     {#if page > 1}
-      <a class="button secondary" href={pageHref(page - 1)} rel="prev">Newer</a>
+      <a class="button secondary" href={href(page - 1)} rel="prev">Newer</a>
     {:else}
       <span class="disabled" aria-hidden="true">Newer</span>
     {/if}
@@ -18,11 +19,11 @@
       {:else if link === page}
         <span class="current" aria-current="page">{link}</span>
       {:else}
-        <a class="button secondary" href={pageHref(link)} aria-label={`Page ${link}`}>{link}</a>
+        <a class="button secondary" href={href(link)} aria-label={`Page ${link}`}>{link}</a>
       {/if}
     {/each}
     {#if page < pages}
-      <a class="button secondary" href={pageHref(page + 1)} rel="next">Older</a>
+      <a class="button secondary" href={href(page + 1)} rel="next">Older</a>
     {:else}
       <span class="disabled" aria-hidden="true">Older</span>
     {/if}

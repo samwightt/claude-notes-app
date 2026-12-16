@@ -11,7 +11,12 @@
   import type { LinkTileItem } from "#lib/links/tile.js";
   import type { BoardItem } from "./board-item.js";
 
-  let { items, page, pages }: { items: BoardItem[]; page: number; pages: number } = $props();
+  let {
+    items,
+    page,
+    pages,
+    query = "",
+  }: { items: BoardItem[]; page: number; pages: number; query?: string } = $props();
 
   function linkLabel(item: LinkTileItem) {
     const name = item.title ?? item.host;
@@ -49,7 +54,7 @@
     if (turning) return;
     turning = true;
     landing = arrival;
-    void Promise.resolve(goto(pageHref(target))).finally(async () => {
+    void Promise.resolve(goto(pageHref(target, new URLSearchParams(query)))).finally(async () => {
       turning = false;
       await tick();
       landing = null;

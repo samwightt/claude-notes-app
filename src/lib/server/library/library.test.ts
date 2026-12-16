@@ -71,6 +71,19 @@ describe("library", () => {
   });
 });
 
+describe("library findLive", () => {
+  it("returns only the owner's live items among the ids and ignores invalid ids", async () => {
+    const { alice, bob } = await setup();
+    const mine = await alice.items.insert({ kind: "note", body: "a" });
+    const trashed = await alice.items.insert({ kind: "note", body: "b" });
+    await alice.items.trash(trashed.id);
+    const theirs = await bob.items.insert({ kind: "note", body: "c" });
+    const found = await alice.items.findLive([mine.id, trashed.id, theirs.id, "not-a-uuid"]);
+    expect(found.map((row) => row.id)).toEqual([mine.id]);
+    expect(await alice.items.findLive([])).toEqual([]);
+  });
+});
+
 describe("library settings", () => {
   it("defaults to the device theme", async () => {
     const { alice } = await setup();
@@ -673,5 +686,58 @@ describe("library item tags", () => {
     expect(await alice.tags.forItem("nope")).toEqual([]);
     expect(await alice.tags.addToItem("nope", "x")).toBeNull();
     expect(await alice.tags.removeFromItem("nope", "nope")).toBe(false);
+  });
+});
+
+describe("library tag filter", () => {
+  async function tagged() {
+    const { alice, bob } = await setup();
+    const a = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
+    const b = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(2) });
+    const note = await alice.items.insert({ kind: "note", body: "n", createdAt: at(3) });
+    await alice.tags.addToItem(a.id, "Cats");
+    await alice.tags.addToItem(note.id, "cats");
+    await alice.tags.addToItem(b.id, "dogs");
+    return { alice, bob, a, b, note };
+  }
+
+  it("narrows the board and its counts to the tag, case-insensitively", async () => {
+    const { alice, a, note } = await tagged();
+    const counts = await alice.items.countBoard(undefined, "CATS");
+    expect(counts).toMatchObject({ images: 1, notes: 1, total: 2 });
+    const rows = await alice.items.listBoard({ limit: 10, offset: 0, tag: "cats" });
+    expect(rows.map((r) => r.id)).toEqual([note.id, a.id]);
+  });
+
+  it("pages within the filtered results", async () => {
+    const { alice, a, note } = await tagged();
+    const first = await alice.items.listBoard({ limit: 1, offset: 0, tag: "cats" });
+    const second = await alice.items.listBoard({ limit: 1, offset: 1, tag: "cats" });
+    expect([first[0].id, second[0].id]).toEqual([note.id, a.id]);
+  });
+
+  it("excludes trashed items from results and counts", async () => {
+    const { alice, a } = await tagged();
+    await alice.items.trash(a.id);
+    expect(await alice.items.countBoard(undefined, "cats")).toMatchObject({ total: 1 });
+    expect(await alice.items.listBoard({ limit: 10, offset: 0, tag: "cats" })).toHaveLength(1);
+  });
+
+  it("finds nothing for an unknown tag and never matches another user's tag", async () => {
+    const { alice, bob } = await tagged();
+    expect(await alice.items.countBoard(undefined, "nope")).toMatchObject({ total: 0 });
+    expect(await bob.items.countBoard(undefined, "cats")).toMatchObject({ total: 0 });
+    expect(await bob.items.listBoard({ limit: 10, offset: 0, tag: "cats" })).toEqual([]);
+  });
+
+  it("lists tags with counts of live board items, alphabetically", async () => {
+    const { alice, bob, a } = await tagged();
+    await alice.tags.insert({ name: "empty" });
+    const names = (list: { name: string; count: number }[]) =>
+      list.map((t) => `${t.name}:${t.count}`);
+    expect(names(await alice.tags.listWithCounts())).toEqual(["Cats:2", "dogs:1", "empty:0"]);
+    await alice.items.trash(a.id);
+    expect(names(await alice.tags.listWithCounts())).toEqual(["Cats:1", "dogs:1", "empty:0"]);
+    expect(await bob.tags.listWithCounts()).toEqual([]);
   });
 });

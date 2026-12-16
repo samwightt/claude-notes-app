@@ -22,6 +22,13 @@ describe("tag editor", () => {
     await expect.element(page.getByRole("button", { name: "Remove tag memes" })).toBeVisible();
   });
 
+  it("links each tag to the board filtered by it", async () => {
+    render(TagEditor, { tags: [{ id: "t1", name: "big cats" }], knownTags: [], form: form() });
+    await expect
+      .element(page.getByRole("link", { name: "big cats" }))
+      .toHaveAttribute("href", "/?tag=big+cats");
+  });
+
   it("says so when there are no tags", async () => {
     render(TagEditor, { tags: [], knownTags: [], form: form() });
     await expect.element(page.getByText("No tags yet.")).toBeVisible();

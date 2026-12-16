@@ -7,23 +7,29 @@ import { library } from "../lib/server/library";
 import { toBoardItem } from "../lib/grid/board-item";
 import { createLink } from "../lib/server/link-items";
 import { addLinkSchema, linkSavedMessage } from "../lib/link-url";
+import { parseTagFilter } from "../lib/grid/tag-filter";
 import { parseDateFilter } from "../lib/grid/date-filter";
 import { PAGE_SIZE, pageCount, pageHref, parsePage } from "../lib/grid/pagination";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-  const { items } = library(db, requireUser(locals.user).id);
+  const { items, tags } = library(db, requireUser(locals.user).id);
   const requested = parsePage(url.searchParams.get("page"));
   const filter = parseDateFilter(url.searchParams);
-  const { images, notes, links, total } = await items.countBoard(filter);
+  const tag = parseTagFilter(url.searchParams);
+  const { images, notes, links, total } = await items.countBoard(filter, tag);
   const pages = pageCount(total);
   if (requested > pages) redirect(303, pageHref(pages, url.searchParams));
   const rows = await items.listBoard({
     limit: PAGE_SIZE,
     offset: (requested - 1) * PAGE_SIZE,
     filter,
+    tag,
   });
   return {
+    tag,
+    tags: await tags.listWithCounts(),
+    query: new URLSearchParams([...url.searchParams].filter(([key]) => key !== "page")).toString(),
     page: requested,
     pages,
     total,

@@ -5,8 +5,8 @@
   import InlinePanel from "#lib/capture/InlinePanel.svelte";
   import { openPanel } from "#lib/capture/open-panel.svelte.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
-  import { saveNoteRequest } from "./client.js";
-  import { NOTE_MAX_LENGTH } from "./excerpt.js";
+  import { createNote } from "./client.js";
+  import { NOTE_MAX_LENGTH } from "./limits.js";
 
   const open = $derived(openPanel.current === "note");
   let body = $state("");
@@ -32,7 +32,7 @@
     if (saving) return;
     saving = true;
     try {
-      const result = await saveNoteRequest(body);
+      const result = await createNote(body);
       if (!result.ok) {
         toasts.error(result.error);
         return;

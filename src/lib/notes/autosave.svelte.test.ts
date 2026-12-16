@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { createAutosave, putNoteBody } from "./autosave.svelte.js";
+import { createAutosave } from "./autosave.svelte.js";
 
 const saved = () => vi.fn<(body: string) => Promise<boolean>>(async () => true);
 
@@ -80,36 +80,5 @@ describe("createAutosave", () => {
     expect(save).not.toHaveBeenCalled();
     expect(autosave.revert()).toBe("keep");
     expect(autosave.dirty).toBe(false);
-  });
-});
-
-describe("putNoteBody", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("PUTs the text as JSON and reports success", async () => {
-    const fetchMock = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }));
-    vi.stubGlobal("fetch", fetchMock);
-    expect(await putNoteBody("n1", "hi")).toBe(true);
-    expect(fetchMock).toHaveBeenCalledWith("/api/notes/n1", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ body: "hi" }),
-      keepalive: true,
-    });
-  });
-
-  it("reports failure for error responses and network errors", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(async () => new Response(null, { status: 500 })),
-    );
-    expect(await putNoteBody("n1", "hi")).toBe(false);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(async () => {
-        throw new TypeError("offline");
-      }),
-    );
-    expect(await putNoteBody("n1", "hi")).toBe(false);
   });
 });
