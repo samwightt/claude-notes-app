@@ -12,5 +12,5 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   const owned = library(db, user.id);
   const item = await owned.items.find(params.id);
   if (!item) error(404);
-  return json(await findDuplicates(db, params.id, { scope: owned.items.owned() }));
+  return json(await findDuplicates(db, params.id, { scope: owned.items.owned(owned.items.live) }));
 };

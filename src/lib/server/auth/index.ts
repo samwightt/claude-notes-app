@@ -13,6 +13,7 @@ export const auth = createAuth({
   secret: config.auth.secret,
   rpID: config.auth.passkeyRpId,
   passwordAuth: config.auth.passwordAuth,
+  clientIpHeader: config.auth.clientIpHeader,
   plugins: [sveltekitCookies(getRequestEvent)],
 });
 

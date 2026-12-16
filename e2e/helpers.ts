@@ -60,6 +60,7 @@ export async function createPasswordAccount(
 
 export async function signInWithPassword(page: Page, username: string, password = testPassword) {
   await page.goto("/login");
+  await page.waitForLoadState("networkidle");
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
