@@ -37,6 +37,16 @@ describe("invites action", () => {
     expect(createInvite).not.toHaveBeenCalled();
   });
 
+  it("refuses a session that came from a one-time link, so it cannot mint new accounts", async () => {
+    await expect(
+      actions.create({
+        locals: { user: { id: "u1" }, restricted: true },
+        url: new URL("https://magpie.example/invites"),
+      } as never),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(createInvite).not.toHaveBeenCalled();
+  });
+
   it("returns a setup link for a signed-in user", async () => {
     const expiresAt = new Date("2030-01-01T00:00:00Z");
     createInvite.mockResolvedValue({ token: "tok123", expiresAt });

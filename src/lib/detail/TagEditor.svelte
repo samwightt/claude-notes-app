@@ -13,8 +13,10 @@
     tags: DetailTag[];
     knownTags: string[];
     form: SuperValidated<{ name: string }>;
+    query?: string;
   };
-  let { tags, knownTags, form: initial }: Props = $props();
+  let { tags, knownTags, form: initial, query = "" }: Props = $props();
+  const actionUrl = (name: string) => `?${query ? `${query}&` : ""}/${name}`;
 
   // svelte-ignore state_referenced_locally
   const { form, errors, enhance } = superForm(initial, {
@@ -41,7 +43,7 @@
       {#each tags as tag (tag.id)}
         <li>
           <a href={tagHref(tag.name)} title={tag.name}>{tag.name}</a>
-          <form method="POST" action="?/removeTag" use:kitEnhance>
+          <form method="POST" action={actionUrl("removeTag")} use:kitEnhance>
             <input type="hidden" name="tagId" value={tag.id} />
             <button class="remove" aria-label={`Remove tag ${tag.name}`}>×</button>
           </form>
@@ -51,7 +53,7 @@
   {:else}
     <p class="empty-state">No tags yet.</p>
   {/if}
-  <form class="add" method="POST" action="?/addTag" use:enhance>
+  <form class="add" method="POST" action={actionUrl("addTag")} use:enhance>
     <TagNameField
       bind:field
       bind:value={$form.name}

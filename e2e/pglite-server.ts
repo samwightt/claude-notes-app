@@ -40,6 +40,16 @@ createServer((req, res) => {
         [count],
       ),
     );
+  } else if (url.pathname === "/seed-memories") {
+    reply(
+      res,
+      db.query(
+        `INSERT INTO items ("userId", kind, title, body, "createdAt")
+         SELECT (SELECT id FROM "user" LIMIT 1), 'note', 'Memory ' || n, 'A note from ' || n || ' years ago',
+           date_trunc('day', now()) + interval '12 hours' - n * interval '1 year'
+         FROM unnest(ARRAY[1, 3]) AS n`,
+      ),
+    );
   } else if (url.pathname === "/seed-group") {
     const count = Number(url.searchParams.get("count"));
     reply(

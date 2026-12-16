@@ -125,8 +125,11 @@ describe("theme resolution", () => {
     const fixed = new Set([
       "--color-accent-contrast",
       "--color-danger-contrast",
+      "--color-statusbar",
       "--color-qr-background",
       "--gradient-button",
+      "--gradient-tile-scrim",
+      "--color-tile-control",
     ]);
     const same = Object.keys(declarations).filter(
       (n) => /^--(color|gradient|shadow)-/.test(n) && !fixed.has(n) && light[n] === dark[n],

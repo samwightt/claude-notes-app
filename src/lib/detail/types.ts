@@ -37,8 +37,9 @@ export type DetailData = TagData & {
   position: DetailPosition;
 };
 
-export type GroupDetailData = {
+export type GroupDetailData = TagData & {
   kind: "group";
+  events: HistoryEvent[];
   group: { id: string; title: string | null; description: string | null };
   memberIds: string[];
   position: number;

@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { boardHref } from "./board-href.js";
 
 const tagName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100));
 
@@ -8,10 +9,5 @@ export function parseTagFilter(params: URLSearchParams) {
 }
 
 export function tagHref(name: string | null, params?: URLSearchParams) {
-  const next = new URLSearchParams(params);
-  next.delete("page");
-  if (name) next.set("tag", name);
-  else next.delete("tag");
-  const query = next.toString();
-  return query ? `/?${query}` : "/";
+  return boardHref(params, { tag: name });
 }
