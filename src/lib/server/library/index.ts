@@ -20,6 +20,7 @@ import { isUuid } from "../validation";
 import type { Executor } from "../db/types";
 import { DEFAULT_DENSITY, type Density } from "../../density";
 import { DEFAULT_THEME, type Theme } from "../../theme";
+import { DEFAULT_BOARD_VIEW, type BoardView } from "../../grid/board-view";
 import {
   itemEvents,
   itemSearchText,
@@ -516,6 +517,19 @@ export function library(db: Executor, userId: string) {
           .insert(userSettings)
           .values({ userId, theme })
           .onConflictDoUpdate({ target: userSettings.userId, set: { theme } });
+      },
+      async getBoardView(): Promise<BoardView> {
+        const [row] = await db
+          .select({ boardView: userSettings.boardView })
+          .from(userSettings)
+          .where(eq(userSettings.userId, userId));
+        return row?.boardView ?? DEFAULT_BOARD_VIEW;
+      },
+      async setBoardView(boardView: BoardView) {
+        await db
+          .insert(userSettings)
+          .values({ userId, boardView })
+          .onConflictDoUpdate({ target: userSettings.userId, set: { boardView } });
       },
       async getDensity(): Promise<Density> {
         const [row] = await db

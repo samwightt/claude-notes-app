@@ -3,8 +3,14 @@
   import type { Density } from "#lib/density.js";
   import type { Snippet } from "svelte";
 
-  type Props = { label?: string; onupload?: () => void; density?: Density; actions?: Snippet };
-  let { label, onupload, density = $bindable(), actions }: Props = $props();
+  type Props = {
+    label?: string;
+    onupload?: () => void;
+    density?: Density;
+    switcher?: Snippet;
+    actions?: Snippet;
+  };
+  let { label, onupload, density = $bindable(), switcher, actions }: Props = $props();
 </script>
 
 <header>
@@ -18,8 +24,11 @@
       <button type="button" onclick={onupload}>Upload images</button>
       <span class="hint">Paste or drop files anywhere</span>
     {/if}
-    {#if density}
-      <span class="density"><DensitySwitch bind:density /></span>
+    {#if density || switcher}
+      <span class="density">
+        {@render switcher?.()}
+        {#if density}<DensitySwitch bind:density />{/if}
+      </span>
       <span class="break"></span>
     {/if}
   </div>
@@ -58,6 +67,9 @@
   }
 
   .density {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
     margin-left: auto;
   }
 
