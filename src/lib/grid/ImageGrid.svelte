@@ -25,8 +25,9 @@
     items,
     page,
     pages,
+    query = "",
     view = "grid",
-  }: { items: GridItem[]; page: number; pages: number; view?: BoardView } = $props();
+  }: { items: GridItem[]; page: number; pages: number; query?: string; view?: BoardView } = $props();
 
   const kindLabels = { image: "Image", note: "Note", link: "Link" } as const;
   const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -78,7 +79,7 @@
     if (turning) return;
     turning = true;
     landing = arrival;
-    void Promise.resolve(goto(pageHref(target))).finally(async () => {
+    void Promise.resolve(goto(pageHref(target, new URLSearchParams(query)))).finally(async () => {
       turning = false;
       await tick();
       landing = null;

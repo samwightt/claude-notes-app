@@ -19,10 +19,26 @@ const empty = {
   total: 0,
   page: 1,
   pages: 1,
+  tag: null,
+  tags: [] as { id: string; name: string; count: number }[],
+  query: "",
 };
 
 describe("library page", () => {
   afterEach(() => (openPanel.current = null));
+
+  it("shows the tag bar and a message when a tag has no items", async () => {
+    render(Page, {
+      data: {
+        ...empty,
+        tag: "cats",
+        tags: [{ id: "1", name: "cats", count: 0 }],
+        query: "tag=cats",
+      },
+    } as never);
+    await expect.element(page.getByText("Nothing is tagged “cats”.")).toBeVisible();
+    await expect.element(page.getByRole("link", { name: "Clear filter" })).toBeVisible();
+  });
 
   it("shows the empty state with a single upload button", async () => {
     render(Page, { data: empty } as never);
@@ -34,6 +50,7 @@ describe("library page", () => {
   it("counts notes and images together in the header", async () => {
     render(Page, {
       data: {
+        ...empty,
         items: [
           { id: "n", kind: "note", name: "Memo", excerpt: "" },
           { id: "i", kind: "image", name: "a.png" },

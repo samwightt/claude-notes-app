@@ -120,6 +120,16 @@ describe("ImageGrid", () => {
     await expect.element(page.getByRole("link", { name: `i${wide - narrow}.png` })).toHaveFocus();
   });
 
+  it("keeps the active filter when turning the page with the keyboard", async () => {
+    render(ImageGrid, { items: many, page: 2, pages: 3, query: "tag=cats&sort=oldest" });
+    press("PageDown");
+    expect(mocks.goto).toHaveBeenLastCalledWith("/?tag=cats&sort=oldest&page=3");
+    await vi.waitFor(() => expect(mocks.goto).toHaveBeenCalledTimes(1));
+    press("PageUp");
+    await vi.waitFor(() => expect(mocks.goto).toHaveBeenCalledTimes(2));
+    expect(mocks.goto).toHaveBeenLastCalledWith("/?tag=cats&sort=oldest");
+  });
+
   it("jumps to the first and last image with Home and End", async () => {
     render(ImageGrid, { items: many, page: 1, pages: 1 });
     press("End");
