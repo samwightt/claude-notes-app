@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../../lib/server/db/schema";
 import { createTestDb, createTestUser } from "../../lib/server/db/test-helpers";
 import { createMemoryStorage } from "../../lib/server/storage/test-helpers";
-import { displayKey, thumbnailKey } from "../../lib/server/jobs/keys";
+import { displayKey, thumbnailKey } from "../../lib/server/storage/keys";
 
 const testDb = vi.hoisted(() => ({ current: undefined as unknown }));
 const testStorage = vi.hoisted(() => ({ current: undefined as unknown }));

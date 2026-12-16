@@ -13,7 +13,7 @@ import {
   RETRY_FAILED_AFTER_MS,
   type FailureKind,
 } from "./failures";
-import { displayKey, thumbnailKey } from "./keys";
+import { displayKey, thumbnailKey } from "../storage/keys";
 
 export const SWEEP_GRACE_MS = 2 * 60 * 1000;
 const BATCH_SIZE = 200;

@@ -1,8 +1,9 @@
-import type { TaskList } from "graphile-worker";
+import type { JobHelpers, TaskList } from "graphile-worker";
 import * as v from "valibot";
 import { db } from "../db";
 import { getStorage } from "../storage";
-import { generateThumbnail, UnprocessableImageError } from "./thumbnail";
+import { UnprocessableImageError } from "../images/loader";
+import { generateThumbnail } from "./thumbnail";
 import { getWorkerConfig } from "../config";
 import { getOcr } from "../ocr";
 import { recognizeItemText } from "./ocr";
@@ -21,19 +22,26 @@ import {
   SWEEP_TASK,
   THUMBNAIL_TASK,
 } from "./queue";
+import { jobPayload, type JobPayload } from "./payload";
 import { purgeTrash } from "./purge-trash";
 import { sweepMissingOcr, sweepMissingThumbnails } from "./sweep";
 
-const thumbnailPayload = v.object({ itemId: v.string(), userId: v.string() });
-
-export const taskList: TaskList = {
-  [THUMBNAIL_TASK]: async (payload) => {
-    const parsed = v.safeParse(thumbnailPayload, payload);
+function itemTask(
+  name: string,
+  handle: (payload: JobPayload, helpers: JobHelpers) => Promise<void>,
+) {
+  return async (payload: unknown, helpers: JobHelpers) => {
+    const parsed = v.safeParse(jobPayload, payload);
     if (!parsed.success) {
-      console.error(`Dropping ${THUMBNAIL_TASK} job with an invalid payload`, payload);
+      console.error(`Dropping ${name} job with an invalid payload`, payload);
       return;
     }
-    const { itemId, userId } = parsed.output;
+    await handle(parsed.output, helpers);
+  };
+}
+
+export const taskList: TaskList = {
+  [THUMBNAIL_TASK]: itemTask(THUMBNAIL_TASK, async ({ itemId, userId }) => {
     try {
       const made = await generateThumbnail(itemId, userId, { db, storage: getStorage() });
       if (!made)
@@ -44,17 +52,11 @@ export const taskList: TaskList = {
       if (!(error instanceof UnprocessableImageError)) throw error;
       console.error(`Giving up on thumbnail for ${itemId}, it will not be retried`, error);
     }
-  },
+  }),
   [SWEEP_TASK]: async () => {
     await sweepMissingThumbnails({ db, storage: getStorage(), enqueue: repairThumbnail });
   },
-  [OCR_TASK]: async (payload) => {
-    const parsed = v.safeParse(thumbnailPayload, payload);
-    if (!parsed.success) {
-      console.error(`Dropping ${OCR_TASK} job with an invalid payload`, payload);
-      return;
-    }
-    const { itemId, userId } = parsed.output;
+  [OCR_TASK]: itemTask(OCR_TASK, async ({ itemId, userId }) => {
     if (!getWorkerConfig().ocrUrl) {
       console.warn(`Dropping ${OCR_TASK} job for ${itemId}: OCR_URL is not set`);
       return;
@@ -65,7 +67,7 @@ export const taskList: TaskList = {
       if (!(error instanceof UnprocessableImageError)) throw error;
       console.error(`Giving up on OCR for ${itemId}, it will not be retried`, error);
     }
-  },
+  }),
   [OCR_SWEEP_TASK]: async () => {
     if (!getWorkerConfig().ocrUrl) return;
     await sweepMissingOcr({ db, enqueue: repairOcr });
@@ -78,23 +80,15 @@ export const taskList: TaskList = {
     const removed = await purgeTrash({ db, storage: getStorage() });
     if (removed > 0) console.log(`Purged ${removed} expired trashed images`);
   },
-  [HASH_TASK]: async (payload) => {
-    const parsed = v.safeParse(thumbnailPayload, payload);
-    if (!parsed.success) return;
-    await hashImage(parsed.output.itemId, parsed.output.userId, { db, storage: getStorage() });
-  },
-  [FETCH_LINK_TASK]: async (payload, helpers) => {
-    const parsed = v.safeParse(thumbnailPayload, payload);
-    if (!parsed.success) {
-      console.error(`Dropping ${FETCH_LINK_TASK} job with an invalid payload`, payload);
-      return;
-    }
-    const { itemId, userId } = parsed.output;
+  [HASH_TASK]: itemTask(HASH_TASK, async ({ itemId, userId }) => {
+    await hashImage(itemId, userId, { db, storage: getStorage() });
+  }),
+  [FETCH_LINK_TASK]: itemTask(FETCH_LINK_TASK, async ({ itemId, userId }, helpers) => {
     const { attempts, max_attempts: maxAttempts } = helpers.job;
     await fetchLink(itemId, userId, {
       db,
       storage: getStorage(),
       finalAttempt: attempts >= maxAttempts,
     });
-  },
+  }),
 };
