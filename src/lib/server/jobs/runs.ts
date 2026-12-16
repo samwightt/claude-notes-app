@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import type { Database } from "../db/types";
 import { sweepRuns } from "../db/schema";
 import {
+  BACKUP_TASK,
   OCR_SWEEP_TASK,
   PURGE_INVITES_TASK,
   PURGE_SIGN_IN_EVENTS_TASK,
@@ -16,6 +17,7 @@ export const recordedTasks = [
   { task: PURGE_INVITES_TASK, label: "Invite purge" },
   { task: PURGE_SIGN_IN_EVENTS_TASK, label: "Sign-in event purge" },
   { task: PURGE_TRASH_TASK, label: "Trash purge" },
+  { task: BACKUP_TASK, label: "Backup" },
 ] as const;
 
 export function sweepSummary(result: {

@@ -31,6 +31,10 @@ Open the HTTPS URL in Safari, then Share, then Add to Home Screen. It launches f
 
 The status bar area is painted dark in both themes so its white text stays readable. The icons are generated from one file: edit `assets/icon.svg` and run `pnpm icons`, then commit `static/icons`.
 
+## Backups
+
+The worker backs up the database and the original files every night when `BACKUP_DIR` is set (the production stack sets it). See `docs/backups.md` for the destination, retention and the restore drill.
+
 ## Updating
 
 ```
@@ -61,6 +65,7 @@ CI builds the image on amd64 only. These need checking by hand on the Mac (arm64
 - `docker compose -f compose.prod.yaml build` succeeds, including `sharp` and the OCR image.
 - All services reach healthy; `migrate` exits 0.
 - A passkey can be registered and a large photo uploaded over the `tailscale serve` URL.
+- The first nightly backup produces a dump in `backups/db` and files in `backups/files`, and the restore drill in `docs/backups.md` works on a fresh stack (needs `pg_dump` 18 in the image to run on arm64).
 - Installed from Safari on an iPhone and iPad, the app launches full screen with the Magpie icon, the status bar and notch area look right in both orientations, back and forward work, and passkey sign-in works from the installed app.
 - After a reboot the stack comes back and the data is still there.
 - The app, worker and migrate containers run with a read-only root filesystem, `/tmp` as a tmpfs, no capabilities and `no-new-privileges`. If one of them fails with "read-only file system" in its log, note the path and remove `read_only: true` for that service until it is fixed.

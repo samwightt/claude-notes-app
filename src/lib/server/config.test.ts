@@ -44,6 +44,8 @@ describe("parseConfig", () => {
       },
       ocrUrl: undefined,
       ocrTimeoutMs: 60_000,
+      backupDir: undefined,
+      backupKeepDays: 14,
       duplicateMaxDistance: 6,
       auth: {
         secret: testEnv.BETTER_AUTH_SECRET,
@@ -330,6 +332,8 @@ describe("parseWorkerConfig", () => {
       },
       ocrUrl: undefined,
       ocrTimeoutMs: 60_000,
+      backupDir: undefined,
+      backupKeepDays: 14,
       duplicateMaxDistance: 6,
     });
   });
@@ -361,6 +365,23 @@ describe("parseWorkerConfig", () => {
         problemsOf(() => parseWorkerConfig({ ...workerOnlyEnv, OCR_TIMEOUT_MS: bad }))[0],
       ).toContain("OCR_TIMEOUT_MS");
     }
+  });
+
+  it("leaves backups off without BACKUP_DIR and validates the backup settings", () => {
+    const off = parseWorkerConfig(workerOnlyEnv);
+    expect([off.backupDir, off.backupKeepDays]).toEqual([undefined, 14]);
+    const on = parseWorkerConfig({
+      ...workerOnlyEnv,
+      BACKUP_DIR: "/backups",
+      BACKUP_KEEP_DAYS: "3",
+    });
+    expect([on.backupDir, on.backupKeepDays]).toEqual(["/backups", 3]);
+    expect(
+      problemsOf(() => parseWorkerConfig({ ...workerOnlyEnv, BACKUP_DIR: "backups" })),
+    ).toEqual(["BACKUP_DIR must be an absolute path"]);
+    expect(
+      problemsOf(() => parseWorkerConfig({ ...workerOnlyEnv, BACKUP_KEEP_DAYS: "0" }))[0],
+    ).toContain("BACKUP_KEEP_DAYS");
   });
 
   it("ignores invalid web-only variables", () => {
