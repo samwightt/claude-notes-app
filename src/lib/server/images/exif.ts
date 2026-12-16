@@ -1,4 +1,5 @@
 import exifr from "exifr";
+import sharp from "sharp";
 
 export type ImageMetadata = {
   capturedAt: Date | null;
@@ -39,26 +40,45 @@ function parseExifDate(value: unknown, offset: unknown) {
   return Number.isNaN(date.getTime()) || date.getUTCFullYear() < 1900 ? null : date;
 }
 
+const PARSE_OPTIONS = {
+  tiff: true,
+  exif: true,
+  gps: true,
+  ifd1: false,
+  xmp: false,
+  icc: false,
+  iptc: false,
+  reviveValues: false,
+  translateValues: false,
+  mergeOutput: true,
+};
+
+async function parseTags(input: Uint8Array | ArrayBuffer | Buffer) {
+  try {
+    return (await exifr.parse(input, PARSE_OPTIONS)) as Record<string, unknown> | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function parseContainerExif(input: Uint8Array | ArrayBuffer | Buffer) {
+  try {
+    const { exif } = await sharp(input).metadata();
+    return exif ? await parseTags(exif) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isUsable(tags: Record<string, unknown> | undefined) {
+  return tags !== undefined && !("errors" in tags && Object.keys(tags).length === 1);
+}
+
 export async function extractImageMetadata(
   input: Uint8Array | ArrayBuffer | Buffer,
 ): Promise<ImageMetadata> {
-  let tags: Record<string, unknown> | undefined;
-  try {
-    tags = await exifr.parse(input, {
-      tiff: true,
-      exif: true,
-      gps: true,
-      ifd1: false,
-      xmp: false,
-      icc: false,
-      iptc: false,
-      reviveValues: false,
-      translateValues: false,
-      mergeOutput: true,
-    });
-  } catch {
-    return { ...emptyImageMetadata };
-  }
+  let tags = await parseTags(input);
+  if (!isUsable(tags)) tags = await parseContainerExif(input);
   if (!tags) return { ...emptyImageMetadata };
 
   const latitude = cleanCoordinate(tags.latitude, 90);
