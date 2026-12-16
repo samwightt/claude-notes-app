@@ -40,7 +40,7 @@ describe("library page", () => {
       },
     } as never);
     await expect.element(page.getByText("2 items")).toBeVisible();
-    await expect.element(page.getByRole("link", { name: "Note: Memo" })).toBeVisible();
+    await expect.element(page.getByRole("link", { name: "Note Memo" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "New note" })).toBeVisible();
   });
 

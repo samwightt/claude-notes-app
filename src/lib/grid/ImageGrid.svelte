@@ -209,11 +209,11 @@
           data-tile
           href={`/items/${item.id}`}
           class:note={item.kind === "note"}
-          aria-label={item.kind === "note" ? `Note: ${item.name}` : (item.name ?? "Image")}
+          aria-label={item.kind === "note" ? undefined : (item.name ?? "Image")}
           onfocus={() => (selected = index)}
         >
           {#if item.kind === "note"}
-            <span class="kind" aria-hidden="true">Note</span>
+            <span class="kind">Note</span>
             <span class="note-title">{item.name}</span>
             {#if item.excerpt}<span class="excerpt">{item.excerpt}</span>{/if}
           {:else}
@@ -278,6 +278,9 @@
 
   a.note {
     position: relative;
+    box-sizing: border-box;
+    container-type: size;
+    padding: var(--space-4) var(--space-2) var(--space-2);
     background: var(--gradient-bar);
     color: var(--color-text);
     text-decoration: none;
@@ -306,12 +309,6 @@
     text-transform: uppercase;
     opacity: 0.85;
     pointer-events: none;
-  }
-
-  a.note {
-    box-sizing: border-box;
-    container-type: size;
-    padding: var(--space-4) var(--space-2) var(--space-2);
   }
 
   .note-title {

@@ -162,7 +162,7 @@ describe("ImageGrid", () => {
       page: 1,
       pages: 1,
     });
-    const tile = page.getByRole("link", { name: "Note: Shopping list" });
+    const tile = page.getByRole("link", { name: "Note Shopping list milk eggs" });
     await expect.element(tile).toHaveAttribute("href", "/items/n");
     await expect.element(tile.getByText("Shopping list")).toHaveClass("note-title");
     await expect.element(tile.getByText(/milk/)).toHaveClass("excerpt");
@@ -177,7 +177,7 @@ describe("ImageGrid", () => {
     expect(document.querySelectorAll(".excerpt")).toHaveLength(0);
     const markers = [...document.querySelectorAll(".kind")].map((el) => el.textContent);
     expect(markers).toEqual(["Note", "Link"]);
-    expect(document.querySelectorAll(".kind[aria-hidden='true']")).toHaveLength(2);
+    expect(document.querySelectorAll(".kind[aria-hidden='true']")).toHaveLength(1);
   });
 
   it("links a link tile to its detail page and offers the original in a new tab", async () => {
