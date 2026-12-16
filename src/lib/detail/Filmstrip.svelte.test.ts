@@ -1,12 +1,9 @@
 import { page } from "vite-plus/test/browser";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
 import Filmstrip from "./Filmstrip.svelte";
 import "../../app.css";
-
-const mocks = vi.hoisted(() => ({ goto: vi.fn<(href: string) => Promise<void>>() }));
-vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
 
 const ids = ["a", "b", "c", "d"];
 
@@ -15,17 +12,15 @@ function press(key: string) {
 }
 
 describe("filmstrip", () => {
-  beforeEach(() => mocks.goto.mockReset());
-
   it("links each neighbour and marks the current image", async () => {
     render(Filmstrip, { ids, currentId: "c" });
     const links = page.getByRole("link");
     await expect.element(links.nth(0)).toHaveAttribute("href", "/items/a");
     await expect
-      .element(page.getByRole("link", { name: "Image 3 of 4" }))
+      .element(page.getByRole("link", { name: "Image 3 (current)" }))
       .toHaveAttribute("aria-current", "true");
     await expect
-      .element(page.getByRole("link", { name: "Image 2 of 4" }))
+      .element(page.getByRole("link", { name: "Open image 2" }))
       .not.toHaveAttribute("aria-current");
   });
 
@@ -37,10 +32,10 @@ describe("filmstrip", () => {
   it("is a single tab stop on the current image", async () => {
     render(Filmstrip, { ids, currentId: "c" });
     await expect
-      .element(page.getByRole("link", { name: "Image 3 of 4" }))
+      .element(page.getByRole("link", { name: "Image 3 (current)" }))
       .toHaveAttribute("tabindex", "0");
     await expect
-      .element(page.getByRole("link", { name: "Image 1 of 4" }))
+      .element(page.getByRole("link", { name: "Open image 1" }))
       .toHaveAttribute("tabindex", "-1");
   });
 
@@ -61,6 +56,15 @@ describe("filmstrip", () => {
     press("ArrowLeft");
     press("ArrowLeft");
     expect(document.activeElement).toBe(document.querySelector('[data-id="a"]'));
+  });
+
+  it("resets the tab stop to the current image when it changes", async () => {
+    const screen = await render(Filmstrip, { ids, currentId: "b" });
+    (document.querySelector('[data-id="d"]') as HTMLElement).focus();
+    await screen.rerender({ ids, currentId: "a" });
+    await expect
+      .element(page.getByRole("link", { name: "Image 1 (current)" }))
+      .toHaveAttribute("tabindex", "0");
   });
 
   it("lists its actions in the registry for help", async () => {

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import Thumbnail from "#lib/grid/Thumbnail.svelte";
@@ -7,11 +6,13 @@
   let { ids, currentId }: { ids: string[]; currentId: string } = $props();
 
   let strip = $state<HTMLElement>();
-  let focusedId = $state<string>();
-  const activeId = $derived(focusedId && ids.includes(focusedId) ? focusedId : currentId);
+  let focused = $state<{ currentId: string; id: string }>();
+  const activeId = $derived(
+    focused?.currentId === currentId && ids.includes(focused.id) ? focused.id : currentId,
+  );
 
   function focusLink(id: string) {
-    focusedId = id;
+    focused = { currentId, id };
     strip?.querySelector<HTMLElement>(`[data-id="${id}"]`)?.focus();
   }
 
@@ -56,9 +57,9 @@
         href={`/items/${id}`}
         data-id={id}
         aria-current={id === currentId ? "true" : undefined}
-        aria-label={`Image ${i + 1} of ${ids.length}`}
+        aria-label={id === currentId ? `Image ${i + 1} (current)` : `Open image ${i + 1}`}
         tabindex={id === activeId ? 0 : -1}
-        onfocus={() => (focusedId = id)}
+        onfocus={() => (focused = { currentId, id })}
       >
         <Thumbnail {id} />
       </a>
@@ -79,8 +80,8 @@
   a {
     position: relative;
     flex: none;
-    width: 56px;
-    height: 56px;
+    width: var(--filmstrip-size);
+    height: var(--filmstrip-size);
     overflow: hidden;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);

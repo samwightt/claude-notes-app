@@ -51,7 +51,7 @@ describe("image detail page", () => {
       .element(page.getByRole("navigation", { name: "Neighbouring images" }))
       .toBeVisible();
     await expect
-      .element(page.getByRole("link", { name: "Image 2 of 3" }))
+      .element(page.getByRole("link", { name: "Image 2 (current)" }))
       .toHaveAttribute("aria-current", "true");
   });
 
