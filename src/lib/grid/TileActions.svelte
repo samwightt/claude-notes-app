@@ -13,17 +13,18 @@
 
 <div class="bar" role="group" aria-label={`Actions for ${name}`}>
   <label class="check">
-    <input type="checkbox" checked={selected} onchange={ontoggle} />
+    <input type="checkbox" tabindex="-1" checked={selected} onchange={ontoggle} />
     <span class="visually-hidden">Select {name}</span>
   </label>
-  <button type="button" class="secondary" onclick={ontag} title="Add a tag" aria-label={`Tag ${name}`}>Tag</button>
+  <button type="button" tabindex="-1" class="secondary" onclick={ontag} title="Add a tag" aria-label={`Tag ${name}`}>Tag</button>
   {#if groupable}
-    <button type="button" class="secondary" onclick={ongroup} title="Add to a group" aria-label={`Group ${name}`}>
+    <button type="button" tabindex="-1" class="secondary" onclick={ongroup} title="Add to a group" aria-label={`Group ${name}`}>
       Group
     </button>
   {/if}
   <button
     type="button"
+    tabindex="-1"
     class="danger"
     onclick={ontrash}
     title="Move to trash"
@@ -55,8 +56,7 @@
 
   :global(li:hover) > .bar,
   :global(li:focus-within) > .bar,
-  :global(li.pressed) > .bar,
-  :global(li.selected) > .bar {
+  :global(li.pressed) > .bar {
     opacity: 1;
     pointer-events: auto;
   }

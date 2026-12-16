@@ -453,7 +453,7 @@ export function library(db: Executor, userId: string) {
       },
       async addToItems(itemIds: string[], rawName: string) {
         let tagged = 0;
-        for (const itemId of itemIds) {
+        for (const itemId of new Set(itemIds)) {
           if (await this.addToItem(itemId, rawName)) tagged++;
         }
         return tagged;

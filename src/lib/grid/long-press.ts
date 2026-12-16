@@ -38,16 +38,21 @@ export function longPress(onpress: () => void, delay = 500): Attachment<HTMLElem
 
     node.addEventListener("pointerdown", down);
     node.addEventListener("pointermove", move);
-    node.addEventListener("pointerup", cancel);
-    node.addEventListener("pointercancel", cancel);
+    const release = () => {
+      cancel();
+      if (fired) setTimeout(() => (fired = false), 400);
+    };
+
+    node.addEventListener("pointerup", release);
+    node.addEventListener("pointercancel", release);
     node.addEventListener("contextmenu", swallow);
     node.addEventListener("click", swallow, true);
     return () => {
       cancel();
       node.removeEventListener("pointerdown", down);
       node.removeEventListener("pointermove", move);
-      node.removeEventListener("pointerup", cancel);
-      node.removeEventListener("pointercancel", cancel);
+      node.removeEventListener("pointerup", release);
+      node.removeEventListener("pointercancel", release);
       node.removeEventListener("contextmenu", swallow);
       node.removeEventListener("click", swallow, true);
     };

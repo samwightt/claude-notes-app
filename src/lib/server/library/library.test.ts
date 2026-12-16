@@ -824,7 +824,7 @@ describe("library bulk tagging", () => {
     const a = await alice.items.insert({ kind: "note", body: "a" });
     const b = await alice.items.insert({ kind: "image", ...imageFile() });
     const other = await bob.items.insert({ kind: "note", body: "b" });
-    expect(await alice.tags.addToItems([a.id, b.id, other.id, "nope"], "Bulk")).toBe(2);
+    expect(await alice.tags.addToItems([a.id, b.id, a.id, other.id, "nope"], "Bulk")).toBe(2);
     expect(await alice.tags.listWithCounts()).toMatchObject([{ name: "Bulk", count: 2 }]);
     expect(await bob.tags.forItem(other.id)).toEqual([]);
   });

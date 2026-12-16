@@ -167,4 +167,67 @@ describe("grid quick actions", () => {
       expect.arrayContaining(["grid.group", "grid.clear-selection"]),
     );
   });
+
+  it("moves from the tile that holds focus when a bar button is focused", async () => {
+    render(ImageGrid, props);
+    (page.getByRole("button", { name: "Tag b.png" }).element() as HTMLElement).focus();
+    press("l");
+    await expect.element(page.getByRole("link", { name: /Memo/ })).toHaveFocus();
+  });
+
+  it("trashes the focused tile, not the selection, when the focused tile is not selected", async () => {
+    render(ImageGrid, props);
+    await tap(page.getByRole("checkbox", { name: "Select a.png" }));
+    await tap(page.getByRole("checkbox", { name: "Select Memo" }));
+    (page.getByRole("link", { name: "b.png" }).element() as HTMLElement).focus();
+    press("Delete");
+    expect(mocks.setTrashed).toHaveBeenCalledWith("b", true);
+    expect(mocks.trashMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps the selection when trashing fails", async () => {
+    mocks.trashMany.mockResolvedValue(false);
+    render(ImageGrid, props);
+    await tap(page.getByRole("checkbox", { name: "Select a.png" }));
+    await tap(page.getByRole("checkbox", { name: "Select b.png" }));
+    await tap(page.getByRole("button", { name: "Move to trash" }));
+    await expect.element(page.getByRole("status")).toHaveTextContent("2 selected");
+  });
+
+  it("does not reopen the tag field for the next selection", async () => {
+    render(ImageGrid, props);
+    await tap(page.getByRole("checkbox", { name: "Select a.png" }));
+    await tap(page.getByRole("button", { name: "Tag…" }));
+    await tap(page.getByRole("button", { name: "Clear selection" }));
+    await tap(page.getByRole("checkbox", { name: "Select b.png" }));
+    await expect.element(page.getByRole("combobox", { name: "Tag name" })).not.toBeInTheDocument();
+  });
+
+  it("leaves the bar controls out of the tab order", async () => {
+    render(ImageGrid, props);
+    const buttons = page.getByRole("button", { name: "Trash a.png" }).element();
+    expect(buttons.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("does not keep a selected tile's bar over its caption", async () => {
+    render(ImageGrid, {
+      ...props,
+      items: [
+        {
+          id: "l",
+          kind: "link" as const,
+          url: "https://example.com",
+          host: "example.com",
+          title: "Pending post",
+          siteName: null,
+          status: "pending" as const,
+          hasImage: false,
+          hasFavicon: false,
+        },
+      ],
+    });
+    await tap(page.getByRole("checkbox", { name: "Select Pending post" }));
+    const bar = page.getByRole("group", { name: "Actions for Pending post" }).element();
+    expect(getComputedStyle(bar).opacity).toBe("0");
+  });
 });

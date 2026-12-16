@@ -31,6 +31,10 @@
   let pressed = $state<string | null>(null);
 
   $effect(() => {
+    if (selection.size === 0) tagging = false;
+  });
+
+  $effect(() => {
     selection.retain(items.map((item) => item.id));
     if (pressed && !items.some((item) => item.id === pressed)) pressed = null;
   });
@@ -46,9 +50,8 @@
   const targets = (id: string) => (selection.has(id) ? selection.ids : [id]);
 
   async function trash(ids: string[]) {
-    if (ids.length === 1) await setTrashed(ids[0], true);
-    else await trashMany(ids);
-    selection.clear();
+    const done = ids.length === 1 ? await setTrashed(ids[0], true) : await trashMany(ids);
+    if (done) selection.clear();
   }
 
   async function tag(name: string) {
@@ -95,7 +98,8 @@
 
   function currentIndex() {
     if (!list?.contains(document.activeElement)) return selected;
-    return [...tiles()].indexOf(document.activeElement as HTMLAnchorElement);
+    const tile = document.activeElement?.closest("li")?.querySelector("a[data-tile]");
+    return [...tiles()].indexOf(tile as HTMLAnchorElement);
   }
 
   function tiles() {
@@ -207,9 +211,9 @@
       label: "Move selected item to trash",
       keys: ["Delete"],
       run: () => {
-        if (selection.size > 0) return void trash(selection.ids);
         const image = items[selected];
-        if (image) void trash([image.id]);
+        if (image) void trash(targets(image.id));
+        else if (selection.size > 0) void trash(selection.ids);
       },
       enabled: () =>
         (selection.size > 0 || selected >= 0) &&
@@ -305,6 +309,7 @@
     <li
       class:selected={selection.has(item.id)}
       class:pressed={pressed === item.id}
+      onfocusin={() => (selected = index)}
       {@attach longPress(() => (pressed = item.id))}
     >
       {#if item.kind === "link"}
@@ -369,6 +374,7 @@
 
   li {
     position: relative;
+    -webkit-touch-callout: none;
   }
 
   li.selected > :global(a:not(.open-original)) {

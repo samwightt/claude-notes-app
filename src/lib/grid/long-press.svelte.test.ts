@@ -32,6 +32,19 @@ describe("longPress", () => {
     expect(next.defaultPrevented).toBe(false);
   });
 
+  it("lets the next click through after a cancelled press", () => {
+    vi.useFakeTimers();
+    const onpress = vi.fn<() => void>();
+    const { node } = mount(onpress);
+    node.dispatchEvent(pointer("pointerdown"));
+    vi.advanceTimersByTime(60);
+    node.dispatchEvent(pointer("pointercancel"));
+    vi.advanceTimersByTime(500);
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    node.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+  });
+
   it("does not fire for a short tap", () => {
     vi.useFakeTimers();
     const onpress = vi.fn<() => void>();
