@@ -1,14 +1,16 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const createInvite = vi.fn<(adapter: unknown, userId: string) => Promise<unknown>>();
+vi.mock("../../lib/server/db", () => ({ db: {} }));
 vi.mock("../../lib/server/auth", () => ({ getAuthAdapter: async () => ({}) }));
 const listInvites = vi.fn<(adapter: unknown, userId: string) => Promise<unknown>>();
-const revokeInvite =
-  vi.fn<(adapter: unknown, userId: string, id: string) => Promise<"ok" | "missing">>();
+const findInvite = vi.fn<(adapter: unknown, id: string) => Promise<{ createdBy: string } | null>>();
+const revokeInvite = vi.fn<(adapter: unknown, id: string) => Promise<void>>();
 vi.mock("../../lib/server/auth/registration", () => ({
   createInvite: (adapter: unknown, userId: string) => createInvite(adapter, userId),
   listInvites: (adapter: unknown, userId: string) => listInvites(adapter, userId),
-  revokeInvite: (adapter: unknown, userId: string, id: string) => revokeInvite(adapter, userId, id),
+  findInvite: (adapter: unknown, id: string) => findInvite(adapter, id),
+  revokeInvite: (adapter: unknown, id: string) => revokeInvite(adapter, id),
 }));
 
 const { actions, load } = await import("./+page.server");
@@ -52,7 +54,10 @@ describe("invites load", () => {
   });
 
   it("lists only the signed-in user's invites", async () => {
-    listInvites.mockResolvedValue([{ id: "i1" }]);
+    listInvites.mockResolvedValue([
+      { id: "i1", createdBy: "u1" },
+      { id: "i2", createdBy: "u2" },
+    ]);
     expect(await load({ locals: { user: { id: "u1" } } } as never)).toEqual({
       invites: [{ id: "i1" }],
     });
@@ -61,20 +66,32 @@ describe("invites load", () => {
 });
 
 describe("revoke action", () => {
+  beforeEach(() => {
+    findInvite.mockReset();
+    revokeInvite.mockReset();
+  });
+
   it("rejects signed-out requests without revoking", async () => {
     await expect(revoke(null, "i1")).rejects.toMatchObject({ status: 401 });
     expect(revokeInvite).not.toHaveBeenCalled();
   });
 
   it("revokes an invite for its creator", async () => {
-    revokeInvite.mockResolvedValue("ok");
+    findInvite.mockResolvedValue({ createdBy: "u1" });
     expect(await revoke({ id: "u1" }, "i1")).toEqual({ revoked: "i1" });
-    expect(revokeInvite).toHaveBeenCalledWith({}, "u1", "i1");
+    expect(revokeInvite).toHaveBeenCalledWith({}, "i1");
   });
 
-  it("answers 404 for another user's or unknown invite", async () => {
-    revokeInvite.mockResolvedValue("missing");
+  it("answers 404 for another user's invite without revoking it", async () => {
+    findInvite.mockResolvedValue({ createdBy: "u1" });
     await expect(revoke({ id: "u2" }, "i1")).rejects.toMatchObject({ status: 404 });
+    expect(revokeInvite).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for an unknown invite", async () => {
+    findInvite.mockResolvedValue(null);
+    await expect(revoke({ id: "u1" }, "nope")).rejects.toMatchObject({ status: 404 });
+    expect(revokeInvite).not.toHaveBeenCalled();
   });
 
   it("answers 400 when no invite id is sent", async () => {

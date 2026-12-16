@@ -60,6 +60,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
         createdAt: row.createdAt.toISOString(),
         kind: "image" as const,
         name: row.title ?? row.originalName,
+        thumbnailFailed: !!row.thumbnailError,
       };
     }),
     addLinkForm: await superValidate(valibot(addLinkSchema)),

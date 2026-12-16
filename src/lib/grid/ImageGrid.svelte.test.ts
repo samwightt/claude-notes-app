@@ -128,6 +128,24 @@ describe("ImageGrid", () => {
     await expect.element(page.getByRole("link", { name: "i0.png" })).toHaveFocus();
   });
 
+  it("tells a processing thumbnail from one whose generation failed", async () => {
+    render(ImageGrid, {
+      items: [
+        { id: "p", kind: "image" as const, name: "p.png" },
+        { id: "f", kind: "image" as const, name: "f.png", thumbnailFailed: true },
+      ],
+      page: 1,
+      pages: 1,
+    });
+    for (const img of document.querySelectorAll("img")) img.dispatchEvent(new Event("error"));
+    await expect
+      .element(page.getByRole("img", { name: "Thumbnail processing" }))
+      .toBeInTheDocument();
+    await expect
+      .element(page.getByRole("img", { name: "Thumbnail unavailable" }))
+      .toBeInTheDocument();
+  });
+
   it("links every image to its detail page", async () => {
     render(ImageGrid, { items: images, page: 1, pages: 1 });
     await expect
