@@ -20,6 +20,16 @@ describe("Pagination", () => {
       .toHaveAttribute("aria-current", "page");
   });
 
+  it("keeps the filter in every link", async () => {
+    render(Pagination, { page: 2, pages: 3, query: "tag=cats" });
+    await expect
+      .element(page.getByRole("link", { name: "Page 1" }))
+      .toHaveAttribute("href", "/?tag=cats");
+    await expect
+      .element(page.getByRole("link", { name: "Page 3" }))
+      .toHaveAttribute("href", "/?tag=cats&page=3");
+  });
+
   it("links Newer and Older around the current page", async () => {
     render(Pagination, { page: 2, pages: 3 });
     await expect.element(page.getByRole("link", { name: "Newer" })).toHaveAttribute("href", "/");

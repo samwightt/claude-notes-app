@@ -140,3 +140,29 @@ describe("/ load", () => {
     expect(data.items.map((item) => item.name)).toEqual(["bob.png"]);
   });
 });
+
+describe("/ load tag filter", () => {
+  it("filters the board by the tag in the URL and lists tags with counts", async () => {
+    const { library } = await import("../lib/server/library");
+    const lib = library(db as never, "alice");
+    const [first] = await lib.items.listBoard({ limit: 1, offset: 0 });
+    await lib.tags.addToItem(first.id, "starred");
+    const result = (await run("alice", "?tag=Starred&sort=oldest")) as unknown as {
+      tag: string;
+      total: number;
+      tags: { name: string; count: number }[];
+      query: string;
+      items: { id: string }[];
+    };
+    expect(result.tag).toBe("Starred");
+    expect(result.total).toBe(1);
+    expect(result.items.map((i) => i.id)).toEqual([first.id]);
+    expect(result.tags).toEqual([expect.objectContaining({ name: "starred", count: 1 })]);
+    expect(result.query).toBe("tag=Starred&sort=oldest");
+  });
+
+  it("shows another user no results for the same tag", async () => {
+    const result = await run("bob", "?tag=starred");
+    expect(result.total).toBe(0);
+  });
+});
