@@ -40,7 +40,7 @@ describe("test client cleanup", () => {
 
   it("closed the previous test's client when that test finished", async () => {
     expect(fromPreviousTest.closed).toBe(true);
-    await expect(fromPreviousTest.query("SELECT 1")).rejects.toThrow();
+    await expect(fromPreviousTest.query("SELECT 1")).rejects.toThrow(/closed/i);
     expect(fromBeforeAll.closed).toBe(false);
   });
 
