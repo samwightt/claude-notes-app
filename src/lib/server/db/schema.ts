@@ -19,6 +19,9 @@ export const items = pgTable(
   "items",
   {
     id: uuid().primaryKey().defaultRandom(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
     kind: text({ enum: ["note", "image", "set"] }).notNull(),
     title: text(),
     body: text(),
@@ -45,14 +48,22 @@ export const items = pgTable(
     check("items_group_position_paired", sql`(${t.groupId} is null) = (${t.position} is null)`),
     check("items_group_members_are_images", sql`${t.groupId} is null or ${t.kind} = 'image'`),
     index("items_content_sha256_idx").on(t.contentSha256),
+    index("items_user_id_created_at_idx").on(t.userId, t.createdAt),
   ],
 );
 
-export const tags = pgTable("tags", {
-  id: uuid().primaryKey().defaultRandom(),
-  name: text().notNull().unique(),
-  description: text(),
-});
+export const tags = pgTable(
+  "tags",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    description: text(),
+  },
+  (t) => [unique("tags_user_id_name_unique").on(t.userId, t.name)],
+);
 
 export const itemLinks = pgTable(
   "item_links",

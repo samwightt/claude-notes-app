@@ -24,6 +24,6 @@ describe("GET /api/items/[id]/duplicates", () => {
     findDuplicates.mockResolvedValue({ exact: ["a"], near: [{ id: "b", distance: 3 }] });
     const response = await call({ id: "u" }, ID);
     expect(await response.json()).toEqual({ exact: ["a"], near: [{ id: "b", distance: 3 }] });
-    expect(findDuplicates).toHaveBeenCalledWith(db, ID);
+    expect(findDuplicates).toHaveBeenCalledWith(db, ID, { scope: expect.anything() });
   });
 });

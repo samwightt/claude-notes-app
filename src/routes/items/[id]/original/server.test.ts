@@ -28,6 +28,6 @@ describe("GET /items/:id/original", () => {
     const response = new Response("img");
     serveItemImage.mockResolvedValue(response);
     expect(await call({ id: "u" })).toBe(response);
-    expect(serveItemImage).toHaveBeenCalledWith({ db, storage }, "abc", "original");
+    expect(serveItemImage).toHaveBeenCalledWith({ db, storage }, "u", "abc", "original");
   });
 });

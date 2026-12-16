@@ -8,6 +8,7 @@ export const HASH_MAX_ATTEMPTS = 5;
 
 export interface ThumbnailPayload {
   itemId: string;
+  userId: string;
 }
 
 let utils: Promise<WorkerUtils> | undefined;
@@ -20,8 +21,8 @@ function getWorkerUtils() {
   return utils;
 }
 
-export async function enqueueThumbnail(itemId: string) {
-  const payload: ThumbnailPayload = { itemId };
+export async function enqueueThumbnail(itemId: string, userId: string) {
+  const payload: ThumbnailPayload = { itemId, userId };
   await (
     await getWorkerUtils()
   ).addJob(THUMBNAIL_TASK, payload, {
@@ -30,8 +31,8 @@ export async function enqueueThumbnail(itemId: string) {
   });
 }
 
-export async function enqueueHash(itemId: string) {
-  const payload: ThumbnailPayload = { itemId };
+export async function enqueueHash(itemId: string, userId: string) {
+  const payload: ThumbnailPayload = { itemId, userId };
   await (
     await getWorkerUtils()
   ).addJob(HASH_TASK, payload, {
@@ -40,7 +41,7 @@ export async function enqueueHash(itemId: string) {
   });
 }
 
-export async function repairThumbnail(itemId: string) {
+export async function repairThumbnail(itemId: string, userId: string) {
   const jobKey = `${THUMBNAIL_TASK}:${itemId}`;
   const live = await (
     await getWorkerUtils()
@@ -51,6 +52,6 @@ export async function repairThumbnail(itemId: string) {
     ),
   );
   if (live.rowCount) return false;
-  await enqueueThumbnail(itemId);
+  await enqueueThumbnail(itemId, userId);
   return true;
 }

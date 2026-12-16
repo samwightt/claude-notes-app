@@ -22,7 +22,8 @@ describe("memory ocr", () => {
 describe("http ocr", () => {
   it("posts the image bytes and parses the response", async () => {
     const fetchMock = vi.fn<typeof fetch>(
-      async () => new Response(JSON.stringify({ text: "hi", lines: [{ text: "hi", confidence: 0.9 }] })),
+      async () =>
+        new Response(JSON.stringify({ text: "hi", lines: [{ text: "hi", confidence: 0.9 }] })),
     );
     const ocr = createHttpOcr({ url: "http://ocr:8866", fetch: fetchMock });
     const result = await ocr.recognize(new Uint8Array([9, 8]));
