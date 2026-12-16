@@ -6,6 +6,7 @@ import Page from "./+page.svelte";
 
 const data = (invites: InviteRow[]) => ({
   theme: "device" as const,
+  shortcuts: {},
   signedIn: true,
   account: null,
   invites,

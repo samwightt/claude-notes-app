@@ -1,0 +1,82 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "44468db3-6646-4fea-8513-588e4d15d6d3",
+  "prevIds": [
+    "c705b889-9752-468a-b0a1-dedcf8bb3839",
+    "62616218-c886-45dd-94bb-894474f93a70"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "displaySizeBytes"
+      ],
+      "writes": [
+        "s|col|public.items.displaySizeBytes",
+        "n|col|public.items.displaySizeBytes",
+        "e|col|public.items.displaySizeBytes"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "thumbnailSizeBytes"
+      ],
+      "writes": [
+        "s|col|public.items.thumbnailSizeBytes",
+        "n|col|public.items.thumbnailSizeBytes",
+        "e|col|public.items.thumbnailSizeBytes"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "displaySizeBytes",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "thumbnailSizeBytes",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

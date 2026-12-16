@@ -158,16 +158,26 @@ describe("ImageGrid", () => {
 
   it("shows a note as a text tile that links to its detail page", async () => {
     render(ImageGrid, {
-      items: [
-        { id: "n", kind: "note", name: "Shopping list", excerpt: "Shopping list\nmilk\neggs" },
-        ...images,
-      ],
+      items: [{ id: "n", kind: "note", name: "Shopping list", excerpt: "milk\neggs" }, ...images],
       page: 1,
       pages: 1,
     });
-    const tile = page.getByRole("link", { name: "Shopping list milk eggs" });
+    const tile = page.getByRole("link", { name: "Note Shopping list milk eggs" });
     await expect.element(tile).toHaveAttribute("href", "/items/n");
-    await expect.element(tile).toHaveTextContent("Shopping list milk eggs");
+    await expect.element(tile.getByText("Shopping list")).toHaveClass("note-title");
+    await expect.element(tile.getByText(/milk/)).toHaveClass("excerpt");
+  });
+
+  it("omits the body for a one-line note and marks notes and links but not images", async () => {
+    render(ImageGrid, {
+      items: [{ id: "n", kind: "note", name: "Memo", excerpt: "" }, link(), ...images],
+      page: 1,
+      pages: 1,
+    });
+    expect(document.querySelectorAll(".excerpt")).toHaveLength(0);
+    const markers = [...document.querySelectorAll(".kind")].map((el) => el.textContent);
+    expect(markers).toEqual(["Note", "Link"]);
+    expect(document.querySelectorAll(".kind[aria-hidden='true']")).toHaveLength(1);
   });
 
   it("links a link tile to its detail page and offers the original in a new tab", async () => {

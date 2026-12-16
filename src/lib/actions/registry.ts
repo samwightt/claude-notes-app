@@ -34,6 +34,8 @@ export function createRegistry(options: { onCollision?: (collision: Collision) =
     ((collision: Collision) =>
       console.error(`Shortcut collision on "${collision.key}": ${collision.ids.join(", ")}`));
   const actions = new Map<string, Action>();
+  const known = new Map<string, Action>();
+  let overrides: Record<string, string[]> = {};
   const listeners = new Set<() => void>();
 
   function notify() {
@@ -51,7 +53,10 @@ export function createRegistry(options: { onCollision?: (collision: Collision) =
     for (const action of added) {
       if (actions.has(action.id)) throw new Error(`Action already registered: ${action.id}`);
     }
-    for (const action of added) actions.set(action.id, action);
+    for (const action of added) {
+      actions.set(action.id, action);
+      known.set(action.id, action);
+    }
     reportCollisions();
     notify();
     return () => {
@@ -66,12 +71,34 @@ export function createRegistry(options: { onCollision?: (collision: Collision) =
     return action.enabled ? action.enabled() : true;
   }
 
+  function withOverride(action: Action): Action {
+    const keys = overrides[action.id];
+    return keys ? { ...action, keys } : action;
+  }
+
   function list() {
-    return [...actions.values()].filter(isEnabled);
+    return [...actions.values()].filter(isEnabled).map(withOverride);
+  }
+
+  function knownActions() {
+    return [...known.values()].map(({ id, label, keys, layer }) => ({
+      id,
+      label,
+      keys,
+      layer: layer ?? "page",
+    }));
+  }
+
+  function setOverrides(next: Record<string, string[]>) {
+    if (JSON.stringify(next) === JSON.stringify(overrides)) return;
+    overrides = next;
+    reportCollisions();
+    notify();
   }
 
   function find(id: string) {
-    return actions.get(id);
+    const action = actions.get(id);
+    return action && withOverride(action);
   }
 
   function active(typing = false) {
@@ -119,7 +146,16 @@ export function createRegistry(options: { onCollision?: (collision: Collision) =
     };
   }
 
-  return { register, find, list, dispatch, collisions, subscribe };
+  return {
+    register,
+    find,
+    list,
+    known: knownActions,
+    setOverrides,
+    dispatch,
+    collisions,
+    subscribe,
+  };
 }
 
 export function isTypingTarget(target: EventTarget | null) {

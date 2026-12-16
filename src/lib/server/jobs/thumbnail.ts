@@ -6,6 +6,9 @@ import {
 } from "../images/loader";
 import { needsDisplayCopy, prepareImage } from "../images/decode";
 import { clearFailure, ORIGINAL_MISSING, recordFailure } from "./failures";
+import { eq } from "drizzle-orm";
+import { items } from "../db/schema";
+import { library } from "../library";
 import { displayKey, thumbnailKey } from "../storage/keys";
 
 export const THUMBNAIL_SIZE = 480;
@@ -48,6 +51,13 @@ export async function generateThumbnail(
 
   if (display) await storage.put(displayKey(storageKey), display, "image/webp");
   await storage.put(thumbnailKey(storageKey), thumbnail, "image/webp");
+  await db
+    .update(items)
+    .set({
+      displaySizeBytes: display?.byteLength ?? null,
+      thumbnailSizeBytes: thumbnail.byteLength,
+    })
+    .where(library(db, userId).items.owned(eq(items.id, item.id)));
   if (item.thumbnailError || item.thumbnailRepairs > 0) await clearFailure(db, "thumbnail", item);
   return true;
 }
