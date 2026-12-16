@@ -85,6 +85,7 @@ export async function completeRegistration(
   user: { id: string; name: string },
   rawContext: string | null | undefined,
   invite?: string,
+  extra: { username?: string } = {},
 ) {
   const existing = await adapter.findOne({
     model: "user",
@@ -103,6 +104,7 @@ export async function completeRegistration(
       name: user.name,
       email: `${user.id}@magpie.invalid`,
       emailVerified: false,
+      ...extra,
       createdAt: new Date(),
       updatedAt: new Date(),
     },

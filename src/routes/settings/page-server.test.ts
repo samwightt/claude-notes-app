@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { setupAuth } from "../../lib/server/auth/test-helpers";
+import { stubConfigEnv } from "../../lib/server/test-env";
 import { createTestDb } from "../../lib/server/db/test-helpers";
 import { user } from "../../lib/server/db/schema";
 import { library } from "../../lib/server/library";
@@ -8,9 +10,24 @@ const getTheme = () => library(testDb as never, "u").settings.getTheme();
 const testDb = await createTestDb();
 await testDb.insert(user).values({ id: "u", name: "U", email: "u@example.com" });
 vi.mock("../../lib/server/db", () => ({ db: testDb }));
-vi.mock("../../lib/server/auth", () => ({ auth: { api: { listPasskeys: async () => [] } } }));
+const authEnv = await setupAuth({ passwordAuth: true });
+await authEnv.addUser("u");
+await authEnv.addUser("with-password");
+await authEnv.addPassword("with-password", "sam", "correct horse battery");
+vi.mock("../../lib/server/auth", () => ({
+  auth: { api: { listPasskeys: async () => [] } },
+  getAuthAdapter: async () => authEnv.adapter,
+}));
 
 const { actions, load } = await import("./+page.server");
+
+const loadFor = (userId: string) =>
+  load({
+    locals: { user: { id: userId }, getTheme: async () => "device" },
+    request: new Request("http://x/settings"),
+  } as never) as Promise<{
+    password: { enabled: boolean; username: string | null; hasPassword: boolean };
+  }>;
 
 const post = (theme: string, signedIn = true) =>
   actions.theme({
@@ -22,6 +39,9 @@ const post = (theme: string, signedIn = true) =>
   } as never);
 
 describe("settings page server", () => {
+  beforeEach(() => stubConfigEnv());
+  afterEach(() => vi.unstubAllEnvs());
+
   it("loads the form with the current theme", async () => {
     const result = (await load({
       locals: { user: { id: "u" }, getTheme: async () => "dark" },
@@ -46,5 +66,32 @@ describe("settings page server", () => {
   it("rejects signed-out requests", async () => {
     await expect(post("dark", false)).rejects.toMatchObject({ status: 401 });
     expect(await getTheme()).toBe("light");
+  });
+
+  it("reports no password for a user who never set one", async () => {
+    stubConfigEnv({ PASSWORD_AUTH: "on" });
+    expect((await loadFor("u")).password).toEqual({
+      enabled: true,
+      username: null,
+      hasPassword: false,
+    });
+  });
+
+  it("reports the username and password for a user who has one", async () => {
+    stubConfigEnv({ PASSWORD_AUTH: "on" });
+    expect((await loadFor("with-password")).password).toEqual({
+      enabled: true,
+      username: "sam",
+      hasPassword: true,
+    });
+  });
+
+  it("reports nothing about passwords when password sign-in is off", async () => {
+    stubConfigEnv({ PASSWORD_AUTH: "off" });
+    expect((await loadFor("with-password")).password).toEqual({
+      enabled: false,
+      username: null,
+      hasPassword: false,
+    });
   });
 });

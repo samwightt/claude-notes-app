@@ -38,7 +38,29 @@ export async function replaceAuthenticator(
 
 export async function createAccount(page: Page, name: string, path = "/setup") {
   await page.goto(path);
-  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Create with passkey" }).click();
   await expect(page.getByText("Nothing saved yet.")).toBeVisible();
+}
+
+export const testPassword = "correct horse battery";
+
+export async function createPasswordAccount(
+  page: Page,
+  name: string,
+  { username = name.toLowerCase(), password = testPassword, path = "/setup" } = {},
+) {
+  await page.goto(path);
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create with password" }).click();
+  await expect(page.getByText("Nothing saved yet.")).toBeVisible();
+}
+
+export async function signInWithPassword(page: Page, username: string, password = testPassword) {
+  await page.goto("/login");
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }

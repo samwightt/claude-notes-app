@@ -1,10 +1,35 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import { authClient } from "../../lib/auth-client";
+  import { defaults, superForm } from "sveltekit-superforms";
+  import { valibot } from "sveltekit-superforms/adapters";
+  import * as v from "valibot";
+  import { authClient, passwordClients } from "../../lib/auth-client";
+  import type { SignInClient } from "../../lib/password-client";
   import { startConditionalSignIn } from "../../lib/conditional-sign-in";
 
+  type Props = { data?: { passwordAuth: boolean }; client?: SignInClient };
+  let { data = { passwordAuth: false }, client = passwordClients.access }: Props = $props();
+
   let error = $state("");
+
+  const schema = v.object({
+    username: v.pipe(v.string(), v.trim(), v.minLength(1, "Enter your username")),
+    password: v.pipe(v.string(), v.minLength(1, "Enter your password")),
+  });
+
+  const { form, errors, enhance } = superForm(defaults(valibot(schema)), {
+    SPA: true,
+    applyAction: false,
+    validators: valibot(schema),
+    async onUpdate({ form }) {
+      if (!form.valid) return;
+      error = "";
+      const res = await client.signIn(form.data);
+      if (res?.error) error = res.error.message ?? "Sign in failed";
+      else await goto("/", { invalidateAll: true });
+    },
+  });
 
   const startAutofill = () =>
     startConditionalSignIn(authClient, () => goto("/", { invalidateAll: true }));
@@ -26,12 +51,42 @@
 <div class="panel">
   <h1>Log in</h1>
   <div class="body">
-    <label class="autofill">
-      Passkey
-      <input name="username" autocomplete="username webauthn" placeholder="Choose a saved passkey" />
-    </label>
-    <button onclick={signIn}>Sign in with passkey</button>
-    {#if error}<p class="error">{error}</p>{/if}
+    {#if data.passwordAuth}
+      <form method="POST" use:enhance>
+        <label class="field">
+          Username
+          <input
+            name="username"
+            autocomplete="username webauthn"
+            bind:value={$form.username}
+          />
+        </label>
+        {#if $errors.username}<p class="error" role="alert">{$errors.username}</p>{/if}
+        <label class="field">
+          Password
+          <input
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            bind:value={$form.password}
+          />
+        </label>
+        {#if $errors.password}<p class="error" role="alert">{$errors.password}</p>{/if}
+        <button>Sign in</button>
+      </form>
+      <hr />
+    {:else}
+      <label class="field">
+        Passkey
+        <input
+          name="username"
+          autocomplete="username webauthn"
+          placeholder="Choose a saved passkey"
+        />
+      </label>
+    {/if}
+    <button type="button" onclick={signIn}>Sign in with passkey</button>
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
     <p><a href="/setup">Create an account</a></p>
   </div>
 </div>
@@ -58,12 +113,18 @@
     padding: var(--space-3);
   }
 
-  .autofill {
+  .field {
     display: block;
     margin-bottom: var(--space-2);
   }
 
-  .autofill input {
+  hr {
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    margin: var(--space-3) 0;
+  }
+
+  .field input {
     display: block;
     width: 100%;
     box-sizing: border-box;

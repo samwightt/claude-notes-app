@@ -13,7 +13,11 @@ const row = (id: string, name: string | null): PasskeyRow => ({
   backedUp: true,
 });
 
-function setup(passkeys: PasskeyRow[], overrides: Partial<PasskeyClient> = {}) {
+function setup(
+  passkeys: PasskeyRow[],
+  overrides: Partial<PasskeyClient> = {},
+  canRemoveLast = false,
+) {
   const client: PasskeyClient = {
     add: vi.fn<PasskeyClient["add"]>().mockResolvedValue({}),
     rename: vi.fn<PasskeyClient["rename"]>().mockResolvedValue({}),
@@ -22,7 +26,7 @@ function setup(passkeys: PasskeyRow[], overrides: Partial<PasskeyClient> = {}) {
   };
   const toasts = { success: vi.fn<(m: string) => number>(), error: vi.fn<(m: string) => number>() };
   const refresh = vi.fn<() => void>();
-  render(PasskeySettings, { passkeys, client, refresh, toasts });
+  render(PasskeySettings, { passkeys, client, refresh, toasts, canRemoveLast });
   return { client, toasts, refresh };
 }
 
@@ -42,6 +46,16 @@ describe("PasskeySettings list", () => {
     await expect
       .element(page.getByText("This is your only passkey", { exact: false }))
       .toBeVisible();
+  });
+});
+
+describe("PasskeySettings with a password", () => {
+  it("lets the only passkey be removed when a password remains", async () => {
+    setup([row("p1", "1Password")], {}, true);
+    await expect.element(page.getByRole("button", { name: "Remove 1Password" })).toBeEnabled();
+    await expect
+      .element(page.getByText("This is your only passkey", { exact: false }))
+      .not.toBeInTheDocument();
   });
 });
 

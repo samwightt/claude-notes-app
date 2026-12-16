@@ -74,6 +74,8 @@ const webEntries = {
   PASSKEY_RP_ID: required("PASSKEY_RP_ID"),
   UPLOAD_MAX_BYTES: v.optional(positiveInt("UPLOAD_MAX_BYTES"), String(DEFAULT_UPLOAD_MAX_BYTES)),
   BODY_SIZE_LIMIT: bodySizeLimit,
+  PASSWORD_AUTH: v.optional(v.picklist(["on", "off"], "PASSWORD_AUTH must be on or off")),
+  NODE_ENV: v.optional(v.string()),
 };
 
 const databaseSchema = v.object(databaseEntries);
@@ -98,7 +100,7 @@ export interface WorkerConfig extends DatabaseConfig {
 }
 
 export interface Config extends WorkerConfig {
-  auth: { secret: string; origin: string; passkeyRpId: string };
+  auth: { secret: string; origin: string; passkeyRpId: string; passwordAuth: boolean };
   uploadMaxBytes: number;
   bodySizeLimit: number;
 }
@@ -176,7 +178,12 @@ export function parseConfig(
   const e = result.output;
   return {
     ...toWorkerConfig(e),
-    auth: { secret: e.BETTER_AUTH_SECRET, origin: e.ORIGIN, passkeyRpId: e.PASSKEY_RP_ID },
+    auth: {
+      secret: e.BETTER_AUTH_SECRET,
+      origin: e.ORIGIN,
+      passkeyRpId: e.PASSKEY_RP_ID,
+      passwordAuth: (e.PASSWORD_AUTH ?? (e.NODE_ENV === "production" ? "off" : "on")) === "on",
+    },
     uploadMaxBytes: e.UPLOAD_MAX_BYTES,
     bodySizeLimit: e.BODY_SIZE_LIMIT,
   };

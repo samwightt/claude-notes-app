@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addAuthenticator, createAccount, resetUsers } from "./helpers";
+import { createPasswordAccount, resetUsers } from "./helpers";
 
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
@@ -7,8 +7,7 @@ const png = Buffer.from(
 );
 
 async function signUp(page: Page) {
-  await addAuthenticator(page);
-  await createAccount(page, "Alice");
+  await createPasswordAccount(page, "Alice");
 }
 
 test.beforeEach(resetUsers);

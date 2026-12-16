@@ -41,10 +41,28 @@ describe("parseConfig", () => {
         secret: testEnv.BETTER_AUTH_SECRET,
         origin: "http://localhost:5173",
         passkeyRpId: "localhost",
+        passwordAuth: true,
       },
       uploadMaxBytes: DEFAULT_UPLOAD_MAX_BYTES,
       bodySizeLimit: 53477376,
     });
+  });
+
+  it("turns password sign-in on by default and off in production", () => {
+    const { PASSWORD_AUTH: _, ...env } = testEnv;
+    expect(parseConfig(env).auth.passwordAuth).toBe(true);
+    expect(parseConfig({ ...env, NODE_ENV: "development" }).auth.passwordAuth).toBe(true);
+    expect(parseConfig({ ...env, NODE_ENV: "production" }).auth.passwordAuth).toBe(false);
+  });
+
+  it("lets PASSWORD_AUTH override the default either way", () => {
+    expect(
+      parseConfig({ ...testEnv, NODE_ENV: "production", PASSWORD_AUTH: "on" }).auth.passwordAuth,
+    ).toBe(true);
+    expect(parseConfig({ ...testEnv, PASSWORD_AUTH: "off" }).auth.passwordAuth).toBe(false);
+    expect(problems({ ...testEnv, PASSWORD_AUTH: "yes" })).toEqual([
+      "PASSWORD_AUTH must be on or off",
+    ]);
   });
 
   it("reads an explicit upload limit and accepts a suffixed body limit", () => {
