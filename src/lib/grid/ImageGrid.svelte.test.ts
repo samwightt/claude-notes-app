@@ -267,8 +267,8 @@ describe("ImageGrid", () => {
 
   it("moves the selected image to the trash with Delete", async () => {
     render(ImageGrid, { images, page: 1, pages: 1 });
-    press("j");
-    press("j");
+    press("l");
+    press("l");
     press("Delete");
     expect(mocks.setTrashed).toHaveBeenCalledWith("b", true);
   });
