@@ -28,6 +28,7 @@
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --touch-target: 44px;
 }
 
 :root[data-theme="light"] {
