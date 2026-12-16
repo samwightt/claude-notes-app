@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../../../lib/server/db/schema";
 import { createTestDb, createTestUser } from "../../../lib/server/db/test-helpers";
 import { library } from "../../../lib/server/library";
-import { NOTE_MAX_LENGTH } from "../../../lib/notes/excerpt";
+import { NOTE_MAX_LENGTH } from "#lib/notes/limits.js";
 
 const testDb = vi.hoisted(() => ({ current: undefined as unknown }));
 

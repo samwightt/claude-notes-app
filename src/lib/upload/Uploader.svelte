@@ -5,7 +5,7 @@
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { isTypingTarget } from "#lib/actions/registry.js";
   import { saveLinkRequest, type SaveLinkResult } from "#lib/links/client.js";
-  import { saveNoteRequest, type SaveNoteResult } from "#lib/notes/client.js";
+  import { createNote, type SaveNoteResult } from "#lib/notes/client.js";
   import { urlFromTransfer } from "#lib/link-url.js";
   import { toasts as sharedToasts } from "#lib/toast/toasts.svelte.js";
   import {
@@ -26,7 +26,7 @@
     dragging = $bindable(false),
     overlay = true,
     save = saveLinkRequest,
-    saveNote = saveNoteRequest,
+    saveNote = createNote,
     toasts = sharedToasts,
   }: Props = $props();
 
