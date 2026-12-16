@@ -14,7 +14,7 @@ import {
   OCR_TASK,
   THUMBNAIL_TASK,
 } from "./queue";
-import { countUserJobs, exhaustedUserJobs } from "./worker-tables";
+import { countUserJobs, exhaustedUserJobs, workerTablesExist } from "./worker-tables";
 
 export const statusTasks = [
   { task: THUMBNAIL_TASK, label: "Thumbnails" },
@@ -36,7 +36,7 @@ export interface TaskCounts {
 }
 
 export async function jobCounts(db: Database, userId: string): Promise<TaskCounts[]> {
-  const rows = await countUserJobs(db, userId);
+  const rows = (await workerTablesExist(db)) ? await countUserJobs(db, userId) : [];
   return statusTasks.map(({ task, label }) => {
     const row = rows.find((candidate) => candidate.task === task);
     return {
@@ -112,7 +112,9 @@ async function findFailures(db: Database, userId: string): Promise<Found[]> {
         },
       });
   }
-  const hashes = await exhaustedUserJobs(db, HASH_TASK, userId);
+  const hashes = (await workerTablesExist(db))
+    ? await exhaustedUserJobs(db, HASH_TASK, userId)
+    : [];
   const hashed = await owned.items.findLive(hashes.map((hash) => hash.itemId));
   for (const hash of hashes) {
     const item = hashed.find((candidate) => candidate.id === hash.itemId);

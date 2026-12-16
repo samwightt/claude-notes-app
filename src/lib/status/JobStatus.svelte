@@ -25,9 +25,15 @@
     error: string;
     at: string | null;
   };
-  type Props = { counts: Counts[]; runs: Run[]; failures: Failure[]; retried?: number | null };
+  type Props = {
+    counts: Counts[];
+    runs: Run[];
+    failures: Failure[];
+    retried?: number | null;
+    workerStarted?: boolean;
+  };
 
-  let { counts, runs, failures, retried = null }: Props = $props();
+  let { counts, runs, failures, retried = null, workerStarted = true }: Props = $props();
 
   const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
   const kindLabel = {
@@ -44,6 +50,11 @@
 
 <div class="sections">
   <SettingsSection id="queue" title="Background jobs">
+    {#if !workerStarted}
+      <p class="hint" role="status">
+        The background worker has not started yet, so job counts are unavailable.
+      </p>
+    {:else}
     <table>
       <thead>
         <tr>
@@ -69,6 +80,7 @@
     <p class="hint">
       Failed jobs are waiting to retry on their own. Exhausted jobs ran out of attempts.
     </p>
+    {/if}
   </SettingsSection>
 
   <SettingsSection id="sweeps" title="Periodic sweeps">
