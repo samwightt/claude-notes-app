@@ -5,6 +5,7 @@ import { flushSync } from "svelte";
 import Thumbnail from "./Thumbnail.svelte";
 
 const img = () => page.getByRole("presentation");
+const pending = () => page.getByTestId("thumbnail-pending");
 const placeholder = () => page.getByTestId("thumbnail-placeholder");
 
 let counter = 0;
@@ -22,18 +23,33 @@ describe("Thumbnail", () => {
     await expect.element(img()).toHaveClass("loaded");
   });
 
-  it("shows a placeholder when the thumbnail fails to load", async () => {
+  it("shows a processing skeleton with an accessible name while the thumbnail is missing", async () => {
     render(Thumbnail, { id: uniqueId() });
     (await img().element()).dispatchEvent(new Event("error"));
-    await expect.element(placeholder()).toBeInTheDocument();
+    await expect.element(pending()).toBeInTheDocument();
+    await expect
+      .element(page.getByRole("img", { name: "Thumbnail processing" }))
+      .toBeInTheDocument();
+    await expect.element(placeholder()).not.toBeInTheDocument();
     await expect.element(img()).not.toBeInTheDocument();
+  });
+
+  it("shows a distinct unavailable placeholder with a warning mark when generation failed", async () => {
+    render(Thumbnail, { id: uniqueId(), failed: true });
+    (await img().element()).dispatchEvent(new Event("error"));
+    await expect.element(placeholder()).toBeInTheDocument();
+    await expect
+      .element(page.getByRole("img", { name: "Thumbnail unavailable" }))
+      .toBeInTheDocument();
+    await expect.element(placeholder().getByText("!")).toBeInTheDocument();
+    await expect.element(pending()).not.toBeInTheDocument();
   });
 
   it("tries the thumbnail again when told to retry", async () => {
     const props = $state({ id: uniqueId(), retry: [] as unknown });
     render(Thumbnail, props);
     (await img().element()).dispatchEvent(new Event("error"));
-    await expect.element(placeholder()).toBeInTheDocument();
+    await expect.element(pending()).toBeInTheDocument();
 
     props.retry = [];
     flushSync();
