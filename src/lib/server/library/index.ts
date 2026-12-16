@@ -53,6 +53,11 @@ function dateOrder({ field, sort }: DateFilter) {
 export function library(db: Database, userId: string) {
   if (!userId) throw new Error("A library needs a user id");
   const live = isNull(items.deletedAt);
+  const touch = (id: string) =>
+    db
+      .update(items)
+      .set({ updatedAt: new Date() })
+      .where(and(eq(items.userId, userId), eq(items.id, id)));
   const itemExists = async (id: string) => {
     if (!v.is(uuid, id)) return false;
     const [row] = await db
@@ -289,7 +294,12 @@ export function library(db: Database, userId: string) {
           .from(tags)
           .where(and(eq(tags.userId, userId), sql`lower(${tags.name}) = lower(${name})`))
           .limit(1);
-        await db.insert(itemTags).values({ itemId, tagId: tag.id }).onConflictDoNothing();
+        const linked = await db
+          .insert(itemTags)
+          .values({ itemId, tagId: tag.id })
+          .onConflictDoNothing()
+          .returning();
+        if (linked.length) await touch(itemId);
         return { id: tag.id, name: tag.name };
       },
       async removeFromItem(itemId: string, tagId: string) {
@@ -302,6 +312,7 @@ export function library(db: Database, userId: string) {
           .delete(itemTags)
           .where(and(eq(itemTags.itemId, itemId), inArray(itemTags.tagId, owned)))
           .returning();
+        if (removed.length) await touch(itemId);
         return removed.length > 0;
       },
     },

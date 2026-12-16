@@ -532,6 +532,22 @@ describe("library item tags", () => {
     expect(await bob.tags.forItem(bobItem.id)).toHaveLength(1);
   });
 
+  it("bumps the image's updatedAt only when a tag really changes", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    const stamp = async () => (await alice.items.find(item.id))!.updatedAt.getTime();
+    const start = await stamp();
+    await new Promise((r) => setTimeout(r, 5));
+    const tag = await alice.tags.addToItem(item.id, "x");
+    const added = await stamp();
+    expect(added).toBeGreaterThan(start);
+    await new Promise((r) => setTimeout(r, 5));
+    await alice.tags.addToItem(item.id, "X");
+    expect(await stamp()).toBe(added);
+    await alice.tags.removeFromItem(item.id, tag!.id);
+    expect(await stamp()).toBeGreaterThan(added);
+  });
+
   it("does not tag a trashed image", async () => {
     const { alice } = await setup();
     const item = await alice.items.insert({ kind: "image", ...imageFile() });
