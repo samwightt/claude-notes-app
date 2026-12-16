@@ -44,6 +44,15 @@ describe("POST /api/items/tags", () => {
     expect(await lib("alice").tags.forItem(note.id)).toMatchObject([{ name: "Trip" }]);
   });
 
+  it("applies the canonical tag when the name is an alias", async () => {
+    const note = await lib("alice").items.insert({ kind: "note", body: "n" });
+    const humor = await lib("alice").tags.insert({ name: "humor" });
+    await lib("alice").tags.addAlias(humor.id, "lol");
+    await post({ id: "alice" }, { ids: [note.id], name: "LOL" });
+    expect(await lib("alice").tags.forItem(note.id)).toEqual([{ id: humor.id, name: "humor" }]);
+    expect(await lib("alice").tags.list()).toHaveLength(1);
+  });
+
   it("skips items that belong to someone else", async () => {
     const mine = await lib("alice").items.insert({ kind: "note", body: "a" });
     const theirs = await lib("bob").items.insert({ kind: "note", body: "b" });
