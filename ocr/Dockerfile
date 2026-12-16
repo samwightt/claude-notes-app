@@ -19,7 +19,7 @@ RUN pip install "paddlepaddle==3.3.1" --extra-index-url https://www.paddlepaddle
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-COPY server.py warmup.png entrypoint.sh ./
+COPY service.py server.py warmup.png entrypoint.sh ./
 
 # Fetch the models now so the container never needs the internet to start.
 RUN ./entrypoint.sh python -c "import cv2, server; print(server.recognise(cv2.imread('warmup.png')))"
