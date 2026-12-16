@@ -1,0 +1,91 @@
+import { randomUUID } from "node:crypto";
+import type { drizzle } from "drizzle-orm/node-postgres";
+import type { PgDatabase } from "drizzle-orm/pg-core";
+import { items } from "./db/schema";
+import type { ObjectStorage } from "./storage";
+
+export const DEFAULT_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
+export function maxUploadBytes() {
+  const configured = Number(process.env.UPLOAD_MAX_BYTES);
+  return Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_MAX_UPLOAD_BYTES;
+}
+
+export class UploadError extends Error {
+  constructor(
+    readonly status: 400 | 413 | 415,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+type Db = PgDatabase<any, any, any> | ReturnType<typeof drizzle>;
+
+export function sniffImageType(bytes: Uint8Array): string | null {
+  const startsWith = (sig: number[], offset = 0) => sig.every((b, i) => bytes[offset + i] === b);
+  if (startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
+  if (startsWith([0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (startsWith([0x47, 0x49, 0x46, 0x38])) return "image/gif";
+  if (startsWith([0x52, 0x49, 0x46, 0x46]) && startsWith([0x57, 0x45, 0x42, 0x50], 8)) {
+    return "image/webp";
+  }
+  if (startsWith([0x66, 0x74, 0x79, 0x70], 4)) {
+    const brand = String.fromCharCode(...bytes.slice(8, 12));
+    if (brand === "avif" || brand === "avis") return "image/avif";
+  }
+  return null;
+}
+
+export interface SaveImageInput {
+  db: Db;
+  storage: ObjectStorage;
+  file: File;
+  lastModified?: number | null;
+  maxBytes?: number;
+}
+
+export async function saveImageUpload({
+  db,
+  storage,
+  file,
+  lastModified,
+  maxBytes = maxUploadBytes(),
+}: SaveImageInput) {
+  if (file.size === 0) throw new UploadError(400, "The file is empty.");
+  if (file.size > maxBytes) {
+    throw new UploadError(413, `The file is larger than the ${maxBytes} byte limit.`);
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const mimeType = sniffImageType(bytes);
+  if (!mimeType) {
+    throw new UploadError(415, "Only PNG, JPEG, GIF, WebP and AVIF images are accepted.");
+  }
+
+  const id = randomUUID();
+  const storageKey = `originals/${id}`;
+  const fileLastModified =
+    lastModified != null && Number.isFinite(lastModified) && lastModified > 0
+      ? new Date(lastModified)
+      : null;
+
+  await storage.put(storageKey, bytes, mimeType);
+  try {
+    const [row] = await (db as ReturnType<typeof drizzle>)
+      .insert(items)
+      .values({
+        id,
+        kind: "image",
+        storageKey,
+        originalName: file.name || null,
+        mimeType,
+        sizeBytes: bytes.byteLength,
+        fileLastModified,
+      })
+      .returning({ id: items.id });
+    return row.id;
+  } catch (error) {
+    await storage.delete(storageKey).catch(() => {});
+    throw error;
+  }
+}
