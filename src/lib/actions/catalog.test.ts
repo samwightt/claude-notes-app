@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { actionCatalog } from "./catalog";
+import { actionCatalog, scopeLabels, scopeOf } from "./catalog";
 import { arrowAndVim, layers } from "./keys";
 import * as registryModule from "./registry";
 
@@ -28,7 +28,7 @@ const declared = new Map<string, Declared>();
 for (const file of sourceFiles("src")) {
   if (/\/actions\/(catalog|registry|use-actions|overrides|hints)/.test(file)) continue;
   const text = readFileSync(file, "utf8");
-  if (!/useActions\(|registry\.register\(/.test(text)) continue;
+  if (!/useActions\(|useCapturePanel\(|registry\.register\(/.test(text)) continue;
   const starts = [...text.matchAll(/\bid: "([a-z][a-z0-9.-]*)",?\s*(?:\n\s*)?label:/g)];
   starts.forEach((match, index) => {
     const chunk = text.slice(match.index, starts[index + 1]?.index ?? text.length);
@@ -46,6 +46,13 @@ describe("action catalog", () => {
 
   it("has one entry per id", () => {
     expect(ids.length).toBe(new Set(ids).size);
+  });
+
+  it("labels the scope of every action, so none falls back to General", () => {
+    const prefixes = new Set(ids.map((id) => id.split(".")[0]));
+    expect([...prefixes].filter((prefix) => !(prefix in scopeLabels))).toEqual([]);
+    expect(ids.filter((id) => scopeOf(id) === "General")).toEqual([]);
+    expect(Object.keys(scopeLabels).filter((prefix) => !prefixes.has(prefix))).toEqual([]);
   });
 
   it("lists every action that components register", () => {

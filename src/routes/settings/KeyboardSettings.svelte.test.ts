@@ -49,6 +49,15 @@ describe("keyboard settings", () => {
     await expect.element(page.getByText("b", { exact: true })).toBeVisible();
   });
 
+  it("groups board and group actions under their own scopes instead of General", async () => {
+    submitted.length = 0;
+    render(KeyboardSettings, { overrides: {} });
+    for (const scope of ["Board", "Groups"]) await expand(scope);
+    await expect.element(page.getByText("Edit the group")).toBeVisible();
+    await expect.element(page.getByText("Sort oldest first")).toBeVisible();
+    await expect.element(page.getByText(/^General\s*\d+$/)).not.toBeInTheDocument();
+  });
+
   it("lists the whole action catalog on a fresh load, not just visited pages", async () => {
     submitted.length = 0;
     render(KeyboardSettings, { overrides: {} });

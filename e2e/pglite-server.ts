@@ -3,8 +3,9 @@ import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { pgliteExtensions } from "../src/lib/server/db/pglite-extensions";
 
-const db = new PGlite();
+const db = new PGlite({ extensions: pgliteExtensions });
 await migrate(drizzle({ client: db }), { migrationsFolder: "./drizzle" });
 await new PGLiteSocketServer({ db, port: 5433, host: "127.0.0.1", maxConnections: 10 }).start();
 
@@ -37,6 +38,16 @@ createServer((req, res) => {
          SELECT (SELECT id FROM "user" LIMIT 1), 'image', 'seed/img-' || n, 'image/png', 'img-' || n || '.png', now() - n * interval '1 minute'
          FROM generate_series(1, $1::int) AS n`,
         [count],
+      ),
+    );
+  } else if (url.pathname === "/seed-memories") {
+    reply(
+      res,
+      db.query(
+        `INSERT INTO items ("userId", kind, title, body, "createdAt")
+         SELECT (SELECT id FROM "user" LIMIT 1), 'note', 'Memory ' || n, 'A note from ' || n || ' years ago',
+           date_trunc('day', now()) + interval '12 hours' - n * interval '1 year'
+         FROM unnest(ARRAY[1, 3]) AS n`,
       ),
     );
   } else if (url.pathname === "/seed-group") {

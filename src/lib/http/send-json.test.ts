@@ -24,6 +24,18 @@ describe("sendJson", () => {
     });
   });
 
+  it("sends no body or content type when none is given", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await sendJson("/x", { method: "POST" });
+    expect(fetchMock).toHaveBeenCalledWith("/x", { method: "POST" });
+  });
+
+  it("supports PATCH", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
+    await sendJson("/x", { method: "PATCH", body: { a: 1 } });
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "PATCH" });
+  });
+
   it("passes keepalive only when given", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
     await sendJson("/x", { method: "PUT", body: {}, keepalive: false });

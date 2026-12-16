@@ -1,18 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const createInvite = vi.fn<(adapter: unknown, userId: string) => Promise<unknown>>();
+const limitError = vi.hoisted(() => ({
+  InviteLimitError: class InviteLimitError extends Error {},
+}));
+const assertInviteCapacity =
+  vi.fn<(adapter: unknown, userId: string, max: number) => Promise<void>>();
 vi.mock("../../lib/server/db", () => ({ db: {} }));
 vi.mock("../../lib/server/auth", () => ({ getAuthAdapter: async () => ({}) }));
 const listInvites = vi.fn<(adapter: unknown, userId: string) => Promise<unknown>>();
 const findInvite = vi.fn<(adapter: unknown, id: string) => Promise<{ createdBy: string } | null>>();
 const revokeInvite = vi.fn<(adapter: unknown, id: string) => Promise<void>>();
 vi.mock("../../lib/server/auth/registration", () => ({
+  InviteLimitError: limitError.InviteLimitError,
+  assertInviteCapacity: (adapter: unknown, userId: string, max: number) =>
+    assertInviteCapacity(adapter, userId, max),
   createInvite: (adapter: unknown, userId: string) => createInvite(adapter, userId),
   listInvites: (adapter: unknown, userId: string) => listInvites(adapter, userId),
   findInvite: (adapter: unknown, id: string) => findInvite(adapter, id),
   revokeInvite: (adapter: unknown, id: string) => revokeInvite(adapter, id),
 }));
 
+const { stubConfigEnv } = await import("../../lib/server/test-env");
+stubConfigEnv({ MAX_PENDING_INVITES: "3" });
 const { actions, load } = await import("./+page.server");
 
 const run = (user: unknown) =>
@@ -27,6 +37,16 @@ describe("invites action", () => {
     expect(createInvite).not.toHaveBeenCalled();
   });
 
+  it("refuses a session that came from a one-time link, so it cannot mint new accounts", async () => {
+    await expect(
+      actions.create({
+        locals: { user: { id: "u1" }, restricted: true },
+        url: new URL("https://magpie.example/invites"),
+      } as never),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(createInvite).not.toHaveBeenCalled();
+  });
+
   it("returns a setup link for a signed-in user", async () => {
     const expiresAt = new Date("2030-01-01T00:00:00Z");
     createInvite.mockResolvedValue({ token: "tok123", expiresAt });
@@ -35,6 +55,15 @@ describe("invites action", () => {
       expiresAt: expiresAt.toISOString(),
     });
     expect(createInvite).toHaveBeenCalledWith({}, "u1");
+    expect(assertInviteCapacity).toHaveBeenCalledWith({}, "u1", 3);
+  });
+
+  it("refuses to create an invite once the pending limit is reached", async () => {
+    createInvite.mockClear();
+    assertInviteCapacity.mockRejectedValueOnce(new limitError.InviteLimitError("Too many"));
+    const result = await run({ id: "u1" });
+    expect(result).toMatchObject({ status: 429, data: { message: "Too many" } });
+    expect(createInvite).not.toHaveBeenCalled();
   });
 });
 

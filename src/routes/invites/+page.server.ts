@@ -1,10 +1,13 @@
-import { error } from "@sveltejs/kit";
+import { error, fail } from "@sveltejs/kit";
 import type { Actions, PageServerLoad } from "./$types";
 import { getAuthAdapter } from "../../lib/server/auth";
-import { authz, requireUser } from "../../lib/server/authz";
+import { authz, requireFullSession, requireUser } from "../../lib/server/authz";
 import { db } from "../../lib/server/db";
+import { getConfig } from "../../lib/server/config";
 import {
   createInvite,
+  assertInviteCapacity,
+  InviteLimitError,
   findInvite,
   listInvites,
   revokeInvite,
@@ -20,7 +23,17 @@ export const load: PageServerLoad = async ({ locals }) => {
 export const actions: Actions = {
   create: async ({ locals, url }) => {
     const user = requireUser(locals.user, signInMessage);
-    const { token, expiresAt } = await createInvite(await getAuthAdapter(), user.id);
+    requireFullSession(locals.restricted);
+    let created: Awaited<ReturnType<typeof createInvite>>;
+    try {
+      const adapter = await getAuthAdapter();
+      await assertInviteCapacity(adapter, user.id, getConfig().limits.maxPendingInvites);
+      created = await createInvite(adapter, user.id);
+    } catch (e) {
+      if (e instanceof InviteLimitError) return fail(429, { message: e.message });
+      throw e;
+    }
+    const { token, expiresAt } = created;
     return { link: `${url.origin}/setup?invite=${token}`, expiresAt: expiresAt.toISOString() };
   },
   revoke: async ({ locals, request }) => {

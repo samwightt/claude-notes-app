@@ -1,13 +1,18 @@
-import { fail, redirect } from "@sveltejs/kit";
+import { error, fail, redirect } from "@sveltejs/kit";
 import { message, superValidate } from "sveltekit-superforms";
 import { valibot } from "sveltekit-superforms/adapters";
 import { auth, getAuthAdapter } from "../../lib/server/auth";
 import { listSignInActivity } from "../../lib/server/auth/sign-in-activity";
+import {
+  issueDeviceLink,
+  listDeviceLinks,
+  revokeDeviceLink,
+} from "../../lib/server/auth/device-links";
 import { hasPassword } from "../../lib/server/auth/sign-in-methods";
 import { getConfig } from "../../lib/server/config";
 import { themeSchema } from "../../lib/theme";
 import { shortcutSchema } from "../../lib/actions/shortcut-schema";
-import { requireUser } from "../../lib/server/authz";
+import { requireFullSession, requireUser } from "../../lib/server/authz";
 import { db } from "../../lib/server/db";
 import { library } from "../../lib/server/library";
 import type { Actions, PageServerLoad } from "./$types";
@@ -44,6 +49,11 @@ export const load: PageServerLoad = async ({ locals, request }) => {
     password,
     themeForm: await superValidate({ theme: await locals.getTheme() }, valibot(themeSchema)),
     passkeys,
+    deviceLinks: (await listDeviceLinks(db, user.id)).map((link) => ({
+      id: link.id,
+      createdAt: link.createdAt.toISOString(),
+      expiresAt: link.expiresAt.toISOString(),
+    })),
     activity: await listSignInActivity(db, user.id),
     usage: await library(db, user.id).usage(),
   };
@@ -52,6 +62,7 @@ export const load: PageServerLoad = async ({ locals, request }) => {
 export const actions: Actions = {
   signOutEverywhere: async ({ locals, request }) => {
     requireUser(locals.user);
+    requireFullSession(locals.restricted);
     const includeCurrent = (await request.formData()).get("includeCurrent") === "on";
     if (includeCurrent) {
       await auth.api.revokeSessions({ headers: request.headers });
@@ -59,6 +70,25 @@ export const actions: Actions = {
     }
     await auth.api.revokeOtherSessions({ headers: request.headers });
     return { signedOutElsewhere: true };
+  },
+  createDeviceLink: async ({ locals }) => {
+    const user = requireUser(locals.user);
+    requireFullSession(locals.restricted);
+    const { token, expiresAt } = await issueDeviceLink(db, user.id);
+    return {
+      deviceLink: {
+        url: `${getConfig().auth.origin}/device-link/${token}`,
+        expiresAt: expiresAt.toISOString(),
+      },
+    };
+  },
+  revokeDeviceLink: async ({ locals, request }) => {
+    const user = requireUser(locals.user);
+    const id = (await request.formData()).get("id");
+    if (typeof id !== "string" || !(await revokeDeviceLink(db, user.id, id))) {
+      error(404, "Link not found");
+    }
+    return { revokedDeviceLink: id };
   },
   theme: async ({ request, locals }) => {
     const user = requireUser(locals.user);

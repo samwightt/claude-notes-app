@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import { defaults, superForm } from "sveltekit-superforms";
   import { valibot } from "sveltekit-superforms/adapters";
+  import { usePasteHandlers } from "#lib/actions/use-actions.svelte.js";
+  import { classifyPaste } from "#lib/capture/classify.js";
+  import { attachAction } from "#lib/capture/attach-action.js";
   import InlinePanel from "#lib/capture/InlinePanel.svelte";
+  import PanelOpener from "#lib/capture/PanelOpener.svelte";
+  import { useCapturePanel } from "#lib/capture/use-capture-panel.svelte.js";
   import { reportSave, type SaveResult } from "#lib/http/save-result.js";
-  import { openPanel } from "#lib/capture/open-panel.svelte.js";
-  import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { addLinkSchema } from "#lib/link-url.js";
   import { toasts as sharedToasts } from "#lib/toast/toasts.svelte.js";
   import { saveLinkRequest } from "./client.js";
@@ -17,9 +19,18 @@
   };
   let { save = saveLinkRequest, onsaved, toasts = sharedToasts }: Props = $props();
 
-  const open = $derived(openPanel.current === "link");
-  let opener = $state<HTMLButtonElement>();
-  let input = $state<HTMLInputElement>();
+  const panel = useCapturePanel({
+    id: "link",
+    open: { id: "link.add", label: "Add a link", keys: ["a"] },
+    cancel: { id: "link.cancel", label: "Close the add link form", keys: ["Escape"], layer: "form" },
+    isDirty: () => $form.url.trim() !== "",
+    onshow: () => (serverError = null),
+    onclose: () => {
+      serverError = null;
+      reset();
+    },
+  });
+
   let busy = $state(false);
   let serverError = $state<string | null>(null);
 
@@ -39,58 +50,30 @@
         serverError = result.error;
         return;
       }
-      await close();
+      await panel.close();
       await onsaved?.();
     },
   });
 
-  async function show() {
-    serverError = null;
-    openPanel.current = "link";
-    await tick();
-    input?.focus();
-  }
-
-  async function close() {
-    openPanel.current = null;
-    serverError = null;
-    reset();
-    await tick();
-    opener?.focus();
-  }
-
-  useActions(() => [
+  usePasteHandlers(() => [
     {
-      id: "link.add",
-      label: "Add a link",
-      keys: ["a"],
-      run: () => void show(),
-      enabled: () => !open,
-    },
-    {
-      id: "link.cancel",
-      label: "Close the add link form",
-      keys: ["Escape"],
-      layer: "form",
-      allowInInputs: true,
-      run: () => void close(),
-      enabled: () => open,
+      id: "link.paste",
+      description: "Paste a URL to add a link",
+      run: (data) => {
+        const captured = classifyPaste(data);
+        if (captured?.kind !== "url" || !panel.acceptsPaste) return false;
+        $form.url = captured.url;
+        void panel.show();
+        return true;
+      },
     },
   ]);
 
   const message = $derived(serverError ?? $errors.url?.[0] ?? null);
 </script>
 
-<button
-  bind:this={opener}
-  type="button"
-  class="secondary"
-  aria-expanded={open}
-  onclick={show}
->
-  Add link
-</button>
-{#if open}
+<PanelOpener {panel} label="Add link" />
+{#if panel.open}
   <InlinePanel
     ariaLabel="Add a link"
     label="Link"
@@ -98,13 +81,10 @@
     {busy}
     error={message}
     errorId="add-link-error"
-    oncancel={() => void close()}
+    oncancel={() => void panel.close()}
     method="POST"
     action="?/addLink"
-    attach={(el) => {
-      const action = enhance(el);
-      return () => action?.destroy?.();
-    }}
+    attach={attachAction(enhance)}
   >
     <input
       name="url"
@@ -114,7 +94,7 @@
       autocapitalize="off"
       spellcheck="false"
       placeholder="example.com/article"
-      bind:this={input}
+      {@attach panel.field}
       aria-invalid={message ? "true" : undefined}
       aria-describedby={message ? "add-link-error" : undefined}
       bind:value={$form.url}
@@ -122,11 +102,3 @@
     />
   </InlinePanel>
 {/if}
-
-<style>
-  @media (max-width: 640px), (pointer: coarse) {
-    button {
-      min-height: var(--touch-target);
-    }
-  }
-</style>

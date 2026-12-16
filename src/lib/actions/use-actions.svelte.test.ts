@@ -1,7 +1,7 @@
 import { flushSync } from "svelte";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { registry } from "./registry.js";
-import { useActions } from "./use-actions.svelte.js";
+import { useActions, usePasteHandlers } from "./use-actions.svelte.js";
 
 describe("useActions", () => {
   const cleanups: Array<() => void> = [];
@@ -32,5 +32,19 @@ describe("useActions", () => {
     label = "Two";
     flushSync();
     expect(registry.list().find((action) => action.id === "test.reactive")?.label).toBe("Two");
+  });
+});
+
+describe("usePasteHandlers", () => {
+  it("registers paste handlers while the effect is alive and removes them on cleanup", () => {
+    const data = { files: [] } as unknown as DataTransfer;
+    const cleanup = $effect.root(() => {
+      usePasteHandlers(() => [{ id: "test.paste", description: "Test paste", run: () => true }]);
+    });
+    flushSync();
+    expect(registry.dispatchPaste(data)).toBe(true);
+
+    cleanup();
+    expect(registry.dispatchPaste(data)).toBe(false);
   });
 });

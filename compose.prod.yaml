@@ -1,10 +1,17 @@
 # Production stack for the Mac Mini: docker compose -f compose.prod.yaml --env-file .env up -d --build
 # Only the app is published, on 127.0.0.1:3000 for `tailscale serve`. Postgres, RustFS and OCR
 # are reachable only from other containers. See docs/deploy.md.
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 x-app: &app
+  <<: *hardened
   image: magpie-app:latest
   build: .
   restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp"]
   environment: &app-env
     NODE_ENV: production
     DATABASE_URL: postgres://${POSTGRES_USER:?set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}
@@ -45,8 +52,11 @@ services:
       timeout: 3s
       retries: 10
   ocr:
+    <<: *hardened
     build: ./ocr
     restart: unless-stopped
+    mem_limit: ${OCR_MEM_LIMIT:-4g}
+    pids_limit: 256
     healthcheck:
       test:
         [

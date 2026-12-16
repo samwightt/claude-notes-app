@@ -5,18 +5,18 @@ import { requireUser } from "../lib/server/authz";
 import { db } from "../lib/server/db";
 import { library } from "../lib/server/library";
 import { toBoardItem } from "../lib/grid/board-item";
+import { QuotaError } from "#lib/server/quota.js";
 import { createLink } from "../lib/server/link-items";
 import { addLinkSchema, linkSavedMessage } from "../lib/link-url";
-import { parseTagFilter } from "../lib/grid/tag-filter";
-import { parseDateFilter } from "../lib/grid/date-filter";
-import { PAGE_SIZE, pageCount, pageHref, parsePage } from "../lib/grid/pagination";
+import { parseBoardQuery } from "../lib/grid/board-query";
+import { PAGE_SIZE, pageCount, pageHref } from "../lib/grid/pagination";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-  const { items, tags } = library(db, requireUser(locals.user).id);
-  const requested = parsePage(url.searchParams.get("page"));
-  const filter = parseDateFilter(url.searchParams);
-  const tag = parseTagFilter(url.searchParams);
+  const user = requireUser(locals.user);
+  const { items, tags, settings } = library(db, user.id);
+  const { page: requested, filter, tag: requestedTag } = parseBoardQuery(url.searchParams);
+  const tag = requestedTag ? await tags.resolveName(requestedTag) : null;
   const { images, notes, links, groups, total } = await items.countBoard(filter, tag);
   const pages = pageCount(total);
   if (requested > pages) redirect(303, pageHref(pages, url.searchParams));
@@ -30,8 +30,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     rows.filter((row) => row.kind === "set").map((row) => row.id),
   );
   return {
+    boardView: await settings.getBoardView(),
     tag,
     tags: await tags.listWithCounts(),
+    suggestions: await tags.suggestions(),
     query: new URLSearchParams([...url.searchParams].filter(([key]) => key !== "page")).toString(),
     density: await library(db, requireUser(locals.user).id).settings.getDensity(),
     page: requested,
@@ -48,7 +50,12 @@ export const actions: Actions = {
     const user = requireUser(locals.user);
     const form = await superValidate(request, valibot(addLinkSchema));
     if (!form.valid) return fail(400, { form });
-    const { queued } = await createLink(db, user.id, form.data.url);
-    return message(form, linkSavedMessage(queued));
+    try {
+      const { queued } = await createLink(db, user.id, form.data.url);
+      return message(form, linkSavedMessage(queued));
+    } catch (e) {
+      if (e instanceof QuotaError) return message(form, e.message, { status: e.status });
+      throw e;
+    }
   },
 };

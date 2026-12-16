@@ -9,6 +9,7 @@ vi.mock("../lib/server/db", async () => {
 
 const { db } = await import("../lib/server/db");
 const { load } = await import("./+page.server");
+const { library } = await import("../lib/server/library");
 
 const run = (userId: string, search = "") =>
   load({
@@ -19,12 +20,14 @@ const run = (userId: string, search = "") =>
     pages: number;
     total: number;
     counts: { images: number; notes: number };
+    boardView: string;
     query: string;
     items: Array<{
       id: string;
       kind: string;
       name: string | null;
       excerpt?: string;
+      createdAt: string;
       thumbnailFailed?: boolean;
     }>;
   }>;
@@ -62,6 +65,17 @@ describe("/ load", () => {
     expect(data).toMatchObject({ page: 1, pages: 2, total: 62, counts: { images: 61, notes: 1 } });
     expect(data.items).toHaveLength(60);
     expect(data.items[0].name).toBe("a60.png");
+  });
+
+  it("includes each item's creation date for the table view", async () => {
+    const data = await run("alice", "?page=2");
+    expect(data.items[1].createdAt).toBe("2025-01-01T00:00:00.000Z");
+  });
+
+  it("returns the stored board view for the signed-in user only", async () => {
+    await library(db as never, "bob").settings.setBoardView("table");
+    expect((await run("bob")).boardView).toBe("table");
+    expect((await run("alice")).boardView).toBe("grid");
   });
 
   it("shows the remainder on page 2", async () => {
@@ -160,6 +174,7 @@ describe("/ load", () => {
     expect(data.items).toEqual([
       {
         id: set.id,
+        createdAt: expect.any(String),
         kind: "set",
         name: "Trip",
         count: 3,
@@ -188,7 +203,7 @@ describe("/ load tag filter", () => {
       query: string;
       items: { id: string }[];
     };
-    expect(result.tag).toBe("Starred");
+    expect(result.tag).toBe("starred");
     expect(result.total).toBe(1);
     expect(result.items.map((i) => i.id)).toEqual([first.id]);
     expect(result.tags).toEqual([expect.objectContaining({ name: "starred", count: 1 })]);
@@ -232,5 +247,23 @@ describe("/ load tag filter paging", () => {
     };
     expect(result.total).toBe(0);
     expect(result.tags.find((t) => t.name === "starred")?.count).toBe(0);
+  });
+});
+
+describe("/ load tag aliases", () => {
+  it("treats an alias in the URL as the canonical tag", async () => {
+    const { library } = await import("../lib/server/library");
+    const lib = library(db as never, "alice");
+    const tag = (await lib.tags.list()).find((t) => t.name === "starred")!;
+    await lib.tags.addAlias(tag.id, "fave");
+    const viaAlias = (await run("alice", "?tag=Fave")) as unknown as {
+      tag: string;
+      total: number;
+      items: { id: string }[];
+    };
+    const viaName = (await run("alice", "?tag=starred")) as unknown as typeof viaAlias;
+    expect(viaAlias.tag).toBe("starred");
+    expect(viaAlias.total).toBe(viaName.total);
+    expect(viaAlias.items.map((i) => i.id)).toEqual(viaName.items.map((i) => i.id));
   });
 });

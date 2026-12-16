@@ -1,9 +1,16 @@
 <script lang="ts">
   import DensitySwitch from "./DensitySwitch.svelte";
   import type { Density } from "#lib/density.js";
+  import type { Snippet } from "svelte";
 
-  type Props = { label?: string; onupload?: () => void; density?: Density };
-  let { label, onupload, density = $bindable() }: Props = $props();
+  type Props = {
+    label?: string;
+    onupload?: () => void;
+    density?: Density;
+    switcher?: Snippet;
+    actions?: Snippet;
+  };
+  let { label, onupload, density = $bindable(), switcher, actions }: Props = $props();
 </script>
 
 <header>
@@ -12,13 +19,21 @@
     {#if label}<span class="count">{label}</span>{/if}
   </h2>
   <div class="tools">
-    {#if density}<DensitySwitch bind:density />{/if}
+    {@render actions?.()}
     {#if onupload}
       <button type="button" aria-label="Upload images" onclick={onupload}>
         <span class="full">Upload images</span><span class="short" aria-hidden="true">Upload</span>
       </button>
       <span class="hint">Paste or drop files anywhere</span>
     {/if}
+    {#if density || switcher}
+      <span class="density">
+        {@render switcher?.()}
+        {#if density}<DensitySwitch bind:density />{/if}
+      </span>
+      <span class="break"></span>
+    {/if}
+    <span class="touch-hint">Touch and hold a tile to select</span>
   </div>
 </header>
 
@@ -36,6 +51,7 @@
   }
 
   h2 {
+    flex: 1 1 auto;
     display: flex;
     gap: var(--space-2);
     align-items: center;
@@ -43,16 +59,48 @@
     font-size: var(--font-size);
   }
 
+  .touch-hint {
+    display: none;
+  }
+
   .count,
-  .hint {
+  .hint,
+  .touch-hint {
     font-weight: normal;
     color: var(--color-text-muted);
   }
 
   .tools {
-    display: flex;
+    display: contents;
+  }
+
+  .density {
+    display: inline-flex;
     align-items: center;
     gap: var(--space-2);
+    margin-left: auto;
+  }
+
+  .break {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    h2 {
+      order: -2;
+    }
+
+    .density,
+    .break {
+      order: -1;
+    }
+
+    .break {
+      display: block;
+      flex: 0 0 100%;
+      height: 0;
+      margin-top: calc(-1 * var(--space-2));
+    }
   }
 
   .short {
@@ -72,6 +120,11 @@
   @media (pointer: coarse) {
     .hint {
       display: none;
+    }
+
+    .touch-hint {
+      display: block;
+      flex-basis: 100%;
     }
   }
 </style>

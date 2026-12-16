@@ -1,31 +1,51 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
-  import { tick } from "svelte";
-  import { useActions } from "#lib/actions/use-actions.svelte.js";
+  import { usePasteHandlers } from "#lib/actions/use-actions.svelte.js";
+  import { classifyPaste } from "#lib/capture/classify.js";
   import InlinePanel from "#lib/capture/InlinePanel.svelte";
+  import PanelOpener from "#lib/capture/PanelOpener.svelte";
+  import { useCapturePanel } from "#lib/capture/use-capture-panel.svelte.js";
   import { reportSave } from "#lib/http/save-result.js";
-  import { openPanel } from "#lib/capture/open-panel.svelte.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
   import { createNote } from "./client.js";
   import { NOTE_MAX_LENGTH } from "./limits.js";
 
-  const open = $derived(openPanel.current === "note");
   let body = $state("");
   let saving = $state(false);
-  let field = $state<HTMLTextAreaElement>();
-  let opener = $state<HTMLButtonElement>();
+  let pasted = $state(false);
 
-  async function show() {
-    openPanel.current = "note";
-    await tick();
-    field?.focus();
-  }
+  const panel = useCapturePanel({
+    id: "note",
+    open: { id: "note.new", label: "New note", keys: ["n"] },
+    cancel: { id: "note.cancel", label: "Cancel the new note", keys: ["Escape"], layer: "form" },
+    isDirty: () => body.trim() !== "",
+    onclose: () => {
+      body = "";
+      pasted = false;
+    },
+  });
 
-  async function close() {
-    openPanel.current = null;
-    body = "";
-    await tick();
-    opener?.focus();
+  usePasteHandlers(() => [
+    {
+      id: "note.paste",
+      description: "Paste text to add a note",
+      run: (data) => {
+        const captured = classifyPaste(data);
+        if (captured?.kind !== "text" || !panel.acceptsPaste) return false;
+        body = captured.text;
+        pasted = true;
+        void panel.show();
+        return true;
+      },
+    },
+  ]);
+
+  function submitOnEnter(event: KeyboardEvent) {
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+    const modified = event.metaKey || event.ctrlKey;
+    if (!modified && (!pasted || event.shiftKey)) return;
+    event.preventDefault();
+    (event.currentTarget as HTMLTextAreaElement).form?.requestSubmit();
   }
 
   async function save(event: SubmitEvent) {
@@ -34,43 +54,16 @@
     saving = true;
     try {
       if (!reportSave(await createNote(body), toasts)) return;
-      await close();
+      await panel.close();
       await invalidateAll();
     } finally {
       saving = false;
     }
   }
-
-  useActions(() => [
-    {
-      id: "note.new",
-      label: "New note",
-      keys: ["n"],
-      run: () => void show(),
-      enabled: () => !open,
-    },
-    {
-      id: "note.cancel",
-      label: "Cancel the new note",
-      keys: ["Escape"],
-      layer: "form",
-      run: () => void close(),
-      enabled: () => open,
-      allowInInputs: true,
-    },
-  ]);
 </script>
 
-<button
-  bind:this={opener}
-  type="button"
-  class="secondary"
-  aria-expanded={open}
-  onclick={show}
->
-  New note
-</button>
-{#if open}
+<PanelOpener {panel} label="New note" />
+{#if panel.open}
   <InlinePanel
     ariaLabel="New note"
     label="Note"
@@ -78,14 +71,16 @@
     busy={saving}
     canSave={body.trim() !== ""}
     onsubmit={save}
-    oncancel={close}
+    oncancel={() => void panel.close()}
   >
     <textarea
-      bind:this={field}
+      {@attach panel.field}
       bind:value={body}
       rows="5"
       maxlength={NOTE_MAX_LENGTH}
       placeholder="Write something to keep"
+      onkeydown={submitOnEnter}
+      oninput={() => (pasted = false)}
     ></textarea>
   </InlinePanel>
 {/if}
@@ -94,11 +89,5 @@
   textarea {
     resize: vertical;
     min-height: 6em;
-  }
-
-  @media (max-width: 640px), (pointer: coarse) {
-    button {
-      min-height: var(--touch-target);
-    }
   }
 </style>

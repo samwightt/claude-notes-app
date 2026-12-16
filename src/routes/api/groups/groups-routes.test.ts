@@ -13,6 +13,7 @@ vi.mock("../../../lib/server/db", () => ({
 
 const append = await import("./append/+server");
 const group = await import("./[id]/+server");
+const fromImages = await import("./from-images/+server");
 const member = await import("../group-members/[imageId]/+server");
 
 type Db = Awaited<ReturnType<typeof createTestDb>>;
@@ -87,6 +88,42 @@ describe("POST /api/groups/append", () => {
     await expect(
       call({ targetId: crypto.randomUUID(), imageId: crypto.randomUUID() }),
     ).rejects.not.toMatchObject({ status: 400 });
+  });
+});
+
+describe("POST /api/groups/from-images", () => {
+  const call = (body: unknown, u: unknown = { id: uid }) =>
+    fromImages.POST({ request: json(body), locals: { user: u } } as never);
+
+  it("requires sign-in", async () => {
+    await expect(call({ ids: [] }, null)).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("groups the images in one request and says which were grouped", async () => {
+    const [a, b, c] = [await image("a"), await image("b"), await image("c")];
+    const body = await (await call({ ids: [a.id, b.id, c.id] })).json();
+    expect(body.grouped).toEqual([a.id, b.id, c.id]);
+    expect((await getGroup(db, uid, body.groupId))!.members).toHaveLength(3);
+  });
+
+  it("validates the body and maps group errors", async () => {
+    const a = await image("a");
+    await expect(call({})).rejects.toMatchObject({ status: 400 });
+    await expect(call({ ids: ["nope", a.id] })).rejects.toMatchObject({ status: 400 });
+    await expect(call({ ids: [a.id] })).rejects.toMatchObject({ status: 400 });
+    await expect(call({ ids: Array(201).fill(a.id) })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("404s on another user's image and changes nothing", async () => {
+    const other = await createTestUser(db, "u2");
+    const mine = await image("mine");
+    const [theirs] = await db
+      .insert(items)
+      .values({ userId: other, kind: "image", ...imageFile(), originalName: "t" })
+      .returning();
+    await expect(call({ ids: [mine.id, theirs.id] })).rejects.toMatchObject({ status: 404 });
+    const rows = await db.select().from(items);
+    expect(rows.some((r) => r.kind === "set")).toBe(false);
   });
 });
 

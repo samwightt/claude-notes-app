@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createTestDb } from "./db/test-helpers";
-import { authz, canSignUp, gate, isPublicPath, requireUser, type Resource } from "./authz";
+import {
+  authz,
+  canSignUp,
+  gate,
+  isPublicPath,
+  requireFullSession,
+  requireUser,
+  restrictedSessionPaths,
+  type Resource,
+} from "./authz";
 
 const db = await createTestDb();
 
@@ -45,6 +54,14 @@ describe("authz account rules", () => {
     expect(isPublicPath("/setup")).toBe(true);
     expect(isPublicPath("/api/auth/passkey")).toBe(true);
     expect(isPublicPath("/login/")).toBe(true);
+    expect(isPublicPath("/manifest.webmanifest")).toBe(true);
+    expect(isPublicPath("/icons/apple-touch-icon.png")).toBe(true);
+    expect(gate(null, "/manifest.webmanifest")).toBe("allow");
+    expect(isPublicPath("/iconsx")).toBe(false);
+    expect(isPublicPath("/device-link/abc")).toBe(true);
+    expect(isPublicPath("/add-device")).toBe(false);
+    expect(gate(null, "/add-device")).toBe("login");
+    expect(gate(null, "/device-link/abc")).toBe("allow");
     expect(isPublicPath("/")).toBe(false);
     expect(isPublicPath("/api/upload")).toBe(false);
     expect(isPublicPath("/items/x/original")).toBe(false);
@@ -77,5 +94,28 @@ describe("authz account rules", () => {
   it("requireUser returns the user or throws 401", () => {
     expect(requireUser({ id: "alice" })).toEqual({ id: "alice" });
     expect(() => requireUser(null)).toThrowError(expect.objectContaining({ status: 401 }));
+  });
+});
+
+describe("requireFullSession", () => {
+  it("allows ordinary sessions", () => {
+    expect(() => requireFullSession(false)).not.toThrow();
+    expect(() => requireFullSession(undefined)).not.toThrow();
+  });
+
+  it("denies a session created from a one-time link", () => {
+    expect(() => requireFullSession(true)).toThrow(expect.objectContaining({ status: 403 }));
+  });
+
+  it("restricts every endpoint that could keep or widen access, but not adding a passkey", () => {
+    expect(restrictedSessionPaths).toEqual(
+      expect.arrayContaining([
+        "/passkey/delete-passkey",
+        "/revoke-other-sessions",
+        "/magpie/password/set",
+      ]),
+    );
+    expect(restrictedSessionPaths).not.toContain("/passkey/verify-registration");
+    expect(restrictedSessionPaths).not.toContain("/passkey/generate-register-options");
   });
 });

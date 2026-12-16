@@ -27,6 +27,8 @@ export const linkFetchStatuses = ["pending", "ready", "failed"] as const;
 export type LinkFetchStatus = (typeof linkFetchStatuses)[number];
 export const linkFetchStatus = pgEnum("link_fetch_status", linkFetchStatuses);
 
+export const itemSearchText = sql`(coalesce("title", '') || ' ' || coalesce("body", ''))`;
+
 export const items = pgTable(
   "items",
   {
@@ -96,6 +98,8 @@ export const items = pgTable(
     index("items_user_id_normalized_url_idx").on(t.userId, t.normalizedUrl),
     index("items_content_sha256_idx").on(t.contentSha256),
     index("items_user_id_created_at_idx").on(t.userId, t.createdAt),
+    index("items_search_vector_idx").using("gin", sql`to_tsvector('simple', ${itemSearchText})`),
+    index("items_search_trgm_idx").using("gin", sql`${itemSearchText} gin_trgm_ops`),
     unique("items_user_import_source_unique").on(t.userId, t.importSource),
   ],
 );
@@ -111,8 +115,48 @@ export const tags = pgTable(
     description: text(),
   },
   (t) => [
+    index("tags_name_trgm_idx").using("gin", sql`${t.name} gin_trgm_ops`),
     unique("tags_user_id_name_unique").on(t.userId, t.name),
     uniqueIndex("tags_user_id_lower_name_unique").on(t.userId, sql`lower(${t.name})`),
+  ],
+);
+
+export const tagAliases = pgTable(
+  "tag_alias",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    tagId: uuid()
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+    alias: text().notNull(),
+  },
+  (t) => [
+    uniqueIndex("tag_alias_user_id_lower_alias_unique").on(t.userId, sql`lower(${t.alias})`),
+    index("tag_alias_tag_id_idx").on(t.tagId),
+  ],
+);
+
+export const tagParents = pgTable(
+  "tag_parent",
+  {
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    childId: uuid()
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+    parentId: uuid()
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.childId, t.parentId] }),
+    check("tag_parent_distinct", sql`${t.childId} <> ${t.parentId}`),
+    index("tag_parent_parent_id_idx").on(t.parentId),
+    index("tag_parent_user_id_idx").on(t.userId),
   ],
 );
 
@@ -161,6 +205,22 @@ export const invite = pgTable("invite", {
   revokedAt: timestamp({ withTimezone: true }),
 });
 
+export const deviceLinks = pgTable(
+  "device_links",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    tokenHash: text().notNull().unique(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    usedAt: timestamp({ withTimezone: true }),
+    revokedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("device_links_user_id_idx").on(t.userId)],
+);
+
 export const userSettings = pgTable("user_settings", {
   userId: text()
     .primaryKey()
@@ -168,6 +228,9 @@ export const userSettings = pgTable("user_settings", {
   theme: text({ enum: ["device", "light", "dark"] })
     .notNull()
     .default("device"),
+  boardView: text({ enum: ["grid", "table"] })
+    .notNull()
+    .default("grid"),
   density: text({ enum: ["compact", "comfortable", "large"] })
     .notNull()
     .default("comfortable"),
@@ -209,7 +272,7 @@ export const signInEvent = pgTable(
     userId: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    method: text({ enum: ["passkey", "password"] }).notNull(),
+    method: text({ enum: ["passkey", "password", "link"] }).notNull(),
     success: boolean().notNull(),
     device: text().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

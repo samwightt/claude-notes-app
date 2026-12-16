@@ -189,7 +189,7 @@ describe("ImageGrid", () => {
       .element(page.getByRole("link", { name: "a.png" }))
       .toHaveAttribute("href", "/items/a");
     await expect
-      .element(page.getByRole("link", { name: "Image" }))
+      .element(page.getByRole("link", { name: "Untitled image" }))
       .toHaveAttribute("href", "/items/c");
   });
 
@@ -453,5 +453,151 @@ describe("ImageGrid", () => {
     render(ImageGrid, { items: images, page: 1, pages: 1 });
     press("Delete");
     expect(mocks.setTrashed).not.toHaveBeenCalled();
+  });
+});
+
+describe("ImageGrid table view", () => {
+  const rows = [
+    { id: "a", kind: "image" as const, name: "a.png", createdAt: "2026-01-02T12:00:00Z" },
+    {
+      id: "n",
+      kind: "note" as const,
+      name: "Memo",
+      excerpt: "Memo",
+      createdAt: "2026-01-01T12:00:00Z",
+    },
+    link({ createdAt: "2025-12-31T12:00:00Z" }),
+  ];
+
+  beforeEach(() => {
+    mocks.goto.mockReset();
+    mocks.goto.mockResolvedValue();
+    mocks.setTrashed.mockReset();
+  });
+
+  afterEach(() => page.viewport(414, 896));
+
+  it("shows title, kind and date for every item", async () => {
+    await page.viewport(1000, 700);
+    render(ImageGrid, { items: rows, page: 1, pages: 1, view: "table" });
+    await expect.element(page.getByRole("link", { name: "a.png" })).toBeVisible();
+    await expect.element(page.getByText("A fine post")).toBeVisible();
+    await expect.element(page.getByText("Image", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("Note", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("Link", { exact: true })).toBeVisible();
+    await expect.element(page.getByText(/Jan 2, 2026|2 Jan 2026/)).toBeVisible();
+  });
+
+  it("links each row to its item and keeps the open-original link for links", async () => {
+    render(ImageGrid, { items: rows, page: 1, pages: 1, view: "table" });
+    await expect
+      .element(page.getByRole("link", { name: "a.png" }))
+      .toHaveAttribute("href", "/items/a");
+    await expect
+      .element(page.getByRole("link", { name: "Open A fine post in a new tab" }))
+      .toHaveAttribute("href", "https://example.com/post");
+  });
+
+  it("moves between rows with arrow and vim keys and opens the selected row", async () => {
+    render(ImageGrid, { items: rows, page: 1, pages: 1, view: "table" });
+    press("ArrowDown");
+    await settle();
+    press("j");
+    await settle();
+    await expect.element(page.getByRole("link", { name: "Memo" })).toHaveFocus();
+    press("k");
+    await settle();
+    await expect.element(page.getByRole("link", { name: "a.png" })).toHaveFocus();
+    press("Enter");
+    expect(mocks.goto).toHaveBeenCalledWith("/items/a");
+  });
+
+  it("treats left and right as previous and next row", async () => {
+    render(ImageGrid, { items: rows, page: 1, pages: 1, view: "table" });
+    press("l");
+    await settle();
+    press("ArrowRight");
+    await settle();
+    await expect.element(page.getByRole("link", { name: /Memo/ })).toHaveFocus();
+    press("h");
+    await settle();
+    await expect.element(page.getByRole("link", { name: "a.png" })).toHaveFocus();
+  });
+
+  it("trashes the selected row like the grid does", async () => {
+    mocks.setTrashed.mockResolvedValue(true);
+    render(ImageGrid, { items: rows, page: 1, pages: 1, view: "table" });
+    press("ArrowDown");
+    await settle();
+    press("Delete");
+    expect(mocks.setTrashed).toHaveBeenCalledWith("a", true);
+  });
+
+  it("shows a group row with its name, item count and kind", async () => {
+    await page.viewport(1000, 700);
+    render(ImageGrid, {
+      items: [
+        {
+          id: "g",
+          kind: "set" as const,
+          name: "Trip",
+          count: 3,
+          coverId: "a",
+          createdAt: "2026-01-02T12:00:00Z",
+        },
+      ],
+      page: 1,
+      pages: 1,
+      view: "table",
+    });
+    await expect.element(page.getByText("Trip (3)")).toBeVisible();
+    await expect.element(page.getByText("Group", { exact: true })).toBeVisible();
+  });
+
+  it("puts the group's stacked shadow on the thumbnail, not on the row text", async () => {
+    await page.viewport(1000, 700);
+    render(ImageGrid, {
+      items: [{ id: "g", kind: "set" as const, name: "Trip", count: 3, coverId: "a" }],
+      page: 1,
+      pages: 1,
+      view: "table",
+    });
+    const li = document.querySelector("li")!;
+    const row = document.querySelector("a.set")!;
+    const thumb = document.querySelector(".thumb:not(.head .thumb)")!;
+    expect(getComputedStyle(li).filter).toBe("none");
+    expect(getComputedStyle(row).filter).toBe("none");
+    expect(getComputedStyle(thumb).filter).toContain("drop-shadow");
+  });
+
+  it("hides kind and date on narrow screens", async () => {
+    render(ImageGrid, { items: rows, page: 1, pages: 1, view: "table" });
+    await expect.element(page.getByText("Image", { exact: true })).not.toBeVisible();
+  });
+
+  it("falls back to the host for untitled links and a label for untitled images", async () => {
+    render(ImageGrid, {
+      items: [link({ title: null }), { id: "x", kind: "image" as const, name: null }],
+      page: 1,
+      pages: 1,
+      view: "table",
+    });
+    await expect.element(page.getByText("example.com", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("Untitled image")).toBeVisible();
+  });
+
+  it("keeps the group's stacked shadow on the tile in the grid view", async () => {
+    render(ImageGrid, {
+      items: [{ id: "g", kind: "set" as const, name: "Trip", count: 3, coverId: "a" }],
+      page: 1,
+      pages: 1,
+    });
+    expect(getComputedStyle(document.querySelector("li")!).filter).toBe("none");
+    expect(getComputedStyle(document.querySelector("a.set")!).filter).toContain("drop-shadow");
+  });
+
+  it("renders tiles, not rows, in the grid view", async () => {
+    render(ImageGrid, { items: rows, page: 1, pages: 1 });
+    await expect.element(page.getByText("Kind")).not.toBeInTheDocument();
   });
 });
