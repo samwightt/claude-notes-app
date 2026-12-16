@@ -28,6 +28,7 @@ import {
   items,
   shortcutOverrides,
   tagAliases,
+  tagParents,
   tags,
   userSettings,
 } from "../db/schema";
@@ -43,6 +44,52 @@ type Transactable = {
   transaction<T>(run: (tx: Executor) => Promise<T>): Promise<T>;
 };
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
+
+type TagRef = { id: string; name: string };
+
+async function tagClosureIn(
+  executor: Executor,
+  userId: string,
+  tagId: string,
+  direction: "descendants" | "ancestors",
+): Promise<TagRef[]> {
+  if (!isUuid(tagId)) return [];
+  const [from, to] =
+    direction === "descendants"
+      ? ([tagParents.parentId, tagParents.childId] as const)
+      : ([tagParents.childId, tagParents.parentId] as const);
+  const { rows } = await (executor as unknown as Runner).execute(sql`
+    with recursive reach(id) as (
+      select ${to} from ${tagParents} where ${from} = ${tagId} and ${tagParents.userId} = ${userId}
+      union
+      select ${to} from ${tagParents} join reach on ${from} = reach.id where ${tagParents.userId} = ${userId}
+    )
+    select ${tags.id} as id, ${tags.name} as name from ${tags}
+    join reach on reach.id = ${tags.id}
+    where ${tags.userId} = ${userId} and ${tags.id} <> ${tagId}
+    order by lower(${tags.name})
+  `);
+  return rows as TagRef[];
+}
+
+function tagNeighbours(
+  executor: Executor,
+  userId: string,
+  tagId: string,
+  direction: "parents" | "children",
+): Promise<TagRef[]> {
+  if (!isUuid(tagId)) return Promise.resolve([]);
+  const [from, to] =
+    direction === "parents"
+      ? ([tagParents.childId, tagParents.parentId] as const)
+      : ([tagParents.parentId, tagParents.childId] as const);
+  return executor
+    .select({ id: tags.id, name: tags.name })
+    .from(tagParents)
+    .innerJoin(tags, eq(tags.id, to))
+    .where(and(eq(tagParents.userId, userId), eq(tags.userId, userId), eq(from, tagId)))
+    .orderBy(sql`lower(${tags.name})`);
+}
 
 const FUZZY_THRESHOLD = "0.4";
 const MAX_SEARCH_TERMS = 8;
@@ -637,6 +684,51 @@ export function library(db: Executor, userId: string) {
         const removed = await db
           .delete(tagAliases)
           .where(and(eq(tagAliases.userId, userId), eq(tagAliases.id, aliasId)))
+          .returning();
+        return removed.length > 0;
+      },
+      descendants: (tagId: string) => tagClosureIn(db, userId, tagId, "descendants"),
+      ancestors: (tagId: string) => tagClosureIn(db, userId, tagId, "ancestors"),
+      parentsOf: (tagId: string) => tagNeighbours(db, userId, tagId, "parents"),
+      childrenOf: (tagId: string) => tagNeighbours(db, userId, tagId, "children"),
+      async addParent(childId: string, parentId: string) {
+        if (!isUuid(childId) || !isUuid(parentId)) {
+          return { ok: false as const, reason: "not-found" as const };
+        }
+        if (childId === parentId) return { ok: false as const, reason: "same" as const };
+        return (db as unknown as Transactable).transaction(async (tx) => {
+          await (tx as unknown as Runner).execute(
+            sql`select pg_advisory_xact_lock(hashtext(${"tag-parent:" + userId}))`,
+          );
+          const found = await tx
+            .select({ id: tags.id })
+            .from(tags)
+            .where(and(eq(tags.userId, userId), inArray(tags.id, [childId, parentId])));
+          if (found.length !== 2) return { ok: false as const, reason: "not-found" as const };
+          const below = await tagClosureIn(tx, userId, childId, "descendants");
+          if (below.some((tag) => tag.id === parentId)) {
+            return { ok: false as const, reason: "cycle" as const };
+          }
+          const [row] = await tx
+            .insert(tagParents)
+            .values({ userId, childId, parentId })
+            .onConflictDoNothing()
+            .returning();
+          if (!row) return { ok: false as const, reason: "exists" as const };
+          return { ok: true as const };
+        });
+      },
+      async removeParent(childId: string, parentId: string) {
+        if (!isUuid(childId) || !isUuid(parentId)) return false;
+        const removed = await db
+          .delete(tagParents)
+          .where(
+            and(
+              eq(tagParents.userId, userId),
+              eq(tagParents.childId, childId),
+              eq(tagParents.parentId, parentId),
+            ),
+          )
           .returning();
         return removed.length > 0;
       },
