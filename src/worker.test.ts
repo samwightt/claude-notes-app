@@ -18,6 +18,7 @@ vi.mock("./lib/server/jobs/queue", () => ({
   PURGE_INVITES_TASK: "purge-invites",
   PURGE_SIGN_IN_EVENTS_TASK: "purge-sign-in-events",
   PURGE_TRASH_TASK: "purge-trash",
+  BACKUP_TASK: "backup",
 }));
 vi.mock("./lib/server/jobs/hash-image", () => ({ enqueueMissingHashes }));
 
@@ -45,5 +46,17 @@ describe("worker", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     await import("./worker");
     expect(error).toHaveBeenCalled();
+  });
+
+  it("schedules the nightly backup only when BACKUP_DIR is set", async () => {
+    vi.resetModules();
+    run.mockClear();
+    run.mockResolvedValue({ promise: Promise.resolve() });
+    enqueueMissingHashes.mockResolvedValue(0);
+    stubConfigEnv({ BACKUP_DIR: "/backups" });
+    await import("./worker");
+    expect(run.mock.calls[0][0]).toMatchObject({
+      crontab: expect.stringMatching(/purge-trash\n41 3 \* \* \* backup$/),
+    });
   });
 });

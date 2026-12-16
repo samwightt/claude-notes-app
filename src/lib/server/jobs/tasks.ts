@@ -12,6 +12,7 @@ import { fetchLink } from "./fetch-link";
 import { purgeInvites } from "../auth/purge-invites";
 import { purgeSignInEvents } from "../auth/sign-in-activity";
 import {
+  BACKUP_TASK,
   FETCH_LINK_TASK,
   HASH_TASK,
   OCR_SWEEP_TASK,
@@ -25,6 +26,7 @@ import {
   THUMBNAIL_TASK,
 } from "./queue";
 import { jobPayload, type JobPayload } from "./payload";
+import { runBackup } from "../backup/run";
 import { purgeTrash } from "./purge-trash";
 import { sweepSummary, trackRun } from "./runs";
 import { sweepMissingOcr, sweepMissingThumbnails } from "./sweep";
@@ -87,6 +89,20 @@ export const taskList: TaskList = {
   [OCR_SWEEP_TASK]: async () => {
     if (!getWorkerConfig().ocrUrl) return;
     await sweepTask(OCR_SWEEP_TASK, () => sweepMissingOcr({ db, enqueue: repairOcr }))();
+  },
+  [BACKUP_TASK]: async () => {
+    const { backupDir, backupKeepDays, databaseUrl } = getWorkerConfig();
+    if (!backupDir) return;
+    await trackRun(db, BACKUP_TASK, async () => {
+      const { dump, files } = await runBackup({
+        db,
+        storage: getStorage(),
+        databaseUrl,
+        dir: backupDir,
+        keepDays: backupKeepDays,
+      });
+      return `${dump}, ${files?.copied ?? 0} files copied`;
+    });
   },
   [PURGE_SIGN_IN_EVENTS_TASK]: purgeTask(PURGE_SIGN_IN_EVENTS_TASK, "old sign-in events", () =>
     purgeSignInEvents(db),

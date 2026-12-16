@@ -15,6 +15,12 @@ RUN DATABASE_URL=postgres://build:buildplaceholder1@localhost:5432/build \
 # One image for the web app, the worker and migrations. The worker and migration script run with
 # tsx, so dev dependencies stay installed.
 FROM build AS runtime
+# pg_dump 18, to match the Postgres server, for the nightly backup job.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl gnupg lsb-release postgresql-common \
+    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+    && apt-get install -y --no-install-recommends postgresql-client-18 \
+    && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 EXPOSE 3000
 USER node

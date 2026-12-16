@@ -15,6 +15,7 @@ const sweepMissingThumbnails = vi.fn<(...args: unknown[]) => Promise<unknown>>()
 const purgeTrash = vi.fn<(...args: unknown[]) => Promise<number>>();
 const purgeInvites = vi.fn<(...args: unknown[]) => Promise<number>>();
 const purgeSignInEvents = vi.fn<(...args: unknown[]) => Promise<number>>();
+const runBackup = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const sweepMissingOcr = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const repairOcr = vi.fn<(id: string, userId: string) => Promise<boolean>>();
 const repairThumbnail = vi.fn<(id: string, userId: string) => Promise<boolean>>();
@@ -30,6 +31,7 @@ vi.mock("./hash-image", () => ({ hashImage }));
 vi.mock("../auth/purge-invites", () => ({ purgeInvites }));
 vi.mock("../auth/sign-in-activity", () => ({ purgeSignInEvents }));
 vi.mock("./purge-trash", () => ({ purgeTrash }));
+vi.mock("../backup/run", () => ({ runBackup }));
 vi.mock("./sweep", () => ({ sweepMissingThumbnails, sweepMissingOcr }));
 const trackRun = vi.fn<(db: unknown, task: string, run: () => Promise<unknown>) => Promise<void>>(
   async (_db, _task, run) => {
@@ -309,5 +311,42 @@ describe("fetch-link task", () => {
   it("lets failures propagate so the queue retries", async () => {
     fetchLink.mockRejectedValue(new Error("timeout"));
     await expect(run({ itemId: "abc", userId: "u" }, helpers(1))).rejects.toThrow("timeout");
+  });
+});
+
+describe("backup task", () => {
+  const backupTask = () => taskList["backup"] as (p: unknown, h: unknown) => Promise<void>;
+
+  beforeEach(() => {
+    runBackup.mockReset().mockResolvedValue({ dump: "magpie-x.dump", files: { copied: 2 } });
+    trackRun.mockClear();
+  });
+
+  it("does nothing while BACKUP_DIR is not set", async () => {
+    stubConfigEnv();
+    await backupTask()({}, {});
+    expect(runBackup).not.toHaveBeenCalled();
+  });
+
+  it("runs the backup with the configured directory and retention, tracked as a run", async () => {
+    stubConfigEnv({ BACKUP_DIR: "/backups", BACKUP_KEEP_DAYS: "7" });
+    await backupTask()({}, {});
+    expect(trackRun).toHaveBeenCalledWith(db, "backup", expect.any(Function));
+    expect(runBackup).toHaveBeenCalledWith({
+      db,
+      storage,
+      databaseUrl: "postgres://example/db",
+      dir: "/backups",
+      keepDays: 7,
+    });
+  });
+
+  it("lets a failed backup fail the job so it is visible and retried", async () => {
+    stubConfigEnv({ BACKUP_DIR: "/backups" });
+    trackRun.mockImplementationOnce(async (_db, _task, run) => {
+      await run();
+    });
+    runBackup.mockRejectedValue(new Error("Backup incomplete: boom"));
+    await expect(backupTask()({}, {})).rejects.toThrow("Backup incomplete");
   });
 });

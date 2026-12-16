@@ -7,6 +7,7 @@ export const SWEEP_TASK = "sweep-thumbnails";
 export const PURGE_INVITES_TASK = "purge-invites";
 export const PURGE_SIGN_IN_EVENTS_TASK = "purge-sign-in-events";
 export const PURGE_TRASH_TASK = "purge-trash";
+export const BACKUP_TASK = "backup";
 export const THUMBNAIL_MAX_ATTEMPTS = 5;
 export const HASH_TASK = "hash-image";
 export const HASH_MAX_ATTEMPTS = 5;

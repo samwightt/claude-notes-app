@@ -65,12 +65,22 @@ const databaseEntries = {
   DATABASE_URL: url("DATABASE_URL", ["postgres:", "postgresql:"]),
 };
 
+const DEFAULT_BACKUP_KEEP_DAYS = 14;
+
 const workerEntries = {
   S3_ENDPOINT: url("S3_ENDPOINT", ["http:", "https:"]),
   S3_ACCESS_KEY: required("S3_ACCESS_KEY"),
   S3_SECRET_KEY: required("S3_SECRET_KEY"),
   S3_BUCKET: required("S3_BUCKET"),
   OCR_URL: v.optional(url("OCR_URL", ["http:", "https:"])),
+  BACKUP_DIR: v.optional(
+    v.pipe(
+      v.string(),
+      v.trim(),
+      v.check((value) => value.startsWith("/"), "BACKUP_DIR must be an absolute path"),
+    ),
+  ),
+  BACKUP_KEEP_DAYS: v.optional(positiveInt("BACKUP_KEEP_DAYS"), String(DEFAULT_BACKUP_KEEP_DAYS)),
   OCR_TIMEOUT_MS: v.optional(positiveInt("OCR_TIMEOUT_MS"), String(DEFAULT_OCR_TIMEOUT_MS)),
   DUPLICATE_MAX_DISTANCE: v.optional(
     v.pipe(
@@ -149,6 +159,8 @@ export interface DatabaseConfig {
 export interface WorkerConfig extends DatabaseConfig {
   s3: S3Config;
   ocrUrl: string | undefined;
+  backupDir: string | undefined;
+  backupKeepDays: number;
   ocrTimeoutMs: number;
   duplicateMaxDistance: number;
 }
@@ -284,6 +296,8 @@ function toWorkerConfig(e: v.InferOutput<typeof workerSchema>): WorkerConfig {
       bucket: e.S3_BUCKET,
     },
     ocrUrl: e.OCR_URL,
+    backupDir: e.BACKUP_DIR || undefined,
+    backupKeepDays: e.BACKUP_KEEP_DAYS,
     ocrTimeoutMs: e.OCR_TIMEOUT_MS,
     duplicateMaxDistance: e.DUPLICATE_MAX_DISTANCE,
   };
