@@ -23,7 +23,7 @@
 
   const items = () =>
     [...(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])].filter((item) =>
-      item.checkVisibility(),
+      item.checkVisibility?.() ?? true,
     );
 
   async function show() {
