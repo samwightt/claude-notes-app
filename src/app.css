@@ -31,6 +31,8 @@
 
   --gradient-bar: linear-gradient(light-dark(#f6f7f8, #4d5157), light-dark(#d9dce0, #3a3d42));
   --gradient-button: linear-gradient(#f0b955, #d38f26);
+  --gradient-danger: linear-gradient(light-dark(#c8453b, #9a312a), light-dark(#a31f18, #772019));
+  --color-danger-contrast: #fff;
 
   --shadow-inset: inset 0 1px 2px light-dark(rgb(0 0 0 / 0.15), rgb(0 0 0 / 0.4));
   --shadow-popover: 0 2px 8px light-dark(rgb(0 0 0 / 0.25), rgb(0 0 0 / 0.5));
@@ -148,6 +150,13 @@ button.secondary,
   font-weight: normal;
 }
 
+button.danger,
+.button.danger {
+  --button-bg: var(--gradient-danger);
+  color: var(--color-danger-contrast);
+  border-color: var(--color-error);
+}
+
 button:hover:not(:disabled),
 .button:hover {
   filter: brightness(1.12);
@@ -159,8 +168,12 @@ button:active:not(:disabled),
   box-shadow: var(--shadow-inset);
 }
 
-button:disabled {
-  opacity: 0.5;
+button:disabled:not([aria-busy="true"]) {
+  --button-bg: var(--gradient-bar);
+  color: var(--color-text-muted);
+  border-style: dashed;
+  border-color: var(--color-control-border);
+  font-weight: normal;
   cursor: not-allowed;
   filter: none;
   box-shadow: none;

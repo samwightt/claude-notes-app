@@ -121,7 +121,11 @@ describe("theme resolution", () => {
   });
 
   it("gives every themed color different light and dark values, except the fixed ones", () => {
-    const fixed = new Set(["--color-accent-contrast", "--gradient-button"]);
+    const fixed = new Set([
+      "--color-accent-contrast",
+      "--color-danger-contrast",
+      "--gradient-button",
+    ]);
     const same = Object.keys(declarations).filter(
       (n) => /^--(color|gradient|shadow)-/.test(n) && !fixed.has(n) && light[n] === dark[n],
     );

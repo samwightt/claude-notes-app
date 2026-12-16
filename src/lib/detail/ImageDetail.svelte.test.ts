@@ -140,6 +140,15 @@ describe("image detail page", () => {
     await expect.poll(() => mocks.goto.mock.calls).toEqual([["/?page=2"]]);
   });
 
+  it("styles Move to trash as a danger button apart from the navigation links", async () => {
+    render(Page, { data: data() });
+    const trash = page.getByRole("button", { name: "Move to trash" });
+    await expect.element(trash).toHaveClass("danger");
+    await expect
+      .element(page.getByRole("navigation", { name: "Image navigation" }).getByRole("button"))
+      .not.toBeInTheDocument();
+  });
+
   it("moves the image to the trash with the Delete key", async () => {
     render(Page, { data: data() });
     press("Delete");
