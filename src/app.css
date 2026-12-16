@@ -53,6 +53,7 @@
   --duration-base: 160ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --tile-min: 96px;
+  --filmstrip-size: 56px;
   --page-wide: 1800px;
   --page-narrow: 720px;
 }
