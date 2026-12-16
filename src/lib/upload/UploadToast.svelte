@@ -65,6 +65,13 @@
       enabled: () => finished.length > 0,
       run: clearFinished,
     },
+    {
+      id: "upload.retry",
+      label: "Retry failed uploads",
+      keys: ["r"],
+      enabled: () => failed.length > 0,
+      run: retryFailed,
+    },
   ]);
 
   const title = $derived(
@@ -153,6 +160,7 @@
   header {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: var(--space-2);
     padding: var(--space-1) var(--space-2);
@@ -180,6 +188,7 @@
   }
 
   ul {
+    min-height: 0;
     list-style: none;
     margin: 0;
     padding: 0;

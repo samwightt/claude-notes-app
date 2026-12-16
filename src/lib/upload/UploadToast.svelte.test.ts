@@ -156,6 +156,18 @@ describe("UploadToast", () => {
       expect(retryFailed).toHaveBeenCalledTimes(1);
     });
 
+    it("registers a retry action only while something has failed", () => {
+      const { retryFailed } = render([entry(1, "error", { error: "x" })]);
+      const event = new KeyboardEvent("keydown", { key: "r", bubbles: true, cancelable: true });
+      expect(handleKeydown(registry, event)).toBe(true);
+      expect(retryFailed).toHaveBeenCalledTimes(1);
+    });
+
+    it("has no retry action without failures", () => {
+      render([entry(1, "done")]);
+      expect(registry.list().some((a) => a.id === "upload.retry")).toBe(false);
+    });
+
     it("offers retry from the collapsed summary", () => {
       const { retryFailed } = render([
         ...many(4, "done"),
