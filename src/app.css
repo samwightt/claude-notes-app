@@ -40,6 +40,21 @@
   --space-3: 12px;
   --space-4: 16px;
   --touch-target: 44px;
+  --tile-min: 96px;
+  --page-max: 1024px;
+  --board-max: 1800px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --tile-min: 120px;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --tile-min: 96px;
+  }
 }
 
 body {
