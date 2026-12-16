@@ -8,7 +8,7 @@ const png = Buffer.from(
 
 async function signUp(page: Page) {
   await addAuthenticator(page);
-  await createAccount(page, "Sam");
+  await createAccount(page, "Alice");
 }
 
 test.beforeEach(resetUsers);

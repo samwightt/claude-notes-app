@@ -8,7 +8,7 @@ test("creates an account with a passkey and signs back in with the button", asyn
   context,
 }) => {
   await addAuthenticator(page);
-  await createAccount(page, "Sam");
+  await createAccount(page, "Alice");
 
   await context.clearCookies();
   await page.addInitScript(() => {
@@ -21,7 +21,7 @@ test("creates an account with a passkey and signs back in with the button", asyn
 
 test("signs in through browser autofill without clicking", async ({ page, context }) => {
   await addAuthenticator(page);
-  await createAccount(page, "Sam");
+  await createAccount(page, "Alice");
 
   await context.clearCookies();
   await page.goto("/login");
@@ -33,7 +33,7 @@ test("closes signup after the first user and opens it again with an invite", asy
   browser,
 }) => {
   await addAuthenticator(page);
-  await createAccount(page, "Sam");
+  await createAccount(page, "Alice");
 
   const stranger = await browser.newContext();
   const strangerPage = await stranger.newPage();
