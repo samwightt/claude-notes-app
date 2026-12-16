@@ -271,30 +271,39 @@
   }
 
   .text {
-    display: block;
-    min-height: 6em;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    min-height: 12em;
     padding: var(--space-1);
-    border: 1px solid transparent;
-    background: none;
-    color: inherit;
+    border: 1px solid var(--color-control-border);
+    border-radius: var(--radius);
+    background: var(--color-field);
+    box-shadow: var(--shadow-inset);
+    color: var(--color-text);
     font-weight: normal;
     text-align: left;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     cursor: text;
-    transition: border-color var(--duration-fast) var(--ease);
   }
 
-  .text:hover {
-    border-color: var(--color-border);
+  .text:hover:not(:disabled) {
+    border-color: var(--color-accent);
     filter: none;
+  }
+
+  .text:active:not(:disabled) {
+    filter: none;
+    box-shadow: var(--shadow-inset);
   }
 
   textarea {
     display: block;
     padding: var(--space-1);
     resize: vertical;
-    min-height: 6em;
+    min-height: 12em;
   }
 
   .placeholder {

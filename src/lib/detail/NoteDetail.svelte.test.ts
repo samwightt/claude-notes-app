@@ -116,6 +116,24 @@ describe("NoteDetail", () => {
     expect(mocks.goto).toHaveBeenLastCalledWith("/items/n2");
   });
 
+  it("shows the body as a bordered field aligned with the date line", async () => {
+    render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
+    const reader = page.getByRole("button", { name: "Edit note" }).element();
+    const style = getComputedStyle(reader);
+    const { backgroundColor, boxShadow } = style;
+    expect(style.borderTopStyle).toBe("solid");
+    expect(style.borderTopWidth).toBe("1px");
+    expect(style.boxShadow).not.toBe("none");
+    expect(reader.getBoundingClientRect().left).toBe(
+      document.querySelector("time")!.getBoundingClientRect().left,
+    );
+
+    await page.getByRole("button", { name: "Edit note" }).click();
+    const field = getComputedStyle(page.getByRole("textbox", { name: "Note text" }).element());
+    expect(field.backgroundColor).toBe(backgroundColor);
+    expect(field.boxShadow).toBe(boxShadow);
+  });
+
   it("trashes the note and returns to the board", async () => {
     render(NoteDetail, { ...tagProps, note, boardPage: 1, newerId: null, olderId: null });
     await page.getByRole("button", { name: "Move to trash" }).click();
