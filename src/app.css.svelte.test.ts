@@ -1,6 +1,7 @@
-import { cdp, userEvent } from "vite-plus/test/browser";
+import { userEvent } from "vite-plus/test/browser";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import "./app.css";
+import { emulatePointer, touchTarget } from "./test/pointer";
 
 function mount(html: string) {
   const host = document.createElement("div");
@@ -101,28 +102,19 @@ describe("control sizing by pointer type", () => {
     );
   }
 
-  async function emulatePointer(pointer: "fine" | "coarse") {
-    await cdp().send("Emulation.setTouchEmulationEnabled", {
-      enabled: pointer === "coarse",
-      maxTouchPoints: 1,
-    });
-  }
-
   afterEach(() => emulatePointer("fine"));
 
   it("keeps controls compact with a fine pointer", async () => {
     await emulatePointer("fine");
     expect(matchMedia("(pointer: coarse)").matches).toBe(false);
-    for (const height of heights(mount(controls))) expect(height).toBeLessThan(40);
+    for (const height of heights(mount(controls))) expect(height).toBeLessThan(touchTarget() - 10);
   });
 
   it("makes every control at least the touch target with a coarse pointer", async () => {
     await emulatePointer("coarse");
     expect(matchMedia("(pointer: coarse)").matches).toBe(true);
     const host = mount(controls);
-    const minimum = parseFloat(
-      getComputedStyle(document.documentElement).getPropertyValue("--touch-target"),
-    );
+    const minimum = touchTarget();
     const sizes = heights(host);
     expect(sizes).toHaveLength(5);
     for (const height of sizes) expect(height).toBeGreaterThanOrEqual(minimum);

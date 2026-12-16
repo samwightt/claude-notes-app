@@ -101,7 +101,6 @@
   }
 
   button {
-    min-height: var(--space-4);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--gradient-bar);

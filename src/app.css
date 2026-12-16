@@ -63,26 +63,6 @@
   }
 }
 
-@media (pointer: coarse) {
-  button,
-  .button,
-  nav a,
-  select,
-  input:where(:not([type="radio"], [type="checkbox"], [type="file"])) {
-    min-height: var(--touch-target);
-  }
-
-  button,
-  .button {
-    padding-block: 0;
-  }
-
-  nav a {
-    display: inline-flex;
-    align-items: center;
-  }
-}
-
 @media (max-width: 480px) {
   :root {
     --tile-min: 96px;
@@ -209,5 +189,22 @@ button[aria-busy="true"] {
 @media (prefers-reduced-motion: reduce) {
   button[aria-busy="true"] {
     animation: none;
+  }
+}
+
+@media (pointer: coarse) {
+  button,
+  .button,
+  nav a,
+  select,
+  textarea,
+  label:has(> input:is([type="radio"], [type="checkbox"])),
+  input:where(:not([type="radio"], [type="checkbox"], [type="file"])) {
+    min-height: var(--touch-target);
+  }
+
+  nav a {
+    display: inline-flex;
+    align-items: center;
   }
 }

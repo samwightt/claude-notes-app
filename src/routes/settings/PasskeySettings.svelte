@@ -100,7 +100,7 @@
           <button type="button" onclick={() => (renaming = row.id)}>
             Rename<span class="sr"> {label(row)}</span>
           </button>
-          <button 
+          <button
             type="button"
             disabled={onlyOne}
             aria-describedby={onlyOne ? "last-passkey-note" : undefined}
