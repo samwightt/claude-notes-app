@@ -1,0 +1,19 @@
+services:
+  db:
+    image: paradedb/paradedb:latest
+    environment:
+      POSTGRES_USER: notes
+      POSTGRES_PASSWORD: notes
+      POSTGRES_DB: notes
+    ports: ['5432:5432']
+    volumes: ['pgdata:/var/lib/postgresql']
+  storage:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: rustfsadmin
+      RUSTFS_SECRET_KEY: rustfsadmin
+    ports: ['9000:9000', '9001:9001']
+    volumes: ['s3data:/data']
+volumes:
+  pgdata:
+  s3data:

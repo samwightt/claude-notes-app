@@ -1,0 +1,10 @@
+@import 'tailwindcss';
+
+@theme {
+	--font-sans: 'Lucida Grande', Tahoma, Verdana, sans-serif;
+	--color-brand: #3b5998;
+}
+
+body {
+	@apply bg-[#e9ebee] text-[11px] text-neutral-900;
+}

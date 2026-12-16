@@ -1,0 +1,20 @@
+import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
+export const items = pgTable(
+	'items',
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		kind: text({ enum: ['note', 'image'] }).notNull(),
+		title: text(),
+		body: text(),
+		storageKey: text(),
+		createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('items_created_at_idx').on(t.createdAt)]
+);
+
+export const tags = pgTable('tags', {
+	id: uuid().primaryKey().defaultRandom(),
+	name: text().notNull().unique(),
+	description: text()
+});
