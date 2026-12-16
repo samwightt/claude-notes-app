@@ -5,6 +5,7 @@ import { requireUser } from "../lib/server/authz";
 import { db } from "../lib/server/db";
 import { library } from "../lib/server/library";
 import { toBoardItem } from "../lib/grid/board-item";
+import { QuotaError } from "#lib/server/quota.js";
 import { createLink } from "../lib/server/link-items";
 import { addLinkSchema, linkSavedMessage } from "../lib/link-url";
 import { parseTagFilter } from "../lib/grid/tag-filter";
@@ -50,7 +51,12 @@ export const actions: Actions = {
     const user = requireUser(locals.user);
     const form = await superValidate(request, valibot(addLinkSchema));
     if (!form.valid) return fail(400, { form });
-    const { queued } = await createLink(db, user.id, form.data.url);
-    return message(form, linkSavedMessage(queued));
+    try {
+      const { queued } = await createLink(db, user.id, form.data.url);
+      return message(form, linkSavedMessage(queued));
+    } catch (e) {
+      if (e instanceof QuotaError) return message(form, e.message, { status: e.status });
+      throw e;
+    }
   },
 };

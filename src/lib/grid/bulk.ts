@@ -1,30 +1,19 @@
 import { invalidateAll } from "$app/navigation";
+import { sendJson } from "#lib/http/send-json.js";
+import { requestTrashed } from "#lib/trash/client.js";
 import { toasts } from "#lib/toast/toasts.svelte.js";
 
 const noun = (count: number) => (count === 1 ? "1 item" : `${count} items`);
 
-async function post(url: string, body?: unknown) {
-  try {
-    return await fetch(url, {
-      method: "POST",
-      ...(body === undefined
-        ? {}
-        : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
-    });
-  } catch {
-    return null;
-  }
-}
-
 export async function restoreMany(ids: string[]) {
-  const results = await Promise.all(ids.map((id) => post(`/items/${id}/restore`)));
-  if (results.some((response) => !response?.ok)) toasts.error("Could not restore every item");
+  const results = await Promise.all(ids.map((id) => requestTrashed(id, false)));
+  if (results.some((ok) => !ok)) toasts.error("Could not restore every item");
   await invalidateAll();
 }
 
 export async function trashMany(ids: string[]) {
-  const results = await Promise.all(ids.map((id) => post(`/items/${id}/trash`)));
-  const moved = ids.filter((_, index) => results[index]?.ok);
+  const results = await Promise.all(ids.map((id) => requestTrashed(id, true)));
+  const moved = ids.filter((_, index) => results[index]);
   if (moved.length < ids.length)
     toasts.error(`Could not move ${noun(ids.length - moved.length)} to the trash`);
   if (moved.length) {
@@ -38,25 +27,25 @@ export async function trashMany(ids: string[]) {
 }
 
 export async function tagMany(ids: string[], name: string) {
-  const response = await post("/api/items/tags", { ids, name });
-  if (!response?.ok) {
+  const response = await sendJson("/api/items/tags", { method: "POST", body: { ids, name } });
+  if (!response.ok) {
     toasts.error("Could not add the tag");
     return false;
   }
-  const { tagged } = (await response.json()) as { tagged: number };
+  const { tagged } = response.data as { tagged: number };
   toasts.success(`Tagged ${noun(tagged)} “${name}”`);
   await invalidateAll();
   return true;
 }
 
 export async function groupImages(ids: string[]) {
-  const response = await post("/api/groups/from-images", { ids });
-  if (!response?.ok) {
+  const response = await sendJson("/api/groups/from-images", { method: "POST", body: { ids } });
+  if (!response.ok) {
     toasts.error("Could not group the images. Nothing was changed.");
     await invalidateAll();
     return false;
   }
-  const { grouped } = (await response.json()) as { grouped: string[] };
+  const { grouped } = response.data as { grouped: string[] };
   toasts.success(`Grouped ${grouped.length === 1 ? "1 image" : `${grouped.length} images`}`);
   await invalidateAll();
   return true;

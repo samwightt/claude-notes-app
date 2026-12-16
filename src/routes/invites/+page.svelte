@@ -44,6 +44,9 @@
     <form method="POST" action="?/create" use:enhance>
       <button>Create invite link</button>
     </form>
+    {#if form?.message}
+      <p role="alert">{form.message}</p>
+    {/if}
     {#if form?.link}
       <p>Copy this link now. It is not shown again.</p>
       <input class="block-input" readonly value={form.link} onfocus={(e) => e.currentTarget.select()} />

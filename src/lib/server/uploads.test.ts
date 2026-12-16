@@ -43,6 +43,28 @@ describe("saveImageUpload history", () => {
   });
 });
 
+describe("saveImageUpload quotas", () => {
+  it("refuses an upload past the item limit with a 413 and stores nothing", async () => {
+    stubConfigEnv({ MAX_ITEMS_PER_USER: "1" });
+    const { db, storage } = await setup();
+    const input = { db, userId: "u1", storage, file: file(PNG, "a.png", "image/png") };
+    await saveImageUpload(input);
+    await expect(saveImageUpload(input)).rejects.toMatchObject({ status: 413 });
+    expect(await library(db, "u1").itemCount()).toBe(1);
+  });
+
+  it("refuses an upload past the storage limit", async () => {
+    stubConfigEnv({ MAX_STORAGE_BYTES_PER_USER: "20" });
+    const { db, storage } = await setup();
+    await expect(
+      saveImageUpload({ db, userId: "u1", storage, file: file(PNG, "a.png", "image/png") }),
+    ).resolves.toBeDefined();
+    await expect(
+      saveImageUpload({ db, userId: "u1", storage, file: file(PNG, "b.png", "image/png") }),
+    ).rejects.toBeInstanceOf(UploadError);
+  });
+});
+
 describe("saveImageUpload", () => {
   it("stores a PNG and creates one item with its metadata", async () => {
     const { db, storage } = await setup();
@@ -111,14 +133,13 @@ describe("saveImageUpload", () => {
   });
 
   it("removes the stored object if the insert fails", async () => {
-    const { storage } = await setup();
-    const db = {
-      insert: () => ({
-        values: () => ({
-          returning: () => Promise.reject(new Error("db down")),
-        }),
-      }),
-    };
+    const { db: real, storage } = await setup();
+    const db = new Proxy(real, {
+      get: (target, prop, receiver) =>
+        prop === "insert"
+          ? () => ({ values: () => ({ returning: () => Promise.reject(new Error("db down")) }) })
+          : Reflect.get(target, prop, receiver),
+    });
     await expect(
       saveImageUpload({ db: db as never, userId: "u1", storage, file: file(PNG, "a.png") }),
     ).rejects.toThrow("db down");
@@ -156,13 +177,18 @@ describe("saveImageUpload duplicates across users", () => {
 describe("saveImageUpload when the duplicate lookup fails", () => {
   it("still saves the upload and reports no duplicates", async () => {
     const { db, storage } = await setup();
+    let inserted = false;
     const flaky = new Proxy(db, {
-      get: (target, prop, receiver) =>
-        prop === "select"
-          ? () => {
-              throw new Error("lookup down");
-            }
-          : Reflect.get(target, prop, receiver),
+      get: (target, prop, receiver) => {
+        if (prop === "insert") {
+          inserted = true;
+        } else if (prop === "select" && inserted) {
+          return () => {
+            throw new Error("lookup down");
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
     });
     const result = await saveImageUpload({
       db: flaky as never,

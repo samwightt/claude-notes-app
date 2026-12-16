@@ -6,6 +6,7 @@ import { PGlite, type PGliteOptions } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { inject, onTestFinished } from "vite-plus/test";
 import { user } from "./auth-schema";
+import { pgliteExtensions } from "./pglite-extensions";
 
 let snapshot: Promise<Blob> | undefined;
 const open = new Set<PGlite>();
@@ -25,7 +26,7 @@ async function release(client: PGlite) {
  * it finishes, or at the end of the file when opened outside a test (beforeAll).
  */
 export function openTestClient(options?: PGliteOptions) {
-  const client = new PGlite(options);
+  const client = new PGlite({ extensions: pgliteExtensions, ...options });
   open.add(client);
   try {
     onTestFinished(() => release(client));
