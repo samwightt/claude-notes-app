@@ -12,7 +12,7 @@
 </script>
 
 <div class="bar" role="group" aria-label={`Actions for ${name}`}>
-  <label class="check" class:on={selected}>
+  <label class="check">
     <input type="checkbox" tabindex="-1" checked={selected} onchange={ontoggle} />
     <span class="visually-hidden">Select {name}</span>
   </label>
@@ -83,7 +83,13 @@
     background: transparent;
   }
 
+  button:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
   svg {
+    filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.8));
     width: 14px;
     height: 14px;
     fill: none;
@@ -114,6 +120,10 @@
     :global(li) > .bar {
       opacity: 1;
       background: none;
+    }
+
+    .check input {
+      filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.7));
     }
 
     :global(li) > .bar .tools {
