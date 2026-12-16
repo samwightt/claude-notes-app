@@ -1,0 +1,135 @@
+<script lang="ts">
+  import { enhance as kitEnhance } from "$app/forms";
+  import { superForm } from "sveltekit-superforms";
+  import { valibot } from "sveltekit-superforms/adapters";
+  import type { SuperValidated } from "sveltekit-superforms";
+  import { addTagSchema } from "./tag-schemas.js";
+  import type { DetailTag } from "./types.js";
+
+  type Props = {
+    tags: DetailTag[];
+    knownTags: string[];
+    form: SuperValidated<{ name: string }>;
+  };
+  let { tags, knownTags, form: initial }: Props = $props();
+
+  // svelte-ignore state_referenced_locally
+  const { form, errors, enhance } = superForm(initial, {
+    validators: valibot(addTagSchema),
+    resetForm: true,
+    applyAction: false,
+  });
+
+  const suggestions = $derived(
+    knownTags.filter((name) => !tags.some((tag) => tag.name.toLowerCase() === name.toLowerCase())),
+  );
+</script>
+
+<section aria-label="Tags">
+  <h3>Tags</h3>
+  {#if tags.length}
+    <ul>
+      {#each tags as tag (tag.id)}
+        <li>
+          <span>{tag.name}</span>
+          <form method="POST" action="?/removeTag" use:kitEnhance>
+            <input type="hidden" name="tagId" value={tag.id} />
+            <button class="remove" aria-label={`Remove tag ${tag.name}`}>×</button>
+          </form>
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="empty">No tags yet.</p>
+  {/if}
+  <form class="add" method="POST" action="?/addTag" use:enhance>
+    <input
+      name="name"
+      aria-label="Add a tag"
+      placeholder="Add a tag"
+      list="known-tags"
+      autocomplete="off"
+      bind:value={$form.name}
+    />
+    <datalist id="known-tags">
+      {#each suggestions as name (name)}<option value={name}></option>{/each}
+    </datalist>
+    <button>Add</button>
+    {#if $errors.name}<p class="error" role="alert">{$errors.name}</p>{/if}
+  </form>
+</section>
+
+<style>
+  section {
+    margin-top: var(--space-3);
+  }
+
+  h3 {
+    margin: 0 0 var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-size);
+    font-weight: normal;
+    text-transform: uppercase;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin: 0 0 var(--space-2);
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 0 0 var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-page);
+  }
+
+  li form {
+    display: flex;
+  }
+
+  .remove {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-large);
+  }
+
+  .empty {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text-muted);
+  }
+
+  .add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  input[name="name"] {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--touch-target);
+    box-sizing: border-box;
+  }
+
+  .add button {
+    min-height: var(--touch-target);
+  }
+
+  .error {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--color-error);
+  }
+</style>
