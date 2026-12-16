@@ -7,7 +7,8 @@ export type Viewer = Actor | null | undefined;
 export type Resource =
   | { type: "item"; userId: string }
   | { type: "tag"; userId: string }
-  | { type: "link"; userId: string };
+  | { type: "link"; userId: string }
+  | { type: "invite"; userId: string };
 
 const publicPaths = ["/login", "/setup", "/api/auth"];
 

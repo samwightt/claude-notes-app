@@ -192,3 +192,12 @@ export const signInEvent = pgTable(
 );
 
 export * from "./auth-schema";
+
+export const sweepRuns = pgTable("sweep_runs", {
+  task: text().primaryKey(),
+  ranAt: timestamp({ withTimezone: true }).notNull(),
+  durationMs: integer().notNull(),
+  ok: boolean().notNull(),
+  summary: text(),
+  error: text(),
+});
