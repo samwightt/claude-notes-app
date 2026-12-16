@@ -25,6 +25,25 @@ describe("setTrashed", () => {
     expect(mocks.invalidateAll).toHaveBeenCalledOnce();
   });
 
+  it("offers Undo on the trash toast for eight seconds, which restores the item", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+      await setTrashed("abc", true);
+      const toast = toasts.items[0];
+      expect(toast.action?.label).toBe("Undo");
+      vi.advanceTimersByTime(7999);
+      expect(toasts.items).toHaveLength(1);
+      toasts.runAction(toast.id);
+      await vi.waitFor(() =>
+        expect(fetchMock).toHaveBeenLastCalledWith("/items/abc/restore", { method: "POST" }),
+      );
+      expect(toasts.items.map((t) => t.message)).not.toContain("Moved to trash");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("posts to the restore route", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
     expect(await setTrashed("abc", false)).toBe(true);

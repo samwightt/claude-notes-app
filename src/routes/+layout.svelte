@@ -3,6 +3,7 @@
   import ShortcutHelp from "#lib/actions/ShortcutHelp.svelte";
   import { handleKeydown, registry } from "#lib/actions/registry.js";
   import Toaster from "#lib/toast/Toaster.svelte";
+  import ToastStack from "#lib/toast/ToastStack.svelte";
   import AppHeader from "#lib/layout/AppHeader.svelte";
   import { syncTheme } from "../lib/theme";
   let { children, data } = $props();
@@ -17,7 +18,9 @@
   {@render children()}
 </main>
 <ShortcutHelp />
-<Toaster />
+<ToastStack>
+  <Toaster />
+</ToastStack>
 
 <style>
   main {
