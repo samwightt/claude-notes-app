@@ -27,6 +27,14 @@ describe("createLink", () => {
     expect(enqueueFetchLink).toHaveBeenCalledExactlyOnceWith(id, "alice");
   });
 
+  it("strips credentials and uses the displayed host as the fallback title", async () => {
+    const { id } = await createLink(db, "alice", "https://u:pw@www.a.example/x");
+    expect(await library(db, "alice").items.find(id)).toMatchObject({
+      url: "https://www.a.example/x",
+      title: "a.example",
+    });
+  });
+
   it("keeps the link and reports queued false when the queue throws", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     enqueueFetchLink.mockRejectedValue(new Error("down"));

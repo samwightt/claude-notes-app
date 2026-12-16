@@ -81,12 +81,6 @@ export function library(db: Database, userId: string) {
           .from(items)
           .where(and(eq(items.userId, userId), live))
           .orderBy(desc(items.createdAt)),
-      listLinks: () =>
-        db
-          .select()
-          .from(items)
-          .where(and(eq(items.userId, userId), eq(items.kind, "link"), live))
-          .orderBy(desc(items.createdAt), desc(items.id)),
       findLinksByUrl: (normalizedUrl: string) =>
         db
           .select()

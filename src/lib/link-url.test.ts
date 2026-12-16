@@ -6,6 +6,7 @@ import {
   linkSavedMessage,
   linkUrlSchema,
   normalizeLinkUrl,
+  parseLinkUrl,
   singleUrl,
   urlFromTransfer,
   withScheme,
@@ -145,5 +146,19 @@ describe("urlFromTransfer", () => {
     expect(urlFromTransfer(transfer({ "text/plain": "hello https://a.example" }))).toBeNull();
     expect(urlFromTransfer(transfer({ "text/plain": "https://a.example" }, 1))).toBeNull();
     expect(urlFromTransfer(null)).toBeNull();
+  });
+});
+
+describe("parseLinkUrl", () => {
+  it("strips credentials once and derives the normalized URL and the host", () => {
+    expect(parseLinkUrl(" https://u:pw@www.Example.com/a?utm_source=x#top ")).toEqual({
+      url: "https://www.example.com/a?utm_source=x#top",
+      normalizedUrl: "https://www.example.com/a",
+      host: "example.com",
+    });
+  });
+
+  it("rejects what is not an http or https URL", () => {
+    expect(() => parseLinkUrl("ftp://example.com")).toThrow(/http/);
   });
 });

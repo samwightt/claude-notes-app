@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { items } from "../db/schema";
 import { openImage } from "../images/decode";
+import { linkHost } from "../../link-url";
 import { library } from "../library";
 import { extractMetadata } from "../link-metadata";
 import { fetchPage, FetchError, type FetchResult } from "../safe-fetch";
@@ -76,7 +77,7 @@ export async function fetchLink(
   const updated = await db
     .update(items)
     .set({
-      title: sql`coalesce(${items.title}, ${metadata.title ?? new URL(page.url).hostname})`,
+      title: sql`coalesce(${items.title}, ${metadata.title ?? linkHost(page.url)})`,
       body: sql`coalesce(${items.body}, ${metadata.description})`,
       siteName: metadata.siteName,
       imageKey: hasImage ? linkImageKey(item.id) : item.imageKey,

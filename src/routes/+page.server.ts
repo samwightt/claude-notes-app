@@ -4,9 +4,9 @@ import { valibot } from "sveltekit-superforms/adapters";
 import { requireUser } from "../lib/server/authz";
 import { db } from "../lib/server/db";
 import { library } from "../lib/server/library";
-import { noteExcerpt, noteName } from "../lib/notes/excerpt";
+import { toBoardItem } from "../lib/grid/board-item";
 import { createLink } from "../lib/server/link-items";
-import { addLinkSchema, linkHost, linkSavedMessage } from "../lib/link-url";
+import { addLinkSchema, linkSavedMessage } from "../lib/link-url";
 import { parseDateFilter } from "../lib/grid/date-filter";
 import { PAGE_SIZE, pageCount, pageHref, parsePage } from "../lib/grid/pagination";
 import type { Actions, PageServerLoad } from "./$types";
@@ -28,31 +28,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     pages,
     total,
     counts: { images, notes, links },
-    items: rows.map((row) => {
-      if (row.kind === "note") {
-        return {
-          id: row.id,
-          kind: "note" as const,
-          name: row.title ?? noteName(row.body),
-          excerpt: noteExcerpt(row.body),
-        };
-      }
-      if (row.kind === "link") {
-        const url = row.url ?? "";
-        return {
-          id: row.id,
-          kind: "link" as const,
-          url,
-          host: linkHost(url),
-          title: row.title,
-          siteName: row.siteName,
-          status: row.fetchStatus ?? ("pending" as const),
-          hasImage: !!row.imageKey,
-          hasFavicon: !!row.faviconKey,
-        };
-      }
-      return { id: row.id, kind: "image" as const, name: row.title ?? row.originalName };
-    }),
+    items: rows.map(toBoardItem),
     addLinkForm: await superValidate(valibot(addLinkSchema)),
   };
 };

@@ -9,12 +9,9 @@
   import Thumbnail from "./Thumbnail.svelte";
   import LinkTile from "#lib/links/LinkTile.svelte";
   import type { LinkTileItem } from "#lib/links/tile.js";
+  import type { BoardItem } from "./board-item.js";
 
-  type GridItem =
-    | { id: string; kind: "image"; name: string | null }
-    | { id: string; kind: "note"; name: string; excerpt: string }
-    | ({ kind: "link" } & LinkTileItem);
-  let { items, page, pages }: { items: GridItem[]; page: number; pages: number } = $props();
+  let { items, page, pages }: { items: BoardItem[]; page: number; pages: number } = $props();
 
   function linkLabel(item: LinkTileItem) {
     const name = item.title ?? item.host;
