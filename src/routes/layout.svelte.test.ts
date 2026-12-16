@@ -23,4 +23,21 @@ describe("root layout", () => {
     await userEvent.keyboard("?");
     await expect.element(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
   });
+
+  it("keeps text pages at the page width and lets wide pages use the board width", async () => {
+    await page.viewport(1920, 800);
+    const text = createRawSnippet(() => ({ render: () => "<p>text page</p>" }));
+    const first = render(Layout, {
+      props: { children: text, data: { signedIn: false, theme: "device" as const } },
+    });
+    const textMain = document.querySelector("main")!;
+    expect(getComputedStyle(textMain).maxWidth).toBe("1024px");
+    document.body.innerHTML = "";
+
+    const wide = createRawSnippet(() => ({ render: () => "<section data-wide>board</section>" }));
+    const second = render(Layout, {
+      props: { children: wide, data: { signedIn: false, theme: "device" as const } },
+    });
+    expect(getComputedStyle(document.querySelector("main")!).maxWidth).toBe("1800px");
+  });
 });

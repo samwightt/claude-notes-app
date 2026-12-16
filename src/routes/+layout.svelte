@@ -21,8 +21,12 @@
 
 <style>
   main {
-    max-width: 1024px;
+    max-width: var(--page-max);
     margin: 0 auto;
     padding: var(--space-2);
+  }
+
+  main:has(:global([data-wide])) {
+    max-width: var(--board-max);
   }
 </style>
