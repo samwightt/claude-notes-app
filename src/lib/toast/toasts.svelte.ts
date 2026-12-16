@@ -5,6 +5,7 @@ export type Toast = {
   kind: "success" | "error";
   count: number;
   action?: ToastAction;
+  handled?: boolean;
 };
 export type ToastOptions = { action?: ToastAction; hideAfter?: number };
 
@@ -43,7 +44,9 @@ export class Toasts {
   };
 
   #consume(id: number) {
-    this.history = this.history.map((e) => (e.id === id ? { ...e, action: undefined } : e));
+    this.history = this.history.map((e) =>
+      e.id === id ? { ...e, action: undefined, handled: true } : e,
+    );
     this.dismiss(id);
   }
 
