@@ -660,7 +660,8 @@
     }
   }
 
-  li:has(a.set) {
+  ul:not(.table) a.set,
+  ul.table a.set .thumb {
     filter: drop-shadow(var(--space-1) var(--space-1) 0 var(--color-border));
   }
 
