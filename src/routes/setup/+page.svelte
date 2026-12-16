@@ -1,12 +1,21 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
+  import { onMount } from "svelte";
+  import { goto, replaceState } from "$app/navigation";
+  import { page } from "$app/state";
   import { defaults, superForm } from "sveltekit-superforms";
   import { valibot } from "sveltekit-superforms/adapters";
   import * as v from "valibot";
-  import { authClient } from "../../lib/auth-client";
-  import { encodeContext } from "../../lib/auth-context";
+  import { authClient, setInviteToken } from "../../lib/auth-client";
+  import { encodeContext, withoutInvite } from "../../lib/auth-context";
 
   let { data } = $props();
+
+  onMount(() => {
+    setInviteToken(data.invite);
+    const clean = withoutInvite(new URL(page.url.href));
+    if (clean) replaceState(clean, page.state);
+    return () => setInviteToken(undefined);
+  });
 
   const schema = v.object({
     name: v.pipe(v.string(), v.trim(), v.minLength(1, "Enter a name")),
@@ -19,7 +28,7 @@
     validators: valibot(schema),
     async onUpdate({ form }) {
       if (!form.valid) return;
-      const context = encodeContext({ name: form.data.name, invite: data.invite });
+      const context = encodeContext({ name: form.data.name });
       const res = await authClient.passkey.addPasskey({ context, createSession: true });
       if (res?.error) error = res.error.message ?? "Passkey registration failed";
       else await goto("/", { invalidateAll: true });

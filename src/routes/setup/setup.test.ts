@@ -8,8 +8,14 @@ vi.mock("../../lib/server/auth/registration", () => ({
 
 const { load } = await import("./+page.server");
 
+const setHeaders = vi.fn<(headers: Record<string, string>) => void>();
+
 const run = (user: unknown, search = "") =>
-  load({ locals: { user }, url: new URL(`http://localhost/setup${search}`) } as never) as Promise<{
+  load({
+    locals: { user },
+    url: new URL(`http://localhost/setup${search}`),
+    setHeaders,
+  } as never) as Promise<{
     open: boolean;
     invite?: string;
   }>;
@@ -24,6 +30,12 @@ describe("/setup load", () => {
     isSignupOpen.mockResolvedValue(false);
     expect(await run(null, "?invite=abc")).toEqual({ open: false, invite: "abc" });
     expect(isSignupOpen).toHaveBeenLastCalledWith({}, "abc");
+  });
+
+  it("sends no referrer, so the invite token cannot leak", async () => {
+    isSignupOpen.mockResolvedValue(true);
+    await run(null, "?invite=abc");
+    expect(setHeaders).toHaveBeenCalledWith({ "referrer-policy": "no-referrer" });
   });
 
   it("sends signed-in users home", async () => {

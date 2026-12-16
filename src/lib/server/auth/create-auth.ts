@@ -10,7 +10,7 @@ import { passkey } from "@better-auth/passkey";
 import * as schema from "../db/schema";
 import { passkeyOptions } from "../passkey-config";
 import { lastPasskeyGuard } from "./passkey-guard";
-import { completeRegistration, resolveNewUser } from "./registration";
+import { completeRegistration, inviteFromHeaders, resolveNewUser } from "./registration";
 
 const authModels = {
   id: "magpie-models",
@@ -36,6 +36,7 @@ const authModels = {
 
 type RegistrationCtx = {
   context: { adapter: unknown };
+  headers?: Headers;
   body: { createSession?: boolean };
 };
 
@@ -53,7 +54,7 @@ export async function afterRegistration(
   if (!ctx.body.createSession) {
     throw new APIError("BAD_REQUEST", { message: "Registration must create a session" });
   }
-  await completeRegistration(adapter as never, user, context);
+  await completeRegistration(adapter as never, user, context, inviteFromHeaders(ctx.headers));
 }
 
 type Options = {
@@ -74,7 +75,8 @@ export function createAuth({ db, baseURL, secret, rpID = "localhost", plugins = 
         ...passkeyOptions(rpID),
         registration: {
           requireSession: false,
-          resolveUser: ({ ctx, context }) => resolveNewUser(ctx.context.adapter, context),
+          resolveUser: ({ ctx, context }) =>
+            resolveNewUser(ctx.context.adapter, context, inviteFromHeaders(ctx.headers)),
           afterVerification: ({ ctx, user, context }) => afterRegistration(ctx, user, context),
         },
       }),
