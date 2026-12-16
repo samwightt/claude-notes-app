@@ -17,29 +17,29 @@
 </script>
 
 <dl>
-  <dt>Date</dt>
+  <dt class="field-label">Date</dt>
   <dd>
     <time datetime={when.date.toISOString()}>{formatDate("long", when.date)}</time>
     <span class="source">{dateSourceLabel[when.source]}</span>
   </dd>
   {#if location}
-    <dt>Location</dt>
+    <dt class="field-label">Location</dt>
     <dd>{location}</dd>
   {/if}
   {#if camera}
-    <dt>Camera</dt>
+    <dt class="field-label">Camera</dt>
     <dd>{camera}</dd>
   {/if}
   {#if item.originalName}
-    <dt>File name</dt>
+    <dt class="field-label">File name</dt>
     <dd class="file">{item.originalName}</dd>
   {/if}
   {#if item.mimeType}
-    <dt>Type</dt>
+    <dt class="field-label">Type</dt>
     <dd>{item.mimeType}</dd>
   {/if}
   {#if item.sizeBytes !== null}
-    <dt>Size</dt>
+    <dt class="field-label">Size</dt>
     <dd>{formatBytes(item.sizeBytes)}</dd>
   {/if}
 </dl>
@@ -51,9 +51,6 @@
 
   dt {
     margin-top: var(--space-2);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-    text-transform: uppercase;
   }
 
   dt:first-child {
