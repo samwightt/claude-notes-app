@@ -8,17 +8,14 @@ import { toBoardItem } from "../lib/grid/board-item";
 import { QuotaError } from "#lib/server/quota.js";
 import { createLink } from "../lib/server/link-items";
 import { addLinkSchema, linkSavedMessage } from "../lib/link-url";
-import { parseTagFilter } from "../lib/grid/tag-filter";
-import { parseDateFilter } from "../lib/grid/date-filter";
-import { PAGE_SIZE, pageCount, pageHref, parsePage } from "../lib/grid/pagination";
+import { parseBoardQuery } from "../lib/grid/board-query";
+import { PAGE_SIZE, pageCount, pageHref } from "../lib/grid/pagination";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const user = requireUser(locals.user);
   const { items, tags, settings } = library(db, user.id);
-  const requested = parsePage(url.searchParams.get("page"));
-  const filter = parseDateFilter(url.searchParams);
-  const requestedTag = parseTagFilter(url.searchParams);
+  const { page: requested, filter, tag: requestedTag } = parseBoardQuery(url.searchParams);
   const tag = requestedTag ? await tags.resolveName(requestedTag) : null;
   const { images, notes, links, groups, total } = await items.countBoard(filter, tag);
   const pages = pageCount(total);
