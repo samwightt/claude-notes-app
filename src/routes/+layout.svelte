@@ -18,7 +18,9 @@
 
 <svelte:window onkeydown={(event) => handleKeydown(registry, event)} />
 
-<AppHeader signedIn={data.signedIn} account={data.account} />
+{#if data.signedIn}
+  <AppHeader signedIn={data.signedIn} account={data.account} />
+{/if}
 <main>
   {@render children()}
 </main>
