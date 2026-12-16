@@ -6,16 +6,30 @@ const db = { name: "db" };
 
 vi.mock("../db", () => ({ db }));
 vi.mock("../storage", () => ({ getStorage: () => storage }));
-vi.mock("./thumbnail", () => ({ generateThumbnail }));
 const hashImage = vi.fn<(...args: unknown[]) => Promise<boolean>>();
+const sweepMissingThumbnails = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const repairThumbnail = vi.fn<(id: string) => Promise<boolean>>();
+
+vi.mock("./thumbnail", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./thumbnail")>()),
+  generateThumbnail,
+}));
 vi.mock("./hash-image", () => ({ hashImage }));
+vi.mock("./sweep", () => ({ sweepMissingThumbnails }));
+vi.mock("./queue", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./queue")>()),
+  repairThumbnail,
+}));
 
 const { taskList } = await import("./tasks");
-const { THUMBNAIL_TASK } = await import("./queue");
+const { THUMBNAIL_TASK, SWEEP_TASK } = await import("./queue");
+const { UnprocessableImageError } = await import("./thumbnail");
 const task = taskList[THUMBNAIL_TASK] as (payload: unknown, helpers: unknown) => Promise<void>;
 
 describe("thumbnail task", () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
     generateThumbnail.mockReset().mockResolvedValue(true);
   });
 
@@ -28,6 +42,28 @@ describe("thumbnail task", () => {
     await task({ nope: 1 }, {});
     await task(null, {});
     expect(generateThumbnail).not.toHaveBeenCalled();
+  });
+
+  it("logs a dropped payload", async () => {
+    await task({ nope: 1 }, {});
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("invalid payload"), {
+      nope: 1,
+    });
+  });
+
+  it("logs the item id when the item is unknown or not an image", async () => {
+    generateThumbnail.mockResolvedValue(false);
+    await task({ itemId: "abc" }, {});
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("abc"));
+  });
+
+  it("completes the job and logs when the image can never be decoded", async () => {
+    generateThumbnail.mockRejectedValue(new UnprocessableImageError("abc", "corrupt"));
+    await expect(task({ itemId: "abc" }, {})).resolves.toBeUndefined();
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("abc"),
+      expect.any(UnprocessableImageError),
+    );
   });
 
   it("lets failures through so the job is retried", async () => {
@@ -55,5 +91,17 @@ describe("hash task", () => {
     expect(hashImage).not.toHaveBeenCalled();
     hashImage.mockRejectedValue(new Error("boom"));
     await expect(hashTask({ itemId: "abc" }, {})).rejects.toThrow("boom");
+  });
+});
+
+describe("sweep task", () => {
+  it("sweeps with the real enqueue function", async () => {
+    sweepMissingThumbnails.mockResolvedValue({});
+    await (taskList[SWEEP_TASK] as (p: unknown, h: unknown) => Promise<void>)({}, {});
+    expect(sweepMissingThumbnails).toHaveBeenCalledWith({
+      db,
+      storage,
+      enqueue: repairThumbnail,
+    });
   });
 });
