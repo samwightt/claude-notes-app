@@ -47,6 +47,7 @@ export const items = pgTable(
     sizeBytes: bigint({ mode: "number" }),
     fileLastModified: timestamp({ withTimezone: true }),
     thumbnailError: text(),
+    ocrError: text(),
     groupId: uuid().references((): AnyPgColumn => items.id),
     position: integer(),
     contentSha256: text(),
