@@ -111,10 +111,6 @@
     margin-bottom: var(--space-2);
   }
 
-  .toolbar button {
-    padding: var(--space-1) var(--space-3);
-  }
-
   .hint {
     color: var(--color-text-muted);
   }
