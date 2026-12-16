@@ -1,0 +1,242 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "791fde8b-e160-40e2-96d1-86787e34383c",
+  "prevIds": [
+    "2206bea7-f2ed-4aff-bb17-e2e508b637db"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "item_links"
+      ],
+      "writes": [
+        "s|tbl|public.item_links",
+        "n|tbl|public.item_links",
+        "e|tbl|public.item_links",
+        "n|rel|public.item_links",
+        "n|type|public.item_links",
+        "n|rel|public.item_links_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "item_links",
+        "item_links_item_b_idx"
+      ],
+      "writes": [
+        "s|idx|public.item_links_item_b_idx",
+        "n|idx|public.item_links_item_b_idx",
+        "e|idx|public.item_links_item_b_idx",
+        "n|rel|public.item_links_item_b_idx"
+      ],
+      "reads": [
+        "n|tbl|public.item_links",
+        "n|sch|public",
+        "n|col|public.item_links.itemB"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "item_links"
+      ],
+      "writes": [
+        "s|fk|public.item_links.item_links_itemA_items_id_fkey",
+        "n|fk|public.item_links.item_links_itemA_items_id_fkey",
+        "e|fk|public.item_links.item_links_itemA_items_id_fkey",
+        "n|con|public.item_links.item_links_itemA_items_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.item_links",
+        "n|sch|public",
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.item_links.itemA",
+        "n|col|public.items.id",
+        "e|uniqueness|public.items.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "item_links"
+      ],
+      "writes": [
+        "s|fk|public.item_links.item_links_itemB_items_id_fkey",
+        "n|fk|public.item_links.item_links_itemB_items_id_fkey",
+        "e|fk|public.item_links.item_links_itemB_items_id_fkey",
+        "n|con|public.item_links.item_links_itemB_items_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.item_links",
+        "n|sch|public",
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.item_links.itemB",
+        "n|col|public.items.id",
+        "e|uniqueness|public.items.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "item_links",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_links",
+        "name": "itemA",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_links",
+        "name": "itemB",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_links",
+        "name": "createdAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_links",
+        "name": "item_links_item_b_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "itemB",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_links",
+        "name": "item_links_itemA_items_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "itemA"
+        ],
+        "schemaTo": "public",
+        "tableTo": "items",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_links",
+        "name": "item_links_itemB_items_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "itemB"
+        ],
+        "schemaTo": "public",
+        "tableTo": "items",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_links",
+        "name": "item_links_pkey",
+        "columns": [
+          "itemA",
+          "itemB"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_links",
+        "name": "item_links_ordered",
+        "value": "\"itemA\" < \"itemB\"",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

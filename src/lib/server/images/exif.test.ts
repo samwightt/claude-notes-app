@@ -35,4 +35,13 @@ describe("extractImageMetadata", () => {
     );
     expect(await extractImageMetadata(new Uint8Array())).toEqual(emptyImageMetadata);
   });
+
+  it("reads camera details from a HEIC container", async () => {
+    const metadata = await extractImageMetadata(await fixture("sample.heic"));
+    expect(metadata).toEqual({
+      ...emptyImageMetadata,
+      cameraMake: "TestCam",
+      cameraModel: "HEIC-1",
+    });
+  });
 });

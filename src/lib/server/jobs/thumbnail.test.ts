@@ -1,10 +1,11 @@
+import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 import { describe, expect, it } from "vite-plus/test";
 import { items } from "../db/schema";
 import { createTestDb } from "../db/test-helpers";
 import { serveItemImage } from "../items/serve";
 import { createMemoryStorage } from "../storage/memory";
-import { thumbnailKey } from "./keys";
+import { displayKey, thumbnailKey } from "./keys";
 import { generateThumbnail, THUMBNAIL_SIZE } from "./thumbnail";
 
 async function fixture(width: number, height: number) {
@@ -123,5 +124,60 @@ describe("hardening", () => {
     const response = await serveItemImage({ db, storage }, item.id, "original");
     expect(response?.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response?.headers.get("content-security-policy")).toBe("sandbox");
+  });
+});
+
+describe("HEIC items", () => {
+  async function heicSetup() {
+    const db = await createTestDb();
+    const storage = createMemoryStorage();
+    const original = new Uint8Array(
+      await readFile(new URL("../images/fixtures/sample.heic", import.meta.url)),
+    );
+    const [item] = await db
+      .insert(items)
+      .values({ kind: "image", storageKey: "originals/h", mimeType: "image/heic" })
+      .returning();
+    await storage.put("originals/h", original, "image/heic");
+    return { db, storage, item, original };
+  }
+
+  it("writes a webp display copy and a thumbnail, leaving the original alone", async () => {
+    const { db, storage, item, original } = await heicSetup();
+    expect(await generateThumbnail(item.id, { db, storage })).toBe(true);
+
+    for (const key of [displayKey("originals/h"), thumbnailKey("originals/h")]) {
+      const stored = await storage.get(key);
+      expect(stored?.contentType).toBe("image/webp");
+      const meta = await sharp(await bytes(new Response(stored!.body))).metadata();
+      expect(meta.format).toBe("webp");
+      expect([meta.width, meta.height]).toEqual([64, 32]);
+    }
+    const kept = await storage.get("originals/h");
+    expect(kept?.contentType).toBe("image/heic");
+    expect(await bytes(new Response(kept!.body))).toEqual(original);
+  });
+
+  it("serves the display copy as webp and the original as HEIC", async () => {
+    const { db, storage, item } = await heicSetup();
+    await generateThumbnail(item.id, { db, storage });
+    const display = await serveItemImage({ db, storage }, item.id, "display");
+    expect(display?.headers.get("content-type")).toBe("image/webp");
+    expect((await sharp(await bytes(display!)).metadata()).format).toBe("webp");
+    const original = await serveItemImage({ db, storage }, item.id, "original");
+    expect(original?.headers.get("content-type")).toBe("image/heic");
+  });
+
+  it("has no display copy until the job has run", async () => {
+    const { db, storage, item } = await heicSetup();
+    expect(await serveItemImage({ db, storage }, item.id, "display")).toBeNull();
+  });
+
+  it("does not make a display copy for formats browsers already show", async () => {
+    const { db, storage, item } = await setup();
+    await generateThumbnail(item.id, { db, storage });
+    expect(storage.keys()).not.toContain(displayKey("images/a.png"));
+    const display = await serveItemImage({ db, storage }, item.id, "display");
+    expect(display?.headers.get("content-type")).toBe("image/png");
   });
 });

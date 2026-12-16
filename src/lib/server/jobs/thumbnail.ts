@@ -1,13 +1,13 @@
 import { eq } from "drizzle-orm";
 import type { Database } from "../db/types";
-import sharp from "sharp";
 import * as v from "valibot";
 import { items } from "../db/schema";
 import type { ObjectStorage } from "../storage";
-import { thumbnailKey } from "./keys";
+import { needsDisplayCopy, prepareImage } from "../images/decode";
+import { displayKey, thumbnailKey } from "./keys";
 
 export const THUMBNAIL_SIZE = 480;
-const MAX_INPUT_PIXELS = 100_000_000;
+export const DISPLAY_SIZE = 4096;
 
 export interface ThumbnailDeps {
   db: Database;
@@ -26,10 +26,19 @@ export async function generateThumbnail(itemId: string, { db, storage }: Thumbna
   const original = await storage.get(item.storageKey);
   if (!original) throw new Error(`Original ${item.storageKey} is not in storage`);
 
-  const thumbnail = await sharp(await readAll(original.body), {
-    limitInputPixels: MAX_INPUT_PIXELS,
-  })
-    .rotate()
+  const bytes = await readAll(original.body);
+
+  const open = await prepareImage(bytes, item.mimeType);
+
+  if (needsDisplayCopy(item.mimeType)) {
+    const display = await open()
+      .resize(DISPLAY_SIZE, DISPLAY_SIZE, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 88 })
+      .toBuffer();
+    await storage.put(displayKey(item.storageKey), display, "image/webp");
+  }
+
+  const thumbnail = await open()
     .resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, { fit: "inside", withoutEnlargement: true })
     .webp({ quality: 80 })
     .toBuffer();
