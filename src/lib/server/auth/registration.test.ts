@@ -34,8 +34,8 @@ async function register(adapter: DBAdapter, name: string, invite?: string) {
 
 describe("parseContext", () => {
   it("reads a trimmed name and an optional invite", () => {
-    expect(parseContext(ctx("  Sam ", "tok"))).toEqual({ name: "Sam", invite: "tok" });
-    expect(parseContext(ctx("Sam"))).toEqual({ name: "Sam", invite: undefined });
+    expect(parseContext(ctx("  Alice ", "tok"))).toEqual({ name: "Alice", invite: "tok" });
+    expect(parseContext(ctx("Alice"))).toEqual({ name: "Alice", invite: undefined });
   });
 
   it("rejects missing, malformed and blank contexts", () => {
@@ -53,16 +53,16 @@ describe("first user", () => {
   it("can sign up with no invite and no existing users", async () => {
     const { adapter } = await setup();
     expect(await isSignupOpen(adapter)).toBe(true);
-    const user = await register(adapter, "Sam");
+    const user = await register(adapter, "Alice");
     expect(await userCount(adapter)).toBe(1);
     expect(
       await adapter.findOne({ model: "user", where: [{ field: "id", value: user.id }] }),
-    ).toMatchObject({ name: "Sam", email: `${user.id}@magpie.invalid` });
+    ).toMatchObject({ name: "Alice", email: `${user.id}@magpie.invalid` });
   });
 
   it("gets a server-generated id, never one supplied by the client", async () => {
     const { adapter } = await setup();
-    const withClientId = JSON.stringify({ name: "Sam", id: "attacker-id" });
+    const withClientId = JSON.stringify({ name: "Alice", id: "attacker-id" });
     const user = await resolveNewUser(adapter, withClientId);
     expect(user.id).not.toBe("attacker-id");
     expect(user.id).toMatch(/^[0-9a-f-]{36}$/);
@@ -72,7 +72,7 @@ describe("first user", () => {
 describe("closed signup", () => {
   it("refuses anyone once a user exists", async () => {
     const { adapter } = await setup();
-    await register(adapter, "Sam");
+    await register(adapter, "Alice");
     expect(await isSignupOpen(adapter)).toBe(false);
     await expect(resolveNewUser(adapter, ctx("Mallory"))).rejects.toMatchObject({
       statusCode: 403,
@@ -82,7 +82,7 @@ describe("closed signup", () => {
 
   it("refuses to create the user at verification time without an invite", async () => {
     const { adapter } = await setup();
-    await register(adapter, "Sam");
+    await register(adapter, "Alice");
     await expect(
       completeRegistration(adapter, { id: "x", name: "Mallory" }, ctx("Mallory")),
     ).rejects.toMatchObject({ statusCode: 403 });
@@ -91,19 +91,19 @@ describe("closed signup", () => {
 
   it("refuses unknown, expired and already used invites", async () => {
     const { adapter } = await setup();
-    const sam = await register(adapter, "Sam");
+    const alice = await register(adapter, "Alice");
 
     await expect(resolveNewUser(adapter, ctx("A", "bogus"))).rejects.toMatchObject({
       statusCode: 403,
     });
 
     const old = new Date(Date.now() - inviteTtlMs - 1000);
-    const expired = await createInvite(adapter, sam.id, old);
+    const expired = await createInvite(adapter, alice.id, old);
     await expect(resolveNewUser(adapter, ctx("B", expired.token))).rejects.toMatchObject({
       statusCode: 403,
     });
 
-    const { token } = await createInvite(adapter, sam.id);
+    const { token } = await createInvite(adapter, alice.id);
     await register(adapter, "Friend", token);
     await expect(resolveNewUser(adapter, ctx("C", token))).rejects.toMatchObject({
       statusCode: 403,
@@ -115,8 +115,8 @@ describe("closed signup", () => {
 describe("invited signup", () => {
   it("lets an invite create exactly one user and records who used it", async () => {
     const { adapter } = await setup();
-    const sam = await register(adapter, "Sam");
-    const { token } = await createInvite(adapter, sam.id);
+    const alice = await register(adapter, "Alice");
+    const { token } = await createInvite(adapter, alice.id);
     expect(await isSignupOpen(adapter, token)).toBe(true);
 
     const friend = await register(adapter, "Friend", token);
@@ -132,8 +132,8 @@ describe("invited signup", () => {
 
   it("stores only a hash of the token", async () => {
     const { adapter } = await setup();
-    const sam = await register(adapter, "Sam");
-    const { token } = await createInvite(adapter, sam.id);
+    const alice = await register(adapter, "Alice");
+    const { token } = await createInvite(adapter, alice.id);
     const rows = await adapter.findMany<{ tokenHash: string }>({ model: "invite" });
     expect(rows.map((r) => r.tokenHash)).toContain(hashToken(token));
     expect(JSON.stringify(rows)).not.toContain(token);
@@ -141,8 +141,8 @@ describe("invited signup", () => {
 
   it("does not let two registrations claim the same invite", async () => {
     const { adapter } = await setup();
-    const sam = await register(adapter, "Sam");
-    const { token } = await createInvite(adapter, sam.id);
+    const alice = await register(adapter, "Alice");
+    const { token } = await createInvite(adapter, alice.id);
     const first = await resolveNewUser(adapter, ctx("A", token));
     const second = await resolveNewUser(adapter, ctx("B", token));
 
@@ -157,16 +157,16 @@ describe("invited signup", () => {
 describe("abandoned registrations", () => {
   it("leave no user row behind", async () => {
     const { adapter } = await setup();
-    await resolveNewUser(adapter, ctx("Sam"));
-    await resolveNewUser(adapter, ctx("Sam"));
+    await resolveNewUser(adapter, ctx("Alice"));
+    await resolveNewUser(adapter, ctx("Alice"));
     expect(await userCount(adapter)).toBe(0);
     expect(await isSignupOpen(adapter)).toBe(true);
   });
 
   it("leave an invite unused", async () => {
     const { adapter } = await setup();
-    const sam = await register(adapter, "Sam");
-    const { token } = await createInvite(adapter, sam.id);
+    const alice = await register(adapter, "Alice");
+    const { token } = await createInvite(adapter, alice.id);
     await resolveNewUser(adapter, ctx("Friend", token));
     expect(await isSignupOpen(adapter, token)).toBe(true);
     expect(await userCount(adapter)).toBe(1);
@@ -210,8 +210,8 @@ describe("concurrent first registrations", () => {
 describe("existing users adding a passkey", () => {
   it("does nothing, even without a registration context", async () => {
     const { adapter } = await setup();
-    const sam = await register(adapter, "Sam");
-    await expect(completeRegistration(adapter, sam, undefined)).resolves.toBeUndefined();
+    const alice = await register(adapter, "Alice");
+    await expect(completeRegistration(adapter, alice, undefined)).resolves.toBeUndefined();
     expect(await userCount(adapter)).toBe(1);
   });
 });
@@ -219,20 +219,20 @@ describe("existing users adding a passkey", () => {
 describe("afterRegistration", () => {
   it("refuses registrations that do not create a session", async () => {
     const { adapter } = await setup();
-    const user = await resolveNewUser(adapter, ctx("Sam"));
+    const user = await resolveNewUser(adapter, ctx("Alice"));
     await expect(
-      afterRegistration({ context: { adapter }, body: {} }, user, ctx("Sam")),
+      afterRegistration({ context: { adapter }, body: {} }, user, ctx("Alice")),
     ).rejects.toMatchObject({ statusCode: 400 });
     expect(await userCount(adapter)).toBe(0);
   });
 
   it("creates the first user when a session is requested", async () => {
     const { adapter } = await setup();
-    const user = await resolveNewUser(adapter, ctx("Sam"));
+    const user = await resolveNewUser(adapter, ctx("Alice"));
     await afterRegistration(
       { context: { adapter }, body: { createSession: true } },
       user,
-      ctx("Sam"),
+      ctx("Alice"),
     );
     expect(await userCount(adapter)).toBe(1);
   });
