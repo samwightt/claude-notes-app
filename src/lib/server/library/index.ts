@@ -13,17 +13,16 @@ import {
   sum,
   type SQL,
 } from "drizzle-orm";
-import * as v from "valibot";
+import { isUuid } from "../validation";
 import type { Database } from "../db/types";
 import { DEFAULT_THEME, type Theme } from "../../theme";
 import { DEFAULT_BOARD_VIEW, type BoardView } from "../../grid/board-view";
-import { itemTags, items, tags, userSettings } from "../db/schema";
+import { itemTags, items, shortcutOverrides, tags, userSettings } from "../db/schema";
 import type { DateFilter } from "../../grid/date-filter";
 
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
 
-const uuid = v.pipe(v.string(), v.uuid());
 export const trashableKinds = ["image", "note", "link"] as const;
 export const isTrashableKind = (kind: string): kind is (typeof trashableKinds)[number] =>
   (trashableKinds as readonly string[]).includes(kind);
@@ -69,7 +68,7 @@ export function library(db: Database, userId: string) {
       .set({ updatedAt: new Date() })
       .where(and(eq(items.userId, userId), eq(items.id, id)));
   const itemExists = async (id: string) => {
-    if (!v.is(uuid, id)) return false;
+    if (!isUuid(id)) return false;
     const [row] = await db
       .select({ id: items.id })
       .from(items)
@@ -83,7 +82,7 @@ export function library(db: Database, userId: string) {
       live,
       owned: (extra?: SQL) => and(eq(items.userId, userId), extra),
       async find(id: string) {
-        if (!v.is(uuid, id)) return null;
+        if (!isUuid(id)) return null;
         const [row] = await db
           .select()
           .from(items)
@@ -204,7 +203,7 @@ export function library(db: Database, userId: string) {
         return [...newer.reverse(), current, ...older].map((row) => row.id);
       },
       async trash(id: string, now = new Date()) {
-        if (!v.is(uuid, id)) return false;
+        if (!isUuid(id)) return false;
         const rows = await db
           .update(items)
           .set({ deletedAt: now })
@@ -221,7 +220,7 @@ export function library(db: Database, userId: string) {
         return rows.length > 0;
       },
       async updateNoteBody(id: string, body: string) {
-        if (!v.is(uuid, id)) return false;
+        if (!isUuid(id)) return false;
         const rows = await db
           .update(items)
           .set({ body })
@@ -230,7 +229,7 @@ export function library(db: Database, userId: string) {
         return rows.length > 0;
       },
       async updateLinkText(id: string, text: { title: string | null; body: string | null }) {
-        if (!v.is(uuid, id)) return false;
+        if (!isUuid(id)) return false;
         const rows = await db
           .update(items)
           .set(text)
@@ -239,7 +238,7 @@ export function library(db: Database, userId: string) {
         return rows.length > 0;
       },
       async restore(id: string) {
-        if (!v.is(uuid, id)) return false;
+        if (!isUuid(id)) return false;
         const rows = await db
           .update(items)
           .set({ deletedAt: null })
@@ -319,6 +318,34 @@ export function library(db: Database, userId: string) {
           .onConflictDoUpdate({ target: userSettings.userId, set: { boardView } });
       },
     },
+    shortcuts: {
+      async list() {
+        const rows = await db
+          .select({ actionId: shortcutOverrides.actionId, keys: shortcutOverrides.keys })
+          .from(shortcutOverrides)
+          .where(eq(shortcutOverrides.userId, userId));
+        return Object.fromEntries(rows.map((row) => [row.actionId, row.keys]));
+      },
+      async set(actionId: string, keys: string[]) {
+        await db
+          .insert(shortcutOverrides)
+          .values({ userId, actionId, keys })
+          .onConflictDoUpdate({
+            target: [shortcutOverrides.userId, shortcutOverrides.actionId],
+            set: { keys },
+          });
+      },
+      async reset(actionId: string) {
+        await db
+          .delete(shortcutOverrides)
+          .where(
+            and(eq(shortcutOverrides.userId, userId), eq(shortcutOverrides.actionId, actionId)),
+          );
+      },
+      async resetAll() {
+        await db.delete(shortcutOverrides).where(eq(shortcutOverrides.userId, userId));
+      },
+    },
     tags: {
       owned: (extra?: SQL) => and(eq(tags.userId, userId), extra),
       list: () => db.select().from(tags).where(eq(tags.userId, userId)).orderBy(tags.name),
@@ -330,7 +357,7 @@ export function library(db: Database, userId: string) {
         return row;
       },
       async forItem(itemId: string) {
-        if (!v.is(uuid, itemId)) return [];
+        if (!isUuid(itemId)) return [];
         return db
           .select({ id: tags.id, name: tags.name })
           .from(itemTags)
@@ -359,7 +386,7 @@ export function library(db: Database, userId: string) {
         return { id: tag.id, name: tag.name };
       },
       async removeFromItem(itemId: string, tagId: string) {
-        if (!v.is(uuid, tagId) || !(await itemExists(itemId))) return false;
+        if (!isUuid(tagId) || !(await itemExists(itemId))) return false;
         const owned = db
           .select({ id: tags.id })
           .from(tags)
