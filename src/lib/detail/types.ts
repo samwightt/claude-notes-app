@@ -4,6 +4,7 @@ import type { HistoryEvent } from "../item-events";
 export type DetailItem = {
   id: string;
   title: string | null;
+  description: string | null;
   originalName: string | null;
   mimeType: string | null;
   sizeBytes: number | null;

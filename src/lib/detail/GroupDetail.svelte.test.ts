@@ -32,6 +32,7 @@ vi.mock("./group-edit.js", async (importOriginal) => ({
 const item = (id: string): DetailItem => ({
   id,
   title: null,
+  description: null,
   originalName: `${id}.png`,
   mimeType: "image/png",
   sizeBytes: 1024,
