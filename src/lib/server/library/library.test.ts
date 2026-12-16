@@ -118,6 +118,17 @@ describe("library settings", () => {
     expect(await bob.settings.getTheme()).toBe("device");
   });
 
+  it("defaults to comfortable density and stores it per user without touching the theme", async () => {
+    const { alice, bob } = await setup();
+    expect(await alice.settings.getDensity()).toBe("comfortable");
+    await alice.settings.setTheme("dark");
+    await alice.settings.setDensity("large");
+    await alice.settings.setDensity("compact");
+    expect(await alice.settings.getDensity()).toBe("compact");
+    expect(await alice.settings.getTheme()).toBe("dark");
+    expect(await bob.settings.getDensity()).toBe("comfortable");
+  });
+
   it("does not let one user change another's settings", async () => {
     const { alice, bob } = await setup();
     await alice.settings.setTheme("dark");

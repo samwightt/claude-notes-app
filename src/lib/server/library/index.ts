@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm";
 import { isUuid } from "../validation";
 import type { Executor } from "../db/types";
+import { DEFAULT_DENSITY, type Density } from "../../density";
 import { DEFAULT_THEME, type Theme } from "../../theme";
 import { itemEvents, itemTags, items, shortcutOverrides, tags, userSettings } from "../db/schema";
 import { USER_SOURCE, type ItemEventKind } from "../../item-events";
@@ -361,6 +362,19 @@ export function library(db: Executor, userId: string) {
           .insert(userSettings)
           .values({ userId, theme })
           .onConflictDoUpdate({ target: userSettings.userId, set: { theme } });
+      },
+      async getDensity(): Promise<Density> {
+        const [row] = await db
+          .select({ density: userSettings.density })
+          .from(userSettings)
+          .where(eq(userSettings.userId, userId));
+        return row?.density ?? DEFAULT_DENSITY;
+      },
+      async setDensity(density: Density) {
+        await db
+          .insert(userSettings)
+          .values({ userId, density })
+          .onConflictDoUpdate({ target: userSettings.userId, set: { density } });
       },
     },
     shortcuts: {

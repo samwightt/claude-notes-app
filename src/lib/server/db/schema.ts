@@ -168,6 +168,9 @@ export const userSettings = pgTable("user_settings", {
   theme: text({ enum: ["device", "light", "dark"] })
     .notNull()
     .default("device"),
+  density: text({ enum: ["compact", "comfortable", "large"] })
+    .notNull()
+    .default("comfortable"),
 });
 
 export const shortcutOverrides = pgTable(

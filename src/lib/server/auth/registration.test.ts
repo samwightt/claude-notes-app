@@ -15,6 +15,8 @@ import {
   revokeInvite,
   parseContext,
   resolveNewUser,
+  setupGateFrom,
+  setupTokenAccepted,
 } from "./registration";
 
 async function setup() {
@@ -244,6 +246,27 @@ describe("afterRegistration", () => {
     expect(await userCount(adapter)).toBe(1);
   });
 
+  it("applies the setup token from the request header to the first user", async () => {
+    const { adapter } = await setup();
+    const user = await resolveNewUser(adapter, ctx("Alice"));
+    const request = (headers: Headers) => ({
+      context: { adapter },
+      body: { createSession: true },
+      headers,
+    });
+    await expect(
+      afterRegistration(request(new Headers()), user, ctx("Alice"), "operator-setup-token"),
+    ).rejects.toMatchObject({ body: { message: "The setup token is missing or wrong." } });
+    expect(await userCount(adapter)).toBe(0);
+    await afterRegistration(
+      request(new Headers({ "x-magpie-setup-token": "operator-setup-token" })),
+      user,
+      ctx("Alice"),
+      "operator-setup-token",
+    );
+    expect(await userCount(adapter)).toBe(1);
+  });
+
   it("reads the invite from the request header, not the context", async () => {
     const { adapter } = await setup();
     await register(adapter, "Alice");
@@ -384,5 +407,67 @@ describe("invite management", () => {
     expect(await findInvite(adapter, row.id)).toMatchObject({ createdBy: owner.id });
     expect(await findInvite(adapter, "nope")).toBeNull();
     expect(await isSignupOpen(adapter, token)).toBe(true);
+  });
+});
+
+describe("setup token", () => {
+  const token = "operator-setup-token";
+  const gate = (provided?: string) => ({ expected: token, provided });
+
+  it("is accepted when none is configured, whatever is sent", () => {
+    expect(setupTokenAccepted({})).toBe(true);
+    expect(setupTokenAccepted({ provided: "anything" })).toBe(true);
+  });
+
+  it("must match exactly when configured", () => {
+    expect(setupTokenAccepted(gate(token))).toBe(true);
+    expect(setupTokenAccepted(gate())).toBe(false);
+    expect(setupTokenAccepted(gate(""))).toBe(false);
+    expect(setupTokenAccepted(gate("operator-setup-toke"))).toBe(false);
+    expect(setupTokenAccepted(gate(`${token}x`))).toBe(false);
+  });
+
+  it("is read from its header, trimmed", () => {
+    const headers = new Headers({ "x-magpie-setup-token": `  ${token} ` });
+    expect(setupGateFrom(token, headers)).toEqual({ expected: token, provided: token });
+    expect(setupGateFrom(token, new Headers())).toEqual({ expected: token, provided: undefined });
+    expect(setupGateFrom(undefined, undefined)).toEqual({
+      expected: undefined,
+      provided: undefined,
+    });
+  });
+
+  it("refuses the first account without or with a wrong token, and allows it with the token", async () => {
+    const { adapter } = await setup();
+    await expect(resolveNewUser(adapter, ctx("Sam"), undefined, gate())).rejects.toMatchObject({
+      body: { message: "The setup token is missing or wrong." },
+    });
+    await expect(
+      resolveNewUser(adapter, ctx("Sam"), undefined, gate("nope")),
+    ).rejects.toMatchObject({ body: { message: "The setup token is missing or wrong." } });
+    expect(await userCount(adapter)).toBe(0);
+
+    const user = await resolveNewUser(adapter, ctx("Sam"), undefined, gate(token));
+    await completeRegistration(adapter, user, ctx("Sam"), undefined, {}, gate(token));
+    expect(await userCount(adapter)).toBe(1);
+  });
+
+  it("is enforced again when the account is created, not only when it is resolved", async () => {
+    const { adapter } = await setup();
+    const user = await resolveNewUser(adapter, ctx("Sam"));
+    await expect(
+      completeRegistration(adapter, user, ctx("Sam"), undefined, {}, gate("nope")),
+    ).rejects.toMatchObject({ body: { message: "The setup token is missing or wrong." } });
+    expect(await userCount(adapter)).toBe(0);
+  });
+
+  it("does not apply to later accounts, which use invites", async () => {
+    const { adapter } = await setup();
+    const first = await resolveNewUser(adapter, ctx("Sam"), undefined, gate(token));
+    await completeRegistration(adapter, first, ctx("Sam"), undefined, {}, gate(token));
+    const { token: invite } = await createInvite(adapter, first.id);
+    const second = await resolveNewUser(adapter, ctx("Robin"), invite, gate());
+    await completeRegistration(adapter, second, ctx("Robin"), invite, {}, gate());
+    expect(await userCount(adapter)).toBe(2);
   });
 });
