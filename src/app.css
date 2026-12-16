@@ -56,9 +56,18 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --tile-hover-brightness: 1.08;
   --tile-min: 96px;
+  --tile-scale: 1;
   --filmstrip-size: 56px;
   --page-wide: 1800px;
   --page-narrow: 720px;
+}
+
+[data-density="compact"] {
+  --tile-scale: 0.75;
+}
+
+[data-density="large"] {
+  --tile-scale: 1.6;
 }
 
 @media (prefers-reduced-motion: reduce) {
