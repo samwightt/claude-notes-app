@@ -243,6 +243,7 @@ button[aria-busy="true"] {
   button,
   .button,
   nav a,
+  [role="menuitem"],
   select,
   textarea,
   label:has(> input:is([type="radio"], [type="checkbox"])),
