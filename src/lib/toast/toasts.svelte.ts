@@ -51,14 +51,20 @@ export class Toasts {
       ? undefined
       : this.items.find((t) => !t.action && t.kind === kind && t.message === message);
     if (existing) {
-      this.items = this.items.map((t) => (t === existing ? { ...t, count: t.count + 1 } : t));
+      this.items = [
+        ...this.items.filter((t) => t !== existing),
+        { ...existing, count: existing.count + 1 },
+      ];
       this.#schedule(existing.id, kind, options.hideAfter);
       return existing.id;
     }
     const id = this.#nextId++;
     this.items = [...this.items, { id, message, kind, count: 1, action: options.action }];
     this.#schedule(id, kind, options.hideAfter);
-    for (const old of this.items.slice(0, -MAX_VISIBLE_TOASTS)) this.dismiss(old.id);
+    while (this.items.length > MAX_VISIBLE_TOASTS) {
+      const victim = this.items.find((t) => !t.action && t.kind === "success") ?? this.items[0];
+      this.dismiss(victim.id);
+    }
     return id;
   }
 

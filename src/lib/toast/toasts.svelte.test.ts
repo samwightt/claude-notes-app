@@ -56,6 +56,7 @@ describe("toasts", () => {
   });
 
   it("does not merge different messages, kinds or action toasts", () => {
+    vi.useFakeTimers();
     const toasts = createToasts();
     const action = { label: "Undo", run: () => {} };
     toasts.success("A");
@@ -72,5 +73,39 @@ describe("toasts", () => {
     const toasts = createToasts();
     for (const m of ["1", "2", "3", "4"]) toasts.error(m);
     expect(toasts.items.map((t) => t.message)).toEqual(["2", "3", "4"]);
+  });
+
+  it("keeps errors and action toasts when capping, evicting plain successes first", () => {
+    vi.useFakeTimers();
+    const toasts = createToasts();
+    toasts.error("Broken");
+    toasts.success("Moved", { action: { label: "Undo", run: () => {} } });
+    toasts.success("One");
+    toasts.success("Two");
+    expect(toasts.items.map((t) => t.message)).toEqual(["Broken", "Moved", "Two"]);
+  });
+
+  it("moves a merged toast to the end so it is not evicted as oldest", () => {
+    vi.useFakeTimers();
+    const toasts = createToasts();
+    toasts.success("A");
+    toasts.success("B");
+    toasts.success("C");
+    toasts.success("A");
+    toasts.success("D");
+    expect(toasts.items.map((t) => t.message)).toEqual(["C", "A", "D"]);
+  });
+
+  it("merges errors without a timer and clears the timer on dismiss", () => {
+    vi.useFakeTimers();
+    const toasts = createToasts(1000);
+    const err = toasts.error("Nope");
+    toasts.error("Nope");
+    expect(toasts.items[0].count).toBe(2);
+    const ok = toasts.success("Saved");
+    toasts.dismiss(ok);
+    expect(vi.getTimerCount()).toBe(0);
+    toasts.dismiss(err);
+    expect(toasts.items).toEqual([]);
   });
 });
