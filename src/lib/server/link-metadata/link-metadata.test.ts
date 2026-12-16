@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vite-plus/test";
 import { extractMetadata, MAX_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH, MAX_URL_LENGTH } from "./index";
 
 const PAGE = "https://www.example.com/posts/hello?ref=1";
