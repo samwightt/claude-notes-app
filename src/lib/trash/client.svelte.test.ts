@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ invalidateAll: vi.fn<() => Promise<void>>() })
 vi.mock("$app/navigation", () => ({ invalidateAll: mocks.invalidateAll }));
 
 const { toasts } = await import("#lib/toast/toasts.svelte.js");
-const { setTrashed } = await import("./client.js");
+const { requestTrashed, setTrashed } = await import("./client.js");
 
 describe("setTrashed", () => {
   const fetchMock = vi.fn<typeof fetch>();
@@ -56,5 +56,21 @@ describe("setTrashed", () => {
     expect(await setTrashed("abc", true)).toBe(false);
     expect(toasts.items).toMatchObject([{ kind: "error" }]);
     expect(mocks.invalidateAll).not.toHaveBeenCalled();
+  });
+});
+
+describe("requestTrashed", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("posts to the matching route and reports success without touching toasts", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await requestTrashed("abc", false)).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith("/items/abc/restore", { method: "POST" });
+  });
+
+  it("reports false when the request fails or the network is down", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockRejectedValue(new Error("offline")));
+    expect(await requestTrashed("abc", true)).toBe(false);
   });
 });
