@@ -8,6 +8,7 @@
   import ItemHistory from "./ItemHistory.svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
+  import { useDetailBack } from "./use-detail-back.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
   import { setTrashed } from "#lib/trash/client.js";
 
@@ -20,6 +21,8 @@
   async function moveToTrash() {
     if (await setTrashed(item.id, true)) await goto(boardHref);
   }
+
+  useDetailBack(() => boardHref);
 
   useActions(() => [
     {
@@ -41,12 +44,6 @@
       keys: arrowAndVim.right,
       run: () => void goto(`/items/${data.olderId}`),
       enabled: () => data.olderId !== null,
-    },
-    {
-      id: "detail.back",
-      label: "Back to the board",
-      keys: ["Escape"],
-      run: () => void goto(boardHref),
     },
   ]);
 </script>

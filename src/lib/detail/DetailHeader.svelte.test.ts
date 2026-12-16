@@ -1,5 +1,6 @@
 import { page } from "vite-plus/test/browser";
 import { afterEach, describe, expect, it } from "vite-plus/test";
+import { createRawSnippet } from "svelte";
 import { render } from "vitest-browser-svelte";
 import { registry } from "#lib/actions/registry.js";
 import "../../app.css";
@@ -104,5 +105,42 @@ describe("DetailHeader hints", () => {
   it("has no title when nothing is registered", async () => {
     render(DetailHeader, props);
     await expect.element(page.getByRole("link", { name: "Board" })).not.toHaveAttribute("title");
+  });
+});
+
+describe("DetailHeader customisation", () => {
+  const steps = {
+    newer: { href: "/g?n=1", label: "← Previous", action: "group.previous", unavailable: "First" },
+    older: {
+      href: null,
+      label: "Next →",
+      action: "group.next",
+      unavailable: "This is the last image",
+    },
+  };
+
+  it("uses the given steps and a custom actions slot instead of Move to trash", async () => {
+    render(DetailHeader, {
+      ...props,
+      steps,
+      actions: createRawSnippet(() => ({ render: () => "<button>Edit group</button>" })),
+    });
+    await expect
+      .element(page.getByRole("link", { name: "← Previous" }))
+      .toHaveAttribute("href", "/g?n=1");
+    await expect
+      .element(page.getByRole("button", { name: "Next →" }))
+      .toHaveAttribute("title", "This is the last image");
+    await expect.element(page.getByRole("button", { name: "Edit group" })).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Move to trash" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("omits Move to trash when there is nothing to trash", async () => {
+    render(DetailHeader, { ...props, ontrash: undefined });
+    await expect
+      .element(page.getByRole("button", { name: "Move to trash" }))
+      .not.toBeInTheDocument();
   });
 });
