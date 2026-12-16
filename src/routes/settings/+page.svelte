@@ -39,6 +39,7 @@
   const sections = $derived([
     { id: "appearance", title: "Appearance" },
     { id: "passkeys", title: "Passkeys" },
+    { id: "status", title: "System status" },
     ...(data.password.enabled ? [{ id: "password", title: "Password" }] : []),
     { id: "storage", title: "Storage" },
     { id: "activity", title: "Sign-in activity" },
@@ -66,6 +67,9 @@
       canRemoveLast={data.password.enabled && data.password.hasPassword}
       refresh={() => invalidateAll()}
     />
+  </SettingsSection>
+  <SettingsSection id="status" title="System status">
+    <p class="status-link"><a href="/settings/status">Background job status</a></p>
   </SettingsSection>
   {#if data.password.enabled}
     <SettingsSection id="password" title="Password">
@@ -103,6 +107,10 @@
     display: inline-flex;
     align-items: center;
     padding: 0 var(--space-2);
+  }
+
+  .status-link {
+    margin: 0;
   }
 
   .sections {

@@ -31,6 +31,15 @@ vi.mock("../auth/purge-invites", () => ({ purgeInvites }));
 vi.mock("../auth/sign-in-activity", () => ({ purgeSignInEvents }));
 vi.mock("./purge-trash", () => ({ purgeTrash }));
 vi.mock("./sweep", () => ({ sweepMissingThumbnails, sweepMissingOcr }));
+const trackRun = vi.fn<(db: unknown, task: string, run: () => Promise<unknown>) => Promise<void>>(
+  async (_db, _task, run) => {
+    await run();
+  },
+);
+vi.mock("./runs", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./runs")>()),
+  trackRun,
+}));
 vi.mock("./queue", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./queue")>()),
   repairThumbnail,
@@ -129,13 +138,14 @@ describe("hash task", () => {
 
 describe("sweep task", () => {
   it("sweeps with the real enqueue function", async () => {
-    sweepMissingThumbnails.mockResolvedValue({});
+    sweepMissingThumbnails.mockResolvedValue({ checked: 3, enqueued: 1, failed: 0, abandoned: 0 });
     await (taskList[SWEEP_TASK] as (p: unknown, h: unknown) => Promise<void>)({}, {});
     expect(sweepMissingThumbnails).toHaveBeenCalledWith({
       db,
       storage,
       enqueue: repairThumbnail,
     });
+    expect(trackRun).toHaveBeenCalledWith(db, SWEEP_TASK, expect.any(Function));
   });
 });
 
@@ -188,13 +198,16 @@ describe("ocr sweep task", () => {
   const sweepTask = taskList[OCR_SWEEP_TASK] as (p: unknown, h: unknown) => Promise<void>;
 
   beforeEach(() => {
-    sweepMissingOcr.mockReset().mockResolvedValue({});
+    sweepMissingOcr
+      .mockReset()
+      .mockResolvedValue({ checked: 0, enqueued: 0, failed: 0, abandoned: 0 });
   });
 
   it("sweeps with the OCR repair function", async () => {
     stubConfigEnv({ OCR_URL: "http://ocr:8866" });
     await sweepTask({}, {});
     expect(sweepMissingOcr).toHaveBeenCalledWith({ db, enqueue: repairOcr });
+    expect(trackRun).toHaveBeenCalledWith(db, OCR_SWEEP_TASK, expect.any(Function));
   });
 
   it("does nothing when OCR is not configured", async () => {
@@ -212,6 +225,7 @@ describe("purge invites task", () => {
     await (taskList[PURGE_INVITES_TASK] as (p: unknown, h: unknown) => Promise<void>)({}, {});
     expect(purgeInvites).toHaveBeenCalledWith(db);
     expect(log).toHaveBeenCalledWith("Purged 2 old invites");
+    expect(trackRun).toHaveBeenCalledWith(db, PURGE_INVITES_TASK, expect.any(Function));
   });
 });
 
@@ -225,6 +239,7 @@ describe("purge sign-in events task", () => {
     );
     expect(purgeSignInEvents).toHaveBeenCalledWith(db);
     expect(log).toHaveBeenCalledWith("Purged 3 old sign-in events");
+    expect(trackRun).toHaveBeenCalledWith(db, PURGE_SIGN_IN_EVENTS_TASK, expect.any(Function));
   });
 });
 
@@ -234,6 +249,7 @@ describe("purge trash task", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     await (taskList[PURGE_TRASH_TASK] as (p: unknown, h: unknown) => Promise<void>)({}, {});
     expect(purgeTrash).toHaveBeenCalledWith({ db, storage });
+    expect(trackRun).toHaveBeenCalledWith(db, PURGE_TRASH_TASK, expect.any(Function));
   });
 });
 

@@ -1,29 +1,44 @@
 <script lang="ts">
   import type { Attachment } from "svelte/attachments";
 
-  let { id, retry }: { id: string; retry?: unknown } = $props();
-  let failed = $state(false);
+  let { id, retry, failed: knownFailed }: { id: string; retry?: unknown; failed?: boolean } = $props();
+  let missing = $state(false);
   let loaded = $state(false);
 
   $effect.pre(() => {
     void [id, retry];
-    failed = false;
+    missing = false;
     loaded = false;
   });
 
   const checkFailed: Attachment<HTMLImageElement> = (img) => {
     if (!img.complete) return;
-    if (img.naturalWidth === 0) failed = true;
+    if (img.naturalWidth === 0) missing = true;
     else loaded = true;
   };
 </script>
 
-{#if failed}
-  <span class="placeholder" data-testid="thumbnail-placeholder" aria-hidden="true">
-    <svg viewBox="0 0 24 24">
+{#if missing && knownFailed !== false}
+  <span
+    class="placeholder failed"
+    data-testid="thumbnail-placeholder"
+    role="img"
+    aria-label="Thumbnail unavailable"
+    title="Thumbnail unavailable"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M3 5h18v14H3z M6 16l4-5 3 3 2-2 3 4z" fill="currentColor" />
     </svg>
+    <span class="warning" aria-hidden="true">!</span>
   </span>
+{:else if missing}
+  <span
+    class="placeholder pending"
+    data-testid="thumbnail-pending"
+    role="img"
+    aria-label="Thumbnail processing"
+    title="Thumbnail processing"
+  ></span>
 {:else}
   <img
     src={`/items/${id}/thumbnail`}
@@ -32,7 +47,7 @@
     decoding="async"
     class:loaded
     onload={() => (loaded = true)}
-    onerror={() => (failed = true)}
+    onerror={() => (missing = true)}
     {@attach checkFailed}
   />
 {/if}
@@ -63,8 +78,48 @@
     background: var(--color-surface-raised);
   }
 
+  .placeholder {
+    position: relative;
+  }
+
+  .pending {
+    background: linear-gradient(
+      100deg,
+      var(--color-surface-raised) 30%,
+      var(--color-surface) 50%,
+      var(--color-surface-raised) 70%
+    );
+    background-size: 200% 100%;
+    animation: shimmer var(--duration-shimmer) linear infinite;
+  }
+
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+
   svg {
     width: 40%;
     opacity: 0.5;
+  }
+
+  .warning {
+    position: absolute;
+    right: var(--space-1);
+    bottom: var(--space-1);
+    display: grid;
+    width: var(--space-3);
+    height: var(--space-3);
+    place-items: center;
+    border-radius: 50%;
+    background: var(--color-warning);
+    color: var(--color-field);
+    font-size: var(--font-size-small);
+    font-weight: bold;
+    line-height: 1;
   }
 </style>

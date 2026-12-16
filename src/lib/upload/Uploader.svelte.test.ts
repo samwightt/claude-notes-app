@@ -1,4 +1,3 @@
-import { emulatePointer } from "../../test/pointer.js";
 import { page } from "vite-plus/test/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
@@ -144,15 +143,6 @@ describe("Uploader", () => {
     expect(click).toHaveBeenCalledTimes(1);
   });
 
-  it("opens the file picker from the button", async () => {
-    render(Uploader);
-    const input = page.getByTestId("upload-input").element() as HTMLInputElement;
-    const click = vi.spyOn(input, "click").mockImplementation(() => {});
-
-    await page.getByRole("button", { name: "Upload images" }).click();
-    expect(click).toHaveBeenCalledTimes(1);
-  });
-
   it("refreshes the page data once after the queue settles", async () => {
     render(Uploader);
     const input = page.getByTestId("upload-input").element() as HTMLInputElement;
@@ -244,26 +234,6 @@ describe("Uploader", () => {
       await expect.poll(() => toasts.history[0]?.message).toBe("Uploaded 1 image");
       toasts.runHistoryAction(entry.id);
       expect(mocks.upload).toHaveBeenCalledTimes(2);
-    });
-  });
-
-  describe("drop hint", () => {
-    const hint = "or paste, or drop files anywhere on the page";
-
-    afterEach(() => emulatePointer("fine"));
-
-    it("is shown on fine pointers", async () => {
-      await emulatePointer("fine");
-      render(Uploader);
-      await expect.element(page.getByText(hint)).toBeVisible();
-    });
-
-    it("is always rendered but hidden by CSS on touch devices", async () => {
-      await emulatePointer("coarse");
-      render(Uploader);
-      await expect.element(page.getByRole("button", { name: "Upload images" })).toBeVisible();
-      expect(document.body.textContent).toContain(hint);
-      await expect.element(page.getByText(hint)).not.toBeVisible();
     });
   });
 

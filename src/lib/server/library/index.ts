@@ -16,16 +16,24 @@ import {
 import * as v from "valibot";
 import type { Database } from "../db/types";
 import { DEFAULT_THEME, type Theme } from "../../theme";
-import { items, tags, userSettings } from "../db/schema";
+import { itemTags, items, tags, userSettings } from "../db/schema";
 import type { DateFilter } from "../../grid/date-filter";
 
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
 
 const uuid = v.pipe(v.string(), v.uuid());
-const boardKinds = inArray(items.kind, ["image", "note", "link"]);
-const detailKinds = inArray(items.kind, ["image", "note", "link"]);
-const trashKinds = inArray(items.kind, ["image", "note", "link"]);
+export const trashableKinds = ["image", "note", "link"] as const;
+export const isTrashableKind = (kind: string): kind is (typeof trashableKinds)[number] =>
+  (trashableKinds as readonly string[]).includes(kind);
+
+export const boardItemKinds = ["image", "note", "link"] as const;
+export const isBoardKind = (kind: string): kind is (typeof boardItemKinds)[number] =>
+  (boardItemKinds as readonly string[]).includes(kind);
+
+const boardKinds = inArray(items.kind, boardItemKinds);
+const detailKinds = boardKinds;
+const trashKinds = inArray(items.kind, trashableKinds);
 
 const dateColumns = {
   uploaded: items.createdAt,
@@ -54,6 +62,20 @@ function dateOrder({ field, sort }: DateFilter) {
 export function library(db: Database, userId: string) {
   if (!userId) throw new Error("A library needs a user id");
   const live = isNull(items.deletedAt);
+  const touch = (id: string) =>
+    db
+      .update(items)
+      .set({ updatedAt: new Date() })
+      .where(and(eq(items.userId, userId), eq(items.id, id)));
+  const itemExists = async (id: string) => {
+    if (!v.is(uuid, id)) return false;
+    const [row] = await db
+      .select({ id: items.id })
+      .from(items)
+      .where(and(eq(items.userId, userId), eq(items.id, id), live))
+      .limit(1);
+    return Boolean(row);
+  };
   return {
     userId,
     items: {
@@ -185,7 +207,15 @@ export function library(db: Database, userId: string) {
         const rows = await db
           .update(items)
           .set({ deletedAt: now })
-          .where(and(eq(items.userId, userId), eq(items.id, id), live, isNull(items.groupId)))
+          .where(
+            and(
+              eq(items.userId, userId),
+              eq(items.id, id),
+              trashKinds,
+              live,
+              isNull(items.groupId),
+            ),
+          )
           .returning({ id: items.id });
         return rows.length > 0;
       },
@@ -212,7 +242,9 @@ export function library(db: Database, userId: string) {
         const rows = await db
           .update(items)
           .set({ deletedAt: null })
-          .where(and(eq(items.userId, userId), eq(items.id, id), isNotNull(items.deletedAt)))
+          .where(
+            and(eq(items.userId, userId), eq(items.id, id), trashKinds, isNotNull(items.deletedAt)),
+          )
           .returning({ id: items.id });
         return rows.length > 0;
       },
@@ -225,7 +257,7 @@ export function library(db: Database, userId: string) {
       purgeTrashedBefore: (cutoff: Date) =>
         db
           .delete(items)
-          .where(and(eq(items.userId, userId), lt(items.deletedAt, cutoff)))
+          .where(and(eq(items.userId, userId), trashKinds, lt(items.deletedAt, cutoff)))
           .returning(),
       async insert(values: NewItem) {
         const [row] = await db
@@ -282,6 +314,48 @@ export function library(db: Database, userId: string) {
           .values({ ...values, userId })
           .returning();
         return row;
+      },
+      async forItem(itemId: string) {
+        if (!v.is(uuid, itemId)) return [];
+        return db
+          .select({ id: tags.id, name: tags.name })
+          .from(itemTags)
+          .innerJoin(tags, eq(tags.id, itemTags.tagId))
+          .innerJoin(items, eq(items.id, itemTags.itemId))
+          .where(
+            and(eq(items.userId, userId), eq(tags.userId, userId), eq(itemTags.itemId, itemId)),
+          )
+          .orderBy(tags.name);
+      },
+      async addToItem(itemId: string, rawName: string) {
+        const name = rawName.trim();
+        if (!name || !(await itemExists(itemId))) return null;
+        await db.insert(tags).values({ name, userId }).onConflictDoNothing();
+        const [tag] = await db
+          .select()
+          .from(tags)
+          .where(and(eq(tags.userId, userId), sql`lower(${tags.name}) = lower(${name})`))
+          .limit(1);
+        const linked = await db
+          .insert(itemTags)
+          .values({ itemId, tagId: tag.id })
+          .onConflictDoNothing()
+          .returning();
+        if (linked.length) await touch(itemId);
+        return { id: tag.id, name: tag.name };
+      },
+      async removeFromItem(itemId: string, tagId: string) {
+        if (!v.is(uuid, tagId) || !(await itemExists(itemId))) return false;
+        const owned = db
+          .select({ id: tags.id })
+          .from(tags)
+          .where(and(eq(tags.userId, userId), eq(tags.id, tagId)));
+        const removed = await db
+          .delete(itemTags)
+          .where(and(eq(itemTags.itemId, itemId), inArray(itemTags.tagId, owned)))
+          .returning();
+        if (removed.length) await touch(itemId);
+        return removed.length > 0;
       },
     },
   };
