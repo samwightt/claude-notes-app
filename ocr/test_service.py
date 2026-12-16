@@ -83,7 +83,7 @@ def test_flatten_blends_partial_alpha():
 
 def test_rejects_malformed_content_length():
     c, engine = client()
-    for bad in ["abc", "-5", "1.5", ""]:
+    for bad in ["abc", "-5", "1.5", "", "9" * 5000]:
         res = c.post("/ocr", content=b"x", headers={"content-length": bad})
         assert res.status_code == 400, bad
     assert engine.seen == []

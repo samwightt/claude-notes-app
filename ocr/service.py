@@ -43,7 +43,7 @@ def create_app(engine, max_bytes: int = MAX_BYTES) -> FastAPI:
     async def ocr(request: Request):
         declared = request.headers.get("content-length")
         if declared is not None:
-            if not declared.isascii() or not declared.isdigit():
+            if not declared.isascii() or not declared.isdigit() or len(declared) > 15:
                 raise HTTPException(400, "invalid content-length")
             if int(declared) > max_bytes:
                 raise HTTPException(413, "image too large")

@@ -24,7 +24,7 @@ RUN pip install -r requirements.txt
 
 COPY service.py server.py warmup.png entrypoint.sh ./
 
-RUN useradd --system --no-create-home --uid 10001 ocr \
+RUN useradd --system --create-home --uid 10001 ocr \
     && mkdir -p /models \
     && chown ocr:ocr /models
 USER ocr
