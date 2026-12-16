@@ -111,7 +111,7 @@ export async function saveImageUpload({
       fileLastModified,
       ...metadata,
     });
-    await owned.events.record(row.id, { kind: "uploaded", source: USER_SOURCE }).catch(() => {});
+    await owned.events.record(row.id, { kind: "uploaded", source: USER_SOURCE });
     const exactDuplicates = await findExactDuplicates(db, contentSha256, {
       excludeId: row.id,
       scope: owned.items.owned(owned.items.live),

@@ -21,6 +21,7 @@ import type { DateFilter } from "../../grid/date-filter";
 
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewEvent = { kind: ItemEventKind; source: string; message?: string | null };
+type Runner = { execute(query: SQL): Promise<{ rows: unknown[] }> };
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
 
 const uuid = v.pipe(v.string(), v.uuid());
@@ -237,18 +238,16 @@ export function library(db: Executor, userId: string) {
       },
     },
     events: {
-      async record(itemId: string, event: NewEvent, at?: Date) {
+      async record(itemId: string, event: NewEvent, at: Date = new Date()) {
         if (!v.is(uuid, itemId)) return false;
-        const [item] = await db
-          .select({ id: items.id })
-          .from(items)
-          .where(and(eq(items.userId, userId), eq(items.id, itemId)))
-          .limit(1);
-        if (!item) return false;
-        await db
-          .insert(itemEvents)
-          .values({ message: null, ...event, createdAt: at, userId, itemId });
-        return true;
+        const result = await (db as unknown as Runner).execute(sql`
+          insert into "item_events" ("userId", "itemId", "kind", "source", "message", "createdAt")
+          select ${userId}, "id", ${event.kind}, ${event.source}, ${event.message ?? null}, ${at.toISOString()}::timestamptz
+          from "items"
+          where "id" = ${itemId} and "userId" = ${userId}
+          returning "id"
+        `);
+        return result.rows.length > 0;
       },
       list(itemId: string) {
         if (!v.is(uuid, itemId)) return Promise.resolve([]);
