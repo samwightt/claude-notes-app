@@ -1,0 +1,37 @@
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+const generateThumbnail = vi.fn<(...args: unknown[]) => Promise<boolean>>();
+const storage = { name: "storage" };
+const db = { name: "db" };
+
+vi.mock("../db", () => ({ db }));
+vi.mock("../storage", () => ({ getStorage: () => storage }));
+vi.mock("./thumbnail", () => ({ generateThumbnail }));
+
+const { taskList } = await import("./tasks");
+const { THUMBNAIL_TASK } = await import("./queue");
+const task = taskList[THUMBNAIL_TASK] as (payload: unknown, helpers: unknown) => Promise<void>;
+
+describe("thumbnail task", () => {
+  beforeEach(() => {
+    generateThumbnail.mockReset().mockResolvedValue(true);
+  });
+
+  it("generates the thumbnail for the payload's item", async () => {
+    await task({ itemId: "abc" }, {});
+    expect(generateThumbnail).toHaveBeenCalledWith("abc", { db, storage });
+  });
+
+  it("drops malformed payloads instead of retrying them", async () => {
+    await task({ nope: 1 }, {});
+    await task(null, {});
+    expect(generateThumbnail).not.toHaveBeenCalled();
+  });
+
+  it("lets failures through so the job is retried", async () => {
+    generateThumbnail.mockImplementation(async () => {
+      throw new Error("boom");
+    });
+    await expect(task({ itemId: "abc" }, {})).rejects.toThrow("boom");
+  });
+});
