@@ -18,9 +18,9 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("$app/navigation", () => ({
   goto: mocks.goto,
-  beforeNavigate: vi.fn(),
-  afterNavigate: vi.fn(),
-  invalidateAll: vi.fn(),
+  beforeNavigate: vi.fn<() => void>(),
+  afterNavigate: vi.fn<() => void>(),
+  invalidateAll: vi.fn<() => void>(),
 }));
 vi.mock("#lib/trash/client.js", () => ({ setTrashed: mocks.setTrashed }));
 
