@@ -13,15 +13,4 @@ describe("NameForm", () => {
     });
     await expect.element(page.getByRole("textbox", { name: "Name" })).toHaveClass("block-input");
   });
-
-  it("gives its buttons the shared touch target style", async () => {
-    render(NameForm, {
-      label: "Name",
-      submitLabel: "Save",
-      onsubmit: vi.fn<(name: string) => void>(),
-      oncancel: vi.fn<() => void>(),
-    });
-    await expect.element(page.getByRole("button", { name: "Save" })).toHaveClass("touch");
-    await expect.element(page.getByRole("button", { name: "Cancel" })).toHaveClass("touch");
-  });
 });

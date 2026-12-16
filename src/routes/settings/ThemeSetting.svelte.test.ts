@@ -4,6 +4,8 @@ import { render } from "vitest-browser-svelte";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
 import AppHeader from "#lib/layout/AppHeader.svelte";
 import ThemeSetting from "./ThemeSetting.svelte";
+import "../../app.css";
+import { emulatePointer, touchTarget } from "../../test/pointer";
 
 const data = (theme: string) =>
   ({
@@ -26,7 +28,10 @@ describe("ThemeSetting", () => {
     submissions.length = 0;
     window.addEventListener("submit", intercept, true);
   });
-  afterEach(() => window.removeEventListener("submit", intercept, true));
+  afterEach(() => {
+    window.removeEventListener("submit", intercept, true);
+    return emulatePointer("fine");
+  });
 
   it("shows the three options with the saved one selected", async () => {
     render(ThemeSetting, { data: data("light"), apply: vi.fn<(theme: string) => void>() });
@@ -65,5 +70,17 @@ describe("ThemeSetting", () => {
     render(AppHeader, { signedIn: true });
     render(ThemeSetting, { data: data("device") });
     expect(registry.collisions()).toEqual([]);
+  });
+
+  it("sizes theme options and header links for touch with a coarse pointer", async () => {
+    await emulatePointer("coarse");
+    render(AppHeader, { signedIn: true });
+    render(ThemeSetting, { data: data("dark"), apply: vi.fn<(theme: string) => void>() });
+    const option = page.getByLabelText("Light").element().closest("label")!;
+    const link = page.getByRole("link", { name: "Settings" }).element();
+    expect(option.getBoundingClientRect().height).toBeGreaterThanOrEqual(touchTarget());
+    expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(touchTarget());
+    await emulatePointer("fine");
+    expect(link.getBoundingClientRect().height).toBeLessThan(touchTarget());
   });
 });

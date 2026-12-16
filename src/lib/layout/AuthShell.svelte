@@ -108,12 +108,5 @@
   .body :global(button) {
     display: block;
     width: 100%;
-    min-height: var(--touch-target);
-  }
-
-  @media (min-width: 481px) {
-    .body :global(button) {
-      min-height: 0;
-    }
   }
 </style>

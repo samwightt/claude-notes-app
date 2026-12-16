@@ -127,10 +127,4 @@ describe("PasswordSettings with a password", () => {
       .element(page.getByText("This is your only way to sign in", { exact: false }))
       .toBeVisible();
   });
-
-  it("uses the shared touch target and block input styles", async () => {
-    setup();
-    await expect.element(page.getByRole("button", { name: "Set password" })).toHaveClass("touch");
-    await expect.element(page.getByLabelText("Username")).toHaveClass("block-input");
-  });
 });

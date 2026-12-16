@@ -1,8 +1,10 @@
 import { page } from "vite-plus/test/browser";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
 import { render } from "vitest-browser-svelte";
 import TrashList from "./TrashList.svelte";
+import "../../app.css";
+import { emulatePointer, touchTarget } from "../../test/pointer";
 
 const mocks = vi.hoisted(() => ({
   setTrashed: vi.fn<(id: string, trashed: boolean) => Promise<boolean>>(),
@@ -10,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./client.js", () => ({ setTrashed: mocks.setTrashed }));
 
 describe("TrashList", () => {
+  afterEach(() => emulatePointer("fine"));
   beforeEach(() => mocks.setTrashed.mockReset().mockResolvedValue(true));
 
   it("says when the trash is empty", async () => {
@@ -34,5 +37,15 @@ describe("TrashList", () => {
     render(TrashList, { images: [{ id: "a", name: "a.png", daysLeft: 3 }] });
     handleKeydown(registry, new KeyboardEvent("keydown", { key: "r", cancelable: true }));
     expect(mocks.setTrashed).toHaveBeenCalledWith("a", false);
+  });
+
+  it("sizes its buttons for touch only with a coarse pointer", async () => {
+    render(TrashList, { images: [{ id: "a", name: "a.png", daysLeft: 12 }] });
+    const button = page.getByRole("button", { name: "Restore a.png" }).element();
+    await emulatePointer("fine");
+    expect(button.getBoundingClientRect().height).toBeLessThan(touchTarget());
+    await emulatePointer("coarse");
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(touchTarget());
+    await emulatePointer("fine");
   });
 });
