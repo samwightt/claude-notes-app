@@ -398,6 +398,10 @@ export function library(db: Executor, userId: string) {
           .orderBy(asc(itemEvents.createdAt), asc(itemEvents.id));
       },
     },
+    async itemCount() {
+      const [row] = await db.select({ total: count() }).from(items).where(eq(items.userId, userId));
+      return row?.total ?? 0;
+    },
     async usage() {
       const [row] = await db
         .select({
@@ -562,6 +566,18 @@ export function library(db: Executor, userId: string) {
             and(eq(items.userId, userId), eq(tags.userId, userId), eq(itemTags.itemId, itemId)),
           )
           .orderBy(tags.name);
+      },
+      async count() {
+        const [row] = await db.select({ total: count() }).from(tags).where(eq(tags.userId, userId));
+        return row?.total ?? 0;
+      },
+      async hasName(rawName: string) {
+        const [row] = await db
+          .select({ id: tags.id })
+          .from(tags)
+          .where(and(eq(tags.userId, userId), sql`lower(${tags.name}) = lower(${rawName.trim()})`))
+          .limit(1);
+        return row !== undefined;
       },
       async addToItem(itemId: string, rawName: string) {
         const name = rawName.trim();

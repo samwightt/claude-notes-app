@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { stubConfigEnv } from "../lib/server/test-env";
 import { createTestUser } from "../lib/server/db/test-helpers";
 import { library } from "../lib/server/library";
 
@@ -33,6 +34,8 @@ const linksOf = async (userId: string) =>
 
 describe("/?/addLink", () => {
   beforeEach(() => {
+    vi.unstubAllEnvs();
+    stubConfigEnv();
     enqueueFetchLink.mockReset().mockResolvedValue();
   });
 
@@ -47,6 +50,16 @@ describe("/?/addLink", () => {
       fetchStatus: "pending",
     });
     expect(enqueueFetchLink).toHaveBeenCalledExactlyOnceWith(link.id, "alice");
+  });
+
+  it("answers 413 and saves nothing once the user's library is full", async () => {
+    stubConfigEnv({ MAX_ITEMS_PER_USER: "1" });
+    await post("https://one.example");
+    enqueueFetchLink.mockClear();
+    const result = await post("https://two.example");
+    expect(result).toMatchObject({ status: 413 });
+    expect((await linksOf("alice")).length).toBe(1);
+    expect(enqueueFetchLink).not.toHaveBeenCalled();
   });
 
   it("never stores credentials from the URL", async () => {
