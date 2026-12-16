@@ -88,6 +88,14 @@ describe("generateThumbnail", () => {
     expect(saved.thumbnailErrorAt).toBeInstanceOf(Date);
   });
 
+  it("records only a thumbnail size when there is no display copy", async () => {
+    const { db, storage, item, userId } = await setup();
+    await generateThumbnail(item.id, userId, { db, storage });
+    const [saved] = await db.select().from(items).where(eq(items.id, item.id));
+    expect(saved.displaySizeBytes).toBeNull();
+    expect(saved.thumbnailSizeBytes).toBeGreaterThan(0);
+  });
+
   it("resets the repair counter once the thumbnail exists", async () => {
     const { db, storage, item, userId } = await setup();
     await db.update(items).set({ thumbnailRepairs: 2 }).where(eq(items.id, item.id));
@@ -193,6 +201,16 @@ describe("HEIC items", () => {
     const kept = await storage.get("originals/h");
     expect(kept?.contentType).toBe("image/heic");
     expect(await bytes(new Response(kept!.body))).toEqual(original);
+  });
+
+  it("records the size of the display copy and the thumbnail", async () => {
+    const { db, storage, item, userId } = await heicSetup();
+    await generateThumbnail(item.id, userId, { db, storage });
+    const [saved] = await db.select().from(items).where(eq(items.id, item.id));
+    const size = async (key: string) =>
+      (await bytes(new Response((await storage.get(key))!.body))).byteLength;
+    expect(saved.displaySizeBytes).toBe(await size(displayKey("originals/h")));
+    expect(saved.thumbnailSizeBytes).toBe(await size(thumbnailKey("originals/h")));
   });
 
   it("serves the display copy as webp and the original as HEIC", async () => {

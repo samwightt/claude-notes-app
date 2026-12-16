@@ -47,6 +47,8 @@ export const items = pgTable(
     originalName: text(),
     mimeType: text(),
     sizeBytes: bigint({ mode: "number" }),
+    displaySizeBytes: bigint({ mode: "number" }),
+    thumbnailSizeBytes: bigint({ mode: "number" }),
     fileLastModified: timestamp({ withTimezone: true }),
     thumbnailError: text(),
     thumbnailErrorAt: timestamp({ withTimezone: true }),

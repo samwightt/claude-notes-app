@@ -44,6 +44,7 @@ export const load: PageServerLoad = async ({ locals, request }) => {
     themeForm: await superValidate({ theme: await locals.getTheme() }, valibot(themeSchema)),
     passkeys,
     activity: await listSignInActivity(db, user.id),
+    usage: await library(db, user.id).usage(),
   };
 };
 

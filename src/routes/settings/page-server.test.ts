@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { setupAuth } from "../../lib/server/auth/test-helpers";
 import { stubConfigEnv } from "../../lib/server/test-env";
 import { createTestDb } from "../../lib/server/db/test-helpers";
-import { user } from "../../lib/server/db/schema";
+import { items, user } from "../../lib/server/db/schema";
 import { library } from "../../lib/server/library";
 
 const getTheme = () => library(testDb as never, "u").settings.getTheme();
@@ -102,5 +102,34 @@ describe("settings page server", () => {
       username: null,
       hasPassword: false,
     });
+  });
+});
+
+describe("settings load usage", () => {
+  beforeEach(() => stubConfigEnv());
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("returns the signed-in user's storage usage only", async () => {
+    await testDb.insert(user).values({ id: "other", name: "O", email: "o@example.com" });
+    await testDb.insert(items).values([
+      {
+        userId: "u",
+        kind: "image",
+        storageKey: "k/1",
+        mimeType: "image/png",
+        sizeBytes: 100,
+        thumbnailSizeBytes: 10,
+      },
+      {
+        userId: "other",
+        kind: "image",
+        storageKey: "k/2",
+        mimeType: "image/png",
+        sizeBytes: 9000,
+        thumbnailSizeBytes: 900,
+      },
+    ]);
+    const data = (await loadFor("u")) as unknown as { usage: { totalBytes: number } };
+    expect(data.usage.totalBytes).toBe(110);
   });
 });
