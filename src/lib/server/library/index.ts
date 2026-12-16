@@ -26,6 +26,24 @@ export function library(db: Database, userId: string) {
       },
       list: () =>
         db.select().from(items).where(eq(items.userId, userId)).orderBy(desc(items.createdAt)),
+      listLinks: () =>
+        db
+          .select()
+          .from(items)
+          .where(and(eq(items.userId, userId), eq(items.kind, "link")))
+          .orderBy(desc(items.createdAt), desc(items.id)),
+      findLinksByUrl: (normalizedUrl: string) =>
+        db
+          .select()
+          .from(items)
+          .where(
+            and(
+              eq(items.userId, userId),
+              eq(items.kind, "link"),
+              eq(items.normalizedUrl, normalizedUrl),
+            ),
+          )
+          .orderBy(desc(items.createdAt), desc(items.id)),
       async countImages() {
         const [row] = await db
           .select({ total: count() })

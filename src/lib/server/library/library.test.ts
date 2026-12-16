@@ -178,4 +178,24 @@ describe("library image neighbours with equal timestamps", () => {
       });
     }
   });
+
+  it("lists and finds links only for their owner", async () => {
+    const { alice, bob } = await setup();
+    const link = (url: string) => ({
+      kind: "link" as const,
+      url,
+      normalizedUrl: url,
+      fetchStatus: "pending" as const,
+    });
+    const mine = await alice.items.insert(link("https://example.com/a"));
+    await alice.items.insert(link("https://example.com/b"));
+    await alice.items.insert({ kind: "note" });
+    await bob.items.insert(link("https://example.com/a"));
+    expect(await alice.items.listLinks()).toHaveLength(2);
+    expect(await alice.items.findLinksByUrl("https://example.com/a")).toMatchObject([
+      { id: mine.id },
+    ]);
+    expect(await bob.items.listLinks()).toHaveLength(1);
+    expect(await bob.items.findLinksByUrl("https://example.com/b")).toEqual([]);
+  });
 });

@@ -1,0 +1,463 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "16af5ce3-9402-40e4-945a-25c9cc8e5863",
+  "prevIds": [
+    "b4499d0a-6fb2-41da-b195-7d0507b55494",
+    "5142ea9c-325a-43f3-b2cf-79620f505712"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "link_fetch_status"
+      ],
+      "writes": [
+        "s|enum|public.link_fetch_status",
+        "n|enum|public.link_fetch_status",
+        "e|enum|public.link_fetch_status",
+        "n|type|public.link_fetch_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "item_kind"
+      ],
+      "writes": [
+        "s|enum|public.item_kind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "url"
+      ],
+      "writes": [
+        "s|col|public.items.url",
+        "n|col|public.items.url",
+        "e|col|public.items.url"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "normalizedUrl"
+      ],
+      "writes": [
+        "s|col|public.items.normalizedUrl",
+        "n|col|public.items.normalizedUrl",
+        "e|col|public.items.normalizedUrl"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "siteName"
+      ],
+      "writes": [
+        "s|col|public.items.siteName",
+        "n|col|public.items.siteName",
+        "e|col|public.items.siteName"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "faviconKey"
+      ],
+      "writes": [
+        "s|col|public.items.faviconKey",
+        "n|col|public.items.faviconKey",
+        "e|col|public.items.faviconKey"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "imageKey"
+      ],
+      "writes": [
+        "s|col|public.items.imageKey",
+        "n|col|public.items.imageKey",
+        "e|col|public.items.imageKey"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "fetchStatus"
+      ],
+      "writes": [
+        "s|col|public.items.fetchStatus",
+        "n|col|public.items.fetchStatus",
+        "e|col|public.items.fetchStatus"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|enum|public.link_fetch_status"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "fetchError"
+      ],
+      "writes": [
+        "s|col|public.items.fetchError",
+        "n|col|public.items.fetchError",
+        "e|col|public.items.fetchError"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "fetchedAt"
+      ],
+      "writes": [
+        "s|col|public.items.fetchedAt",
+        "n|col|public.items.fetchedAt",
+        "e|col|public.items.fetchedAt"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "items",
+        "items_user_id_normalized_url_idx"
+      ],
+      "writes": [
+        "s|idx|public.items_user_id_normalized_url_idx",
+        "n|idx|public.items_user_id_normalized_url_idx",
+        "e|idx|public.items_user_id_normalized_url_idx",
+        "n|rel|public.items_user_id_normalized_url_idx"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.userId",
+        "n|col|public.items.normalizedUrl"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "items"
+      ],
+      "writes": [
+        "s|ck|public.items.items_link_has_url",
+        "n|ck|public.items.items_link_has_url",
+        "e|ck|public.items.items_link_has_url",
+        "n|con|public.items.items_link_has_url"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.kind",
+        "n|col|public.items.url",
+        "n|col|public.items.normalizedUrl",
+        "n|col|public.items.fetchStatus"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "items"
+      ],
+      "writes": [
+        "s|ck|public.items.items_link_columns_only_on_links",
+        "n|ck|public.items.items_link_columns_only_on_links",
+        "e|ck|public.items.items_link_columns_only_on_links",
+        "n|con|public.items.items_link_columns_only_on_links"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.kind",
+        "n|col|public.items.url",
+        "n|col|public.items.normalizedUrl",
+        "n|col|public.items.siteName",
+        "n|col|public.items.faviconKey",
+        "n|col|public.items.imageKey",
+        "n|col|public.items.fetchStatus",
+        "n|col|public.items.fetchError",
+        "n|col|public.items.fetchedAt"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "link_fetch_status",
+        "values": [
+          "pending",
+          "ready",
+          "failed"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "normalizedUrl",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "siteName",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "faviconKey",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "imageKey",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "fetchStatus",
+        "type": "link_fetch_status",
+        "typeSchema": "public",
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "fetchError",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "fetchedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_user_id_normalized_url_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "userId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "normalizedUrl",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_link_has_url",
+        "value": "\"kind\" <> 'link' or (coalesce(\"url\" ~* '^https?://[^[:space:]]+$', false) and coalesce(\"normalizedUrl\" ~* '^https?://[^[:space:]]+$', false) and \"fetchStatus\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_link_columns_only_on_links",
+        "value": "\"kind\" = 'link' or (\"url\" is null and \"normalizedUrl\" is null and \"siteName\" is null and \"faviconKey\" is null and \"imageKey\" is null and \"fetchStatus\" is null and \"fetchError\" is null and \"fetchedAt\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"item_kind\"]",
+      "set": {
+        "values": [
+          "note",
+          "image",
+          "set",
+          "link"
+        ]
+      }
+    }
+  ]
+}

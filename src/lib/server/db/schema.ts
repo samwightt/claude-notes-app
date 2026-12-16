@@ -16,9 +16,13 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema";
 
-export const itemKinds = ["note", "image", "set"] as const;
+export const itemKinds = ["note", "image", "set", "link"] as const;
 export type ItemKind = (typeof itemKinds)[number];
 export const itemKind = pgEnum("item_kind", itemKinds);
+
+export const linkFetchStatuses = ["pending", "ready", "failed"] as const;
+export type LinkFetchStatus = (typeof linkFetchStatuses)[number];
+export const linkFetchStatus = pgEnum("link_fetch_status", linkFetchStatuses);
 
 export const items = pgTable(
   "items",
@@ -45,6 +49,14 @@ export const items = pgTable(
     position: integer(),
     contentSha256: text(),
     perceptualHash: text(),
+    url: text(),
+    normalizedUrl: text(),
+    siteName: text(),
+    faviconKey: text(),
+    imageKey: text(),
+    fetchStatus: linkFetchStatus(),
+    fetchError: text(),
+    fetchedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -56,6 +68,15 @@ export const items = pgTable(
       "items_image_has_file",
       sql`${t.kind} <> 'image' or (${t.storageKey} is not null and ${t.mimeType} is not null)`,
     ),
+    check(
+      "items_link_has_url",
+      sql`${t.kind} <> 'link' or (coalesce(${t.url} ~* '^https?://[^[:space:]]+$', false) and coalesce(${t.normalizedUrl} ~* '^https?://[^[:space:]]+$', false) and ${t.fetchStatus} is not null)`,
+    ),
+    check(
+      "items_link_columns_only_on_links",
+      sql`${t.kind} = 'link' or (${t.url} is null and ${t.normalizedUrl} is null and ${t.siteName} is null and ${t.faviconKey} is null and ${t.imageKey} is null and ${t.fetchStatus} is null and ${t.fetchError} is null and ${t.fetchedAt} is null)`,
+    ),
+    index("items_user_id_normalized_url_idx").on(t.userId, t.normalizedUrl),
     index("items_content_sha256_idx").on(t.contentSha256),
     index("items_user_id_created_at_idx").on(t.userId, t.createdAt),
   ],
