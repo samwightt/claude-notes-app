@@ -116,6 +116,14 @@ describe("NoteDetail", () => {
     expect(mocks.goto).toHaveBeenLastCalledWith("/items/n2");
   });
 
+  it("places the tags right after the body instead of at the bottom of a tall panel", async () => {
+    render(NoteDetail, { ...tagProps, note, boardPage: 1, newerId: null, olderId: null });
+    const body = page.getByRole("button", { name: "Edit note" }).element();
+    const tags = page.getByRole("heading", { name: "Tags" }).element();
+    const gap = tags.getBoundingClientRect().top - body.getBoundingClientRect().bottom;
+    expect(gap).toBeLessThan(48);
+  });
+
   it("shows the body as a bordered field aligned with the date line", async () => {
     render(NoteDetail, { ...tagProps, note, boardPage: 1, newerId: null, olderId: null });
     const reader = page.getByRole("button", { name: "Edit note" }).element();
