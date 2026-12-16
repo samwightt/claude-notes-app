@@ -4,11 +4,10 @@ import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
 import { library } from "../../../lib/server/library";
 import { NOTE_MAX_LENGTH } from "../../../lib/notes/excerpt";
+import { noteBody } from "../../../lib/notes/schema";
 import type { RequestHandler } from "./$types";
 
-const payload = v.object({
-  body: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(NOTE_MAX_LENGTH)),
-});
+const payload = v.object({ body: noteBody });
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   const user = requireUser(locals.user, "Sign in to create notes.");

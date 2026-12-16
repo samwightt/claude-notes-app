@@ -12,11 +12,14 @@
 
 :root {
   --font-sans: "Lucida Grande", "Segoe UI", Tahoma, sans-serif;
+  --font-size-small: 10px;
   --font-size: 11px;
+  --font-size-title: 12px;
   --font-size-large: 16px;
 
   --color-page: light-dark(#c6cad0, #2b2d31);
   --color-surface: light-dark(#eceef0, #383b40);
+  --color-field: light-dark(#ffffff, #1f2124);
   --color-surface-raised: light-dark(#f7f8f9, #44484e);
   --color-border: light-dark(#878c94, #0f1012);
   --color-control-border: light-dark(#62676e, #94989f);
@@ -61,6 +64,9 @@
 
 @media (pointer: coarse) {
   :root {
+    --font-size-small: 11px;
+    --font-size: 13px;
+    --font-size-title: 14px;
     --tile-min: 120px;
   }
 }
@@ -86,7 +92,7 @@ a {
 input:where(:not([type="radio"], [type="checkbox"], [type="file"])),
 textarea,
 select {
-  background: var(--color-page);
+  background: var(--color-field);
   color: var(--color-text);
   border: 1px solid var(--color-control-border);
   border-radius: var(--radius);

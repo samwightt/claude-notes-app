@@ -107,7 +107,7 @@
 
   span {
     color: var(--color-text-muted);
-    font-size: 10px;
+    font-size: var(--font-size-small);
     text-transform: uppercase;
   }
 
@@ -127,7 +127,7 @@
     }
 
     textarea {
-      font-size: 16px;
+      font-size: var(--font-size-large);
     }
   }
 </style>

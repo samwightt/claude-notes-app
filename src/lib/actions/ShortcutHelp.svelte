@@ -141,6 +141,6 @@
     border-radius: var(--radius);
     background: var(--color-page);
     font-family: inherit;
-    font-size: 11px;
+    font-size: var(--font-size);
   }
 </style>

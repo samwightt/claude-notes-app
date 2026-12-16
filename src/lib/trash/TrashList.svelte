@@ -116,14 +116,14 @@
   .excerpt {
     display: block;
     overflow: hidden;
-    font-size: 10px;
+    font-size: var(--font-size-small);
     line-height: 1.35;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 
   .left {
-    font-size: 10px;
+    font-size: var(--font-size-small);
   }
 
   button {

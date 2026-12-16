@@ -76,6 +76,23 @@ describe("/?/addLink", () => {
     expect(enqueueFetchLink).not.toHaveBeenCalled();
   });
 
+  it("puts a pending link on the board as a link item", async () => {
+    await post("https://www.pending.example/read");
+    const data = (await load({
+      locals: { user: { id: "alice" } },
+      url: new URL("http://localhost/"),
+    } as never)) as { counts: { links: number }; items: Array<Record<string, unknown>> };
+    expect(data.counts.links).toBeGreaterThan(0);
+    expect(data.items.find((i) => i.url === "https://www.pending.example/read")).toMatchObject({
+      kind: "link",
+      host: "pending.example",
+      status: "pending",
+      title: "www.pending.example",
+      hasImage: false,
+      hasFavicon: false,
+    });
+  });
+
   it("scopes links to their owner on the board", async () => {
     await post("https://alice-only.example/");
     const board = async (userId: string) =>
@@ -83,10 +100,10 @@ describe("/?/addLink", () => {
         locals: { user: { id: userId } },
         url: new URL("http://localhost/"),
       } as never)) as {
-        links: Array<{ url: string; title: string; status: string }>;
+        items: Array<{ kind: string; url?: string; status?: string; host?: string }>;
       };
-    expect((await board("alice")).links.map((l) => l.url)).toContain("https://alice-only.example/");
-    expect((await board("bob")).links.map((l) => l.url)).not.toContain(
+    expect((await board("alice")).items.map((l) => l.url)).toContain("https://alice-only.example/");
+    expect((await board("bob")).items.map((l) => l.url)).not.toContain(
       "https://alice-only.example",
     );
   });
