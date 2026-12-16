@@ -131,10 +131,12 @@
 
   .reader {
     display: grid;
+    justify-content: start;
+    justify-items: start;
     gap: var(--space-1);
     width: 100%;
     padding: var(--space-1) var(--space-2);
-    border: 1px solid transparent;
+    border: 1px dashed var(--color-border);
     background: transparent;
     box-shadow: none;
     color: var(--color-text);
@@ -144,6 +146,7 @@
 
   .reader:hover,
   .reader:focus-visible {
+    border-style: solid;
     border-color: var(--color-border);
     background: var(--color-surface-raised);
   }
