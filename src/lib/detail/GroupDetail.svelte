@@ -11,6 +11,8 @@
   import Filmstrip from "./Filmstrip.svelte";
   import { moveMember, moveTarget, nextSelection, removeMember, ungroup } from "./group-edit.js";
   import ImageMetadata from "./ImageMetadata.svelte";
+  import ItemHistory from "./ItemHistory.svelte";
+  import TagEditor from "./TagEditor.svelte";
   import type { DetailStep, GroupDetailData } from "./types.js";
   import { useDetailBack } from "./use-detail-back.svelte.js";
 
@@ -263,11 +265,22 @@
     </div>
     <aside aria-label="Group details">
       {#if data.group.description}
-        <p class="description">{data.group.description}</p>
+        <section aria-label="Group description">
+          <h3 class="field-label">Group description</h3>
+          <p class="description">{data.group.description}</p>
+        </section>
       {/if}
       {#if data.item}
-        <h3>{imageName}</h3>
-        <ImageMetadata item={data.item} />
+        {#key data.item.id}
+          <ImageMetadata item={data.item} />
+          <ItemHistory events={data.events} />
+          <TagEditor
+            tags={data.tags}
+            knownTags={data.knownTags}
+            form={data.addTagForm}
+            query={`n=${data.position}`}
+          />
+        {/key}
       {/if}
     </aside>
   </div>
@@ -322,11 +335,6 @@
     border-left: 1px solid var(--color-border);
   }
 
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--font-size-body);
-    overflow-wrap: anywhere;
-  }
 
   .description {
     margin: 0 0 var(--space-2);

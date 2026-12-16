@@ -1,5 +1,6 @@
 import { page } from "vite-plus/test/browser";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { createRawSnippet } from "svelte";
 import { render } from "vitest-browser-svelte";
 import { emulatePointer } from "../../test/pointer.js";
 import LibraryHeader from "./LibraryHeader.svelte";
@@ -48,5 +49,14 @@ describe("LibraryHeader", () => {
     await expect.element(page.getByRole("heading", { name: "Library" })).toBeVisible();
     expect(page.getByRole("button").elements()).toHaveLength(0);
     expect(document.body.textContent).not.toContain("drop files");
+  });
+
+  it("keeps page actions in the same row, before Upload and the density switch", async () => {
+    const actions = createRawSnippet(() => ({ render: () => "<button>Add link</button>" }));
+    render(LibraryHeader, { onupload: () => {}, density: "comfortable", actions });
+    const header = page.getByRole("banner").element();
+    const names = [...header.querySelectorAll("button")].map((b) => b.textContent?.trim());
+    expect(names.slice(0, 2)).toEqual(["Add link", "Upload images"]);
+    expect(names.at(-1)).toBe("Large");
   });
 });
