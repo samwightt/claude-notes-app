@@ -1,9 +1,10 @@
 <script lang="ts">
   import DensitySwitch from "./DensitySwitch.svelte";
   import type { Density } from "#lib/density.js";
+  import type { Snippet } from "svelte";
 
-  type Props = { label?: string; onupload?: () => void; density?: Density };
-  let { label, onupload, density = $bindable() }: Props = $props();
+  type Props = { label?: string; onupload?: () => void; density?: Density; actions?: Snippet };
+  let { label, onupload, density = $bindable(), actions }: Props = $props();
 </script>
 
 <header>
@@ -12,10 +13,14 @@
     {#if label}<span class="count">{label}</span>{/if}
   </h2>
   <div class="tools">
-    {#if density}<DensitySwitch bind:density />{/if}
+    {@render actions?.()}
     {#if onupload}
       <button type="button" onclick={onupload}>Upload images</button>
       <span class="hint">Paste or drop files anywhere</span>
+    {/if}
+    {#if density}
+      <span class="density"><DensitySwitch bind:density /></span>
+      <span class="break"></span>
     {/if}
   </div>
 </header>
@@ -34,6 +39,7 @@
   }
 
   h2 {
+    flex: 1 1 auto;
     display: flex;
     gap: var(--space-2);
     align-items: center;
@@ -48,9 +54,33 @@
   }
 
   .tools {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
+    display: contents;
+  }
+
+  .density {
+    margin-left: auto;
+  }
+
+  .break {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    h2 {
+      order: -2;
+    }
+
+    .density,
+    .break {
+      order: -1;
+    }
+
+    .break {
+      display: block;
+      flex: 0 0 100%;
+      height: 0;
+      margin-top: calc(-1 * var(--space-2));
+    }
   }
 
   @media (pointer: coarse) {
