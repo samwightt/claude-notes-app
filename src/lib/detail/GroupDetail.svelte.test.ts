@@ -2,7 +2,10 @@ import { page } from "vite-plus/test/browser";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
+import { defaults } from "sveltekit-superforms";
+import { valibot } from "sveltekit-superforms/adapters";
 import GroupDetail from "./GroupDetail.svelte";
+import { addTagSchema } from "./tag-schemas.js";
 import type { DetailItem, GroupDetailData } from "./types.js";
 import "../../app.css";
 
@@ -47,6 +50,10 @@ const data = (position: number, overrides: Partial<GroupDetailData> = {}): Group
   memberIds: ["a", "b", "c"],
   position,
   item: item(["a", "b", "c"][position - 1]),
+  events: [],
+  tags: [],
+  knownTags: [],
+  addTagForm: defaults({ name: "" }, valibot(addTagSchema)),
   ...overrides,
 });
 
@@ -78,6 +85,34 @@ describe("group detail", () => {
       .toHaveAttribute("src", "/items/b/display");
     await expect.element(page.getByText("Issue one")).toBeVisible();
     await expect.element(page.getByText("1.0 KB")).toBeVisible();
+  });
+
+  it("labels the group description and shows the file name once", async () => {
+    render(GroupDetail, { data: data(2) });
+    await expect.element(page.getByText("Group description")).toBeVisible();
+    await expect.element(page.getByText("File name")).toBeVisible();
+    expect(page.getByText("b.png", { exact: true }).elements()).toHaveLength(1);
+  });
+
+  it("shows the current image's history and tags", async () => {
+    render(GroupDetail, {
+      data: data(2, {
+        events: [
+          {
+            id: "e1",
+            kind: "uploaded",
+            source: "user",
+            message: null,
+            createdAt: new Date("2026-12-01T12:00:00Z"),
+          },
+        ],
+        tags: [{ id: "t1", name: "Trip" }],
+      }),
+    });
+    await expect.element(page.getByRole("heading", { name: "History" })).toBeVisible();
+    await expect.element(page.getByText("Uploaded", { exact: true }).first()).toBeVisible();
+    await expect.element(page.getByRole("link", { name: "Trip" })).toBeVisible();
+    await expect.element(page.getByLabelText("Add a tag")).toBeVisible();
   });
 
   it("links the filmstrip to each position in the group", async () => {

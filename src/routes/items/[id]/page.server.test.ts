@@ -317,4 +317,39 @@ describe("/items/[id] load for a group", () => {
     });
     await expect(open("bob")).rejects.toMatchObject({ status: 404 });
   });
+
+  it("loads the history and tags of the current image and tags it by position", async () => {
+    const { createGroup, addMember } = await import("../../../lib/server/groups");
+    const group = await createGroup(db as never, "alice", { title: "Tagged" });
+    await addMember(db as never, "alice", group.id, ids[2]);
+    await addMember(db as never, "alice", group.id, ids[3]);
+    const url = new URL(`http://x/items/${group.id}?n=2`);
+    const form = (fields: Record<string, string>) => {
+      const body = new FormData();
+      for (const [key, value] of Object.entries(fields)) body.set(key, value);
+      return new Request(url, { method: "POST", body });
+    };
+    const call = (userId: string, fields: Record<string, string>) =>
+      actions.addTag({
+        locals: { user: { id: userId } },
+        params: { id: group.id },
+        url,
+        request: form(fields),
+      } as never);
+    await call("alice", { name: "Cat" });
+    const view = (await load({
+      locals: { user: { id: "alice" } },
+      params: { id: group.id },
+      url,
+    } as never)) as { tags: { name: string }[]; events: { kind: string }[] };
+    expect(view.tags.map((tag) => tag.name)).toContain("Cat");
+    expect(view.events.some((event) => event.kind === "tag_added")).toBe(true);
+    const other = (await load({
+      locals: { user: { id: "alice" } },
+      params: { id: group.id },
+      url: new URL(`http://x/items/${group.id}?n=1`),
+    } as never)) as { tags: { name: string }[] };
+    expect(other.tags.map((tag) => tag.name)).not.toContain("Cat");
+    await expect(call("bob", { name: "Nope" })).rejects.toMatchObject({ status: 404 });
+  });
 });
