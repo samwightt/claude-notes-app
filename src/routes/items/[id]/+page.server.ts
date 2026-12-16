@@ -12,7 +12,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   if ((item?.kind !== "image" && item?.kind !== "note") || item.deletedAt) {
     error(404, "Item not found");
   }
-  const { newerId, olderId, index } = await items.imageNeighbours(item.id);
+  const { newerId, olderId, index } = await items.neighbours(item.id);
   const boardPage = Math.floor(index / PAGE_SIZE) + 1;
   if (item.kind === "note") {
     return {
@@ -23,6 +23,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         body: item.body ?? "",
         createdAt: item.createdAt,
       },
+      newerId,
+      olderId,
       boardPage,
     };
   }

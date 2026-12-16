@@ -67,7 +67,7 @@ describe("/items/[id] load", () => {
 
   it("has no newer neighbour at the top and no older one at the bottom", async () => {
     expect((await run("alice", ids[60])).newerId).toBeNull();
-    expect((await run("alice", ids[0])).olderId).toBeNull();
+    expect((await run("alice", ids[0])).olderId).toBe(note);
   });
 
   it("returns a strip of nearby images with the current one in place", async () => {
@@ -85,10 +85,18 @@ describe("/items/[id] load", () => {
     const result = (await load({
       locals: { user: { id: "alice" } },
       params: { id: note },
-    } as never)) as { kind: string; note: { name: string; body: string }; boardPage: number };
+    } as never)) as {
+      kind: string;
+      note: { name: string; body: string };
+      newerId: string | null;
+      olderId: string | null;
+      boardPage: number;
+    };
     expect(result).toMatchObject({
       kind: "note",
       note: { name: "hi there", body: "hi there\nsecond line" },
+      newerId: ids[0],
+      olderId: null,
       boardPage: 2,
     });
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { noteExcerpt, noteName } from "./excerpt";
+import { noteExcerpt, noteName, noteRest } from "./excerpt";
 
 describe("noteExcerpt", () => {
   it("keeps short text and trims whitespace", () => {
@@ -23,5 +23,21 @@ describe("noteName", () => {
   it("names an empty note", () => {
     expect(noteName("   ")).toBe("Empty note");
     expect(noteName(null)).toBe("Empty note");
+  });
+});
+
+describe("noteRest", () => {
+  it("drops the first line that the title already shows", () => {
+    expect(noteRest("\n Shopping list \nmilk\neggs")).toBe("milk\neggs");
+  });
+  it("is empty for a one-line note", () => {
+    expect(noteRest("just a title")).toBe("");
+  });
+  it("keeps everything when the title was cut short", () => {
+    const long = "x".repeat(70);
+    expect(noteRest(`${long}\nmore`)).toBe(`${long}\nmore`);
+  });
+  it("treats a missing body as empty", () => {
+    expect(noteRest(null)).toBe("");
   });
 });
