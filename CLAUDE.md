@@ -40,5 +40,5 @@ Follows Svelte's recommendations (`sv add vitest`): Vitest for unit and componen
 ## Actions and shortcuts
 
 - Every user action is registered in the shared registry (`src/lib/actions/registry.ts`), never bound with ad hoc `keydown` listeners. Shortcuts, buttons and the future command palette all read from it. Register page-scoped actions with `useActions` from `use-actions.svelte.ts`.
-- Every arrow binding needs a vim equivalent. Use `arrowAndVim` for the pairs. Arrow keys are broken on one of Sam's Macs.
+- Every arrow binding needs a vim equivalent. Use `arrowAndVim` for the pairs.
 - `?` lists the currently registered actions, so give each a clear `label`.
