@@ -13,7 +13,7 @@ export function createMemoryStorage(): ObjectStorage & { keys(): string[] } {
       const result: StoredObject = {
         body: new ReadableStream({
           start(controller) {
-            controller.enqueue(data);
+            controller.enqueue(data.slice());
             controller.close();
           },
         }),

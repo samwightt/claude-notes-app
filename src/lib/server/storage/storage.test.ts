@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vite-plus/test";
+import { S3Client, S3ServiceException } from "@aws-sdk/client-s3";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { createS3Storage } from "./s3";
 import { createMemoryStorage } from "./memory";
 
 const text = (s: string) => new TextEncoder().encode(s);
@@ -29,17 +31,83 @@ describe("memory storage", () => {
 
 describe.skipIf(!process.env.S3_INTEGRATION)("s3 storage against RustFS", () => {
   it("round-trips an object", async () => {
-    const { createS3Storage } = await import("./s3");
     const storage = createS3Storage({
       endpoint: process.env.S3_ENDPOINT ?? "http://localhost:9000",
       accessKey: process.env.S3_ACCESS_KEY ?? "rustfsadmin",
       secretKey: process.env.S3_SECRET_KEY ?? "rustfsadmin",
-      bucket: `magpie-test-${Date.now()}`,
+      bucket: "magpie-test",
     });
     await storage.put("round/trip.txt", text("hi"), "text/plain");
     const found = await storage.get("round/trip.txt");
     expect(await new Response(found!.body).text()).toBe("hi");
     await storage.delete("round/trip.txt");
     expect(await storage.get("round/trip.txt")).toBeNull();
+  });
+});
+
+function s3Error(name: string, status: number) {
+  return new S3ServiceException({
+    name,
+    $fault: "client",
+    $metadata: { httpStatusCode: status },
+    message: name,
+  });
+}
+
+function stubSend(handler: (commandName: string) => unknown) {
+  const calls: string[] = [];
+  vi.spyOn(S3Client.prototype, "send").mockImplementation((async (command: object) => {
+    const name = command.constructor.name;
+    calls.push(name);
+    const result = handler(name);
+    if (result instanceof Error) throw result;
+    return result;
+  }) as never);
+  return calls;
+}
+
+const config = { endpoint: "http://x", accessKey: "a", secretKey: "b", bucket: "bkt" };
+
+describe("s3 storage with a stubbed client", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("creates the bucket once when it is missing", async () => {
+    let created = false;
+    const calls = stubSend((name) => {
+      if (name === "HeadBucketCommand" && !created) return s3Error("NotFound", 404);
+      if (name === "CreateBucketCommand") created = true;
+      return {};
+    });
+    const storage = createS3Storage(config);
+    await storage.put("k", text("v"));
+    await storage.delete("k");
+    expect(calls.filter((c) => c === "CreateBucketCommand")).toHaveLength(1);
+  });
+
+  it("tolerates losing the bucket creation race", async () => {
+    stubSend((name) => {
+      if (name === "HeadBucketCommand") return s3Error("NotFound", 404);
+      if (name === "CreateBucketCommand") return s3Error("BucketAlreadyOwnedByYou", 409);
+      return {};
+    });
+    await expect(createS3Storage(config).put("k", text("v"))).resolves.toBeUndefined();
+  });
+
+  it("returns null for a missing key but throws for a missing bucket", async () => {
+    let error = s3Error("NoSuchKey", 404);
+    stubSend((name) => (name === "GetObjectCommand" ? error : {}));
+    const storage = createS3Storage(config);
+    expect(await storage.get("k")).toBeNull();
+    error = s3Error("NoSuchBucket", 404);
+    await expect(storage.get("k")).rejects.toThrow("NoSuchBucket");
+  });
+
+  it("retries bucket setup after a failure", async () => {
+    let failing = true;
+    stubSend((name) => (name === "HeadBucketCommand" && failing ? s3Error("InternalError", 500) : {}));
+    const storage = createS3Storage(config);
+    await expect(storage.put("k", text("v"))).rejects.toThrow("InternalError");
+    failing = false;
+    await expect(storage.put("k", text("v"))).resolves.toBeUndefined();
   });
 });
