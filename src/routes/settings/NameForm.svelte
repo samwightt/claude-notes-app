@@ -42,8 +42,8 @@
       bind:value={$form.name}
     />
   </label>
-  <button disabled={busy}>{submitLabel}</button>
-  <button type="button" class="plain" onclick={oncancel}>Cancel</button>
+  <button disabled={busy} aria-busy={busy}>{submitLabel}</button>
+  <button type="button" class="secondary" onclick={oncancel}>Cancel</button>
   {#if $errors.name}<p class="error" role="alert">{$errors.name}</p>{/if}
 </form>
 
@@ -62,7 +62,6 @@
   }
 
   input {
-    padding: var(--space-1);
     min-height: var(--touch-target);
     box-sizing: border-box;
   }
@@ -70,14 +69,6 @@
   button {
     min-height: var(--touch-target);
     padding: 0 var(--space-3);
-  }
-
-  .plain {
-    background: none;
-    border: none;
-    color: inherit;
-    font-weight: normal;
-    text-decoration: underline;
   }
 
   .error {

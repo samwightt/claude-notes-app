@@ -1,0 +1,21 @@
+export type DetailItem = {
+  id: string;
+  title: string | null;
+  originalName: string | null;
+  mimeType: string | null;
+  sizeBytes: number | null;
+  capturedAt: Date | null;
+  fileLastModified: Date | null;
+  createdAt: Date;
+  latitude: number | null;
+  longitude: number | null;
+  cameraMake: string | null;
+  cameraModel: string | null;
+};
+
+export type DetailData = {
+  item: DetailItem;
+  newerId: string | null;
+  olderId: string | null;
+  boardPage: number;
+};

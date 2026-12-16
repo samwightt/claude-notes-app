@@ -39,4 +39,11 @@ describe("Pagination", () => {
     await expect.element(page.getByRole("link", { name: "Older" })).not.toBeInTheDocument();
     await expect.element(page.getByRole("link", { name: "Newer" })).toBeVisible();
   });
+
+  it("renders links as secondary buttons with a visible border", async () => {
+    render(Pagination, { page: 2, pages: 3 });
+    const link = page.getByRole("link", { name: "Older" });
+    await expect.element(link).toHaveClass("button", "secondary");
+    expect(getComputedStyle(link.element()).borderTopColor).not.toBe("rgba(0, 0, 0, 0)");
+  });
 });

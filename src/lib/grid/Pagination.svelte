@@ -8,7 +8,7 @@
 {#if pages > 1}
   <nav aria-label="Pages">
     {#if page > 1}
-      <a href={pageHref(page - 1)} rel="prev">Newer</a>
+      <a class="button secondary" href={pageHref(page - 1)} rel="prev">Newer</a>
     {:else}
       <span class="disabled" aria-hidden="true">Newer</span>
     {/if}
@@ -18,11 +18,11 @@
       {:else if link === page}
         <span class="current" aria-current="page">{link}</span>
       {:else}
-        <a href={pageHref(link)} aria-label={`Page ${link}`}>{link}</a>
+        <a class="button secondary" href={pageHref(link)} aria-label={`Page ${link}`}>{link}</a>
       {/if}
     {/each}
     {#if page < pages}
-      <a href={pageHref(page + 1)} rel="next">Older</a>
+      <a class="button secondary" href={pageHref(page + 1)} rel="next">Older</a>
     {:else}
       <span class="disabled" aria-hidden="true">Older</span>
     {/if}
@@ -39,7 +39,11 @@
     padding: var(--space-2);
   }
 
-  a,
+  a {
+    min-width: 28px;
+    padding-inline: var(--space-2);
+  }
+
   .current,
   .disabled,
   .gap {
@@ -48,18 +52,6 @@
     text-align: center;
     border: 1px solid transparent;
     border-radius: var(--radius);
-  }
-
-  a {
-    color: var(--color-text);
-    text-decoration: none;
-    background: var(--gradient-bar);
-    border-color: var(--color-border);
-  }
-
-  a:hover {
-    border-color: var(--color-accent);
-    transition: border-color var(--duration-fast) var(--ease);
   }
 
   .current {

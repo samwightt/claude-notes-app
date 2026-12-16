@@ -1,7 +1,8 @@
-import { and, count, desc, eq, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import * as v from "valibot";
 import type { Database } from "../db/types";
-import { items, tags } from "../db/schema";
+import { DEFAULT_THEME, type Theme } from "../../theme";
+import { items, tags, userSettings } from "../db/schema";
 
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
@@ -40,12 +41,49 @@ export function library(db: Database, userId: string) {
           .orderBy(desc(items.createdAt), desc(items.id))
           .limit(limit)
           .offset(offset),
+      async imageNeighbours(id: string) {
+        const imageOrder = sql`(${items.createdAt}, ${items.id})`;
+        const anchor = sql`(select "createdAt", "id" from "items" where "id" = ${id} and "userId" = ${userId})`;
+        const images = and(eq(items.userId, userId), eq(items.kind, "image"));
+        const [newer] = await db
+          .select({ id: items.id })
+          .from(items)
+          .where(and(images, sql`${imageOrder} > ${anchor}`))
+          .orderBy(asc(items.createdAt), asc(items.id))
+          .limit(1);
+        const [older] = await db
+          .select({ id: items.id })
+          .from(items)
+          .where(and(images, sql`${imageOrder} < ${anchor}`))
+          .orderBy(desc(items.createdAt), desc(items.id))
+          .limit(1);
+        const [ahead] = await db
+          .select({ total: count() })
+          .from(items)
+          .where(and(images, sql`${imageOrder} > ${anchor}`));
+        return { newerId: newer?.id ?? null, olderId: older?.id ?? null, index: ahead.total };
+      },
       async insert(values: NewItem) {
         const [row] = await db
           .insert(items)
           .values({ ...values, userId })
           .returning();
         return row;
+      },
+    },
+    settings: {
+      async getTheme(): Promise<Theme> {
+        const [row] = await db
+          .select({ theme: userSettings.theme })
+          .from(userSettings)
+          .where(eq(userSettings.userId, userId));
+        return row?.theme ?? DEFAULT_THEME;
+      },
+      async setTheme(theme: Theme) {
+        await db
+          .insert(userSettings)
+          .values({ userId, theme })
+          .onConflictDoUpdate({ target: userSettings.userId, set: { theme } });
       },
     },
     tags: {

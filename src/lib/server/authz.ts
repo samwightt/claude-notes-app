@@ -9,10 +9,10 @@ export type Resource =
   | { type: "tag"; userId: string }
   | { type: "link"; userId: string };
 
-const publicPaths = ["/login", "/setup", "/api/auth/"];
+const publicPaths = ["/login", "/setup", "/api/auth"];
 
 export function isPublicPath(pathname: string) {
-  return publicPaths.some((p) => pathname.startsWith(p));
+  return publicPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
 export function canSignUp({

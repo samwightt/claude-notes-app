@@ -58,10 +58,6 @@
     padding: var(--space-3);
   }
 
-  button {
-    padding: var(--space-1) var(--space-3);
-  }
-
   .autofill {
     display: block;
     margin-bottom: var(--space-2);

@@ -130,6 +130,21 @@ describe("PasskeySettings remove", () => {
     expect(client.remove).not.toHaveBeenCalled();
   });
 
+  it("marks the confirm button busy and disabled while removing", async () => {
+    let finish: (value: object) => void = () => {};
+    const pending = new Promise<object>((resolve) => (finish = resolve));
+    setup([row("p1", "Old"), row("p2", "Other")], {
+      remove: vi.fn<PasskeyClient["remove"]>().mockReturnValue(pending),
+    });
+    await page.getByRole("button", { name: "Remove Old" }).click();
+    await page.getByRole("button", { name: "Remove passkey" }).click();
+    const confirm = page.getByRole("button", { name: "Remove passkey" });
+    await expect.element(confirm).toBeDisabled();
+    await expect.element(confirm).toHaveAttribute("aria-busy", "true");
+    finish({});
+    await expect.element(confirm).not.toBeInTheDocument();
+  });
+
   it("reports a server refusal", async () => {
     const { toasts } = setup([row("p1", "Old"), row("p2", "Other")], {
       remove: vi.fn<PasskeyClient["remove"]>().mockResolvedValue({ error: { message: "No." } }),

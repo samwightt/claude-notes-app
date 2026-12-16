@@ -94,8 +94,8 @@
       {:else if removing === row.id}
         <div class="confirm" role="group" aria-label="Confirm removing {label(row)}">
           <span>Remove {label(row)}? You won't be able to sign in with it.</span>
-          <button type="button" disabled={busy} onclick={() => remove(row.id)}>Remove passkey</button>
-          <button type="button" class="plain" onclick={() => (removing = null)}>Cancel</button>
+          <button type="button" disabled={busy} aria-busy={busy} onclick={() => remove(row.id)}>Remove passkey</button>
+          <button type="button" class="secondary" onclick={() => (removing = null)}>Cancel</button>
         </div>
       {:else}
         <div class="actions">
@@ -182,19 +182,6 @@
   button {
     min-height: var(--touch-target);
     padding: 0 var(--space-3);
-  }
-
-  button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  .plain {
-    background: none;
-    border: none;
-    color: inherit;
-    font-weight: normal;
-    text-decoration: underline;
   }
 
   .sr {

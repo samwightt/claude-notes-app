@@ -8,7 +8,7 @@ const { load } = await import("./+page.server");
 
 const run = (user: unknown) =>
   load({
-    locals: { user, theme: "device" },
+    locals: { user, getTheme: async () => "device" },
     request: new Request("http://x/settings"),
   } as never) as Promise<{
     passkeys: unknown[];

@@ -1,0 +1,104 @@
+import { page } from "vite-plus/test/browser";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { render } from "vitest-browser-svelte";
+import { handleKeydown, registry } from "#lib/actions/registry.js";
+import type { DetailData, DetailItem } from "./types.js";
+import Page from "./ImageDetail.svelte";
+
+const mocks = vi.hoisted(() => ({ goto: vi.fn<(href: string) => Promise<void>>() }));
+vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
+
+const base: DetailItem = {
+  id: "me",
+  title: null,
+  originalName: "cat.heic",
+  mimeType: "image/heic",
+  sizeBytes: 2048,
+  capturedAt: null,
+  fileLastModified: null,
+  createdAt: new Date("2026-12-01T12:00:00Z"),
+  latitude: null,
+  longitude: null,
+  cameraMake: null,
+  cameraModel: null,
+};
+
+function press(key: string) {
+  handleKeydown(registry, new KeyboardEvent("keydown", { key, cancelable: true }));
+}
+
+const data = (overrides: Partial<DetailItem> = {}, nav: Partial<DetailData> = {}): DetailData => ({
+  item: { ...base, ...overrides },
+  newerId: "newer",
+  olderId: "older",
+  boardPage: 2,
+  ...nav,
+});
+
+describe("image detail page", () => {
+  beforeEach(() => mocks.goto.mockReset());
+
+  it("shows the display copy and the upload date with its source when there is no EXIF", async () => {
+    render(Page, { data: data() });
+    await expect
+      .element(page.getByRole("img", { name: "cat.heic" }))
+      .toHaveAttribute("src", "/items/me/display");
+    await expect.element(page.getByText("Uploaded")).toBeVisible();
+    await expect.element(page.getByText("Location", { exact: true })).not.toBeInTheDocument();
+    await expect.element(page.getByText("Camera", { exact: true })).not.toBeInTheDocument();
+    await expect.element(page.getByText("2.0 KB")).toBeVisible();
+  });
+
+  it("names the page after the title, then the file name", async () => {
+    render(Page, { data: data({ title: "Paris trip" }) });
+    await expect
+      .element(page.getByRole("heading", { name: "Paris trip", exact: true }))
+      .toBeVisible();
+  });
+
+  it("shows EXIF date, location and camera", async () => {
+    render(Page, {
+      data: data({
+        capturedAt: new Date("2024-05-01T10:00:00Z"),
+        latitude: 51.5,
+        longitude: -0.12,
+        cameraMake: "Apple",
+        cameraModel: "iPhone 15",
+      }),
+    });
+    await expect.element(page.getByText("Captured (EXIF)")).toBeVisible();
+    await expect.element(page.getByText("51.50000° N, 0.12000° W")).toBeVisible();
+    await expect.element(page.getByText("Apple iPhone 15")).toBeVisible();
+  });
+
+  it("links to the neighbours and the board page it came from", async () => {
+    render(Page, { data: data() });
+    await expect
+      .element(page.getByRole("link", { name: "← Newer" }))
+      .toHaveAttribute("href", "/items/newer");
+    await expect
+      .element(page.getByRole("link", { name: "Older →" }))
+      .toHaveAttribute("href", "/items/older");
+    await expect
+      .element(page.getByRole("link", { name: "Board" }))
+      .toHaveAttribute("href", "/?page=2");
+  });
+
+  it("navigates with arrow and vim keys and goes back with Escape", async () => {
+    render(Page, { data: data() });
+    press("ArrowLeft");
+    expect(mocks.goto).toHaveBeenLastCalledWith("/items/newer");
+    press("l");
+    expect(mocks.goto).toHaveBeenLastCalledWith("/items/older");
+    press("Escape");
+    expect(mocks.goto).toHaveBeenLastCalledWith("/?page=2");
+  });
+
+  it("disables navigation past either end", async () => {
+    render(Page, { data: data({}, { newerId: null, olderId: null }) });
+    press("ArrowLeft");
+    press("l");
+    expect(mocks.goto).not.toHaveBeenCalled();
+    await expect.element(page.getByRole("link", { name: "← Newer" })).not.toBeInTheDocument();
+  });
+});
