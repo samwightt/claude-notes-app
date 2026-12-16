@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+import { addAuthenticator, createAccount, resetUsers, seedImages } from "./helpers";
+
+test.beforeEach(resetUsers);
+
+test("opens an image from the board, steps through neighbours and goes back", async ({ page }) => {
+  await addAuthenticator(page);
+  await createAccount(page, "Sam");
+  await seedImages(3);
+  await page.route("**/items/*/thumbnail", (route) => route.fulfill({ status: 404 }));
+  await page.route("**/items/*/display", (route) => route.fulfill({ status: 404 }));
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "img-2.png" }).click();
+  await expect(page).toHaveURL(/\/items\/[0-9a-f-]+$/);
+  await expect(page.getByRole("heading", { name: /img-2\.png/ })).toBeVisible();
+  const details = page
+    .getByRole("list", { name: "Image details" })
+    .or(page.getByLabel("Image details"));
+  await expect(details.getByText("Uploaded")).toBeVisible();
+
+  await page.keyboard.press("l");
+  await expect(page.getByRole("heading", { name: /img-3\.png/ })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("heading", { name: /img-2\.png/ })).toBeVisible();
+  await page.keyboard.press("h");
+  await expect(page.getByRole("heading", { name: /img-1\.png/ })).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/$/);
+});

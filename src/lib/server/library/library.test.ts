@@ -92,3 +92,34 @@ describe("library image listing", () => {
     expect(paged.map((row) => row.id)).toEqual(all.map((row) => row.id));
   });
 });
+const at = (n: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, n));
+
+describe("library image neighbours", () => {
+  it("finds the adjacent images in board order, scoped to the user", async () => {
+    const { alice, bob } = await setup();
+    const first = await alice.items.insert({ kind: "image", createdAt: at(1) });
+    await alice.items.insert({ kind: "note" });
+    await bob.items.insert({ kind: "image" });
+    const second = await alice.items.insert({ kind: "image", createdAt: at(2) });
+    const third = await alice.items.insert({ kind: "image", createdAt: at(3) });
+
+    expect(await alice.items.imageNeighbours(second.id)).toEqual({
+      newerId: third.id,
+      olderId: first.id,
+      index: 1,
+    });
+    expect(await alice.items.imageNeighbours(third.id)).toMatchObject({ newerId: null, index: 0 });
+    expect(await alice.items.imageNeighbours(first.id)).toMatchObject({ olderId: null, index: 2 });
+  });
+
+  it("returns nothing for another user's image", async () => {
+    const { alice, bob } = await setup();
+    const theirs = await bob.items.insert({ kind: "image" });
+    await alice.items.insert({ kind: "image" });
+    expect(await alice.items.imageNeighbours(theirs.id)).toEqual({
+      newerId: null,
+      olderId: null,
+      index: 0,
+    });
+  });
+});
