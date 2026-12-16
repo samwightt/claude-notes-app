@@ -527,6 +527,71 @@ describe("library trash", () => {
   });
 });
 
+describe("library item events", () => {
+  it("records tag additions once, with the tag name, by the user", async () => {
+    const { alice, bob } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.tags.addToItem(item.id, "  Memes ");
+    await alice.tags.addToItem(item.id, "memes");
+    expect((await alice.events.list(item.id)).map((e) => [e.kind, e.source, e.message])).toEqual([
+      ["tag_added", "user", "Memes"],
+    ]);
+    expect(await bob.tags.addToItem(item.id, "memes")).toBeNull();
+    expect(await bob.events.list(item.id)).toEqual([]);
+  });
+
+  it("records events for an owned item and lists them oldest first", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    const first = new Date("2026-01-01T00:00:00Z");
+    const second = new Date("2026-01-01T00:01:00Z");
+    expect(
+      await alice.events.record(
+        item.id,
+        { kind: "thumbnail_failed", source: "t", message: "bad" },
+        second,
+      ),
+    ).toBe(true);
+    expect(await alice.events.record(item.id, { kind: "uploaded", source: "user" }, first)).toBe(
+      true,
+    );
+    const events = await alice.events.list(item.id);
+    expect(events.map((e) => [e.kind, e.source, e.message, e.userId])).toEqual([
+      ["uploaded", "user", null, "alice"],
+      ["thumbnail_failed", "t", "bad", "alice"],
+    ]);
+  });
+
+  it("does not record or reveal events across users", async () => {
+    const { alice, bob } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.events.record(item.id, { kind: "uploaded", source: "user" });
+    expect(await bob.events.record(item.id, { kind: "ocr_done", source: "ocr" })).toBe(false);
+    expect(await bob.events.list(item.id)).toEqual([]);
+    expect(await alice.events.list(item.id)).toHaveLength(1);
+  });
+
+  it("ignores unknown and malformed ids", async () => {
+    const { alice } = await setup();
+    expect(await alice.events.record("nope", { kind: "uploaded", source: "user" })).toBe(false);
+    expect(
+      await alice.events.record("00000000-0000-4000-8000-000000000000", {
+        kind: "uploaded",
+        source: "user",
+      }),
+    ).toBe(false);
+    expect(await alice.events.list("nope")).toEqual([]);
+  });
+
+  it("deletes events with their item", async () => {
+    const { db, alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.events.record(item.id, { kind: "uploaded", source: "user" });
+    await db.delete(items).where(eq(items.id, item.id));
+    expect(await alice.events.list(item.id)).toEqual([]);
+  });
+});
+
 describe("library usage", () => {
   async function setup() {
     const db = await createTestDb();

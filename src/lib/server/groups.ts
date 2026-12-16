@@ -1,4 +1,6 @@
 import { and, asc, count, eq, gt, sql } from "drizzle-orm";
+import { USER_SOURCE } from "../item-events";
+import { library } from "./library";
 import { items } from "./db/schema";
 import type { Executor as Db } from "./db/types";
 
@@ -122,6 +124,10 @@ export async function addMember(
       .set({ groupId, position: at })
       .where(and(eq(items.userId, userId), eq(items.id, imageId)));
     await renumberGroup(tx, userId, groupId);
+    await library(tx, userId).events.record(imageId, {
+      kind: "added_to_group",
+      source: USER_SOURCE,
+    });
   });
 }
 

@@ -12,6 +12,7 @@ import {
   removeMember,
   renumberGroup,
 } from "./groups";
+import { library } from "./library";
 import { items } from "./db/schema";
 import { eq } from "drizzle-orm";
 import { createTestDb, createTestUser, imageFile } from "./db/test-helpers";
@@ -32,6 +33,22 @@ async function setup(imageCount = 3) {
 }
 
 const names = (members: { originalName: string | null }[]) => members.map((m) => m.originalName);
+
+describe("group history", () => {
+  it("records that the user added an image to a group", async () => {
+    const { db, user, group, images } = await setup(1);
+    await addMember(db, user, group.id, images[0].id);
+    const events = await library(db, user).events.list(images[0].id);
+    expect(events.map((e) => [e.kind, e.source])).toEqual([["added_to_group", "user"]]);
+  });
+
+  it("records nothing when the add is rejected", async () => {
+    const { db, user, group, images } = await setup(1);
+    await addMember(db, user, group.id, images[0].id);
+    await expect(addMember(db, user, group.id, images[0].id)).rejects.toBeInstanceOf(GroupError);
+    expect(await library(db, user).events.list(images[0].id)).toHaveLength(1);
+  });
+});
 
 describe("groups", () => {
   it("creates a set with its own title and body", async () => {
