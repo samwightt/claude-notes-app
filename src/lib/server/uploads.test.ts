@@ -29,6 +29,20 @@ async function setup() {
   return { db, storage };
 }
 
+describe("saveImageUpload history", () => {
+  it("records an uploaded event by the user", async () => {
+    const { db, storage } = await setup();
+    const { id } = await saveImageUpload({
+      db,
+      userId: "u1",
+      storage,
+      file: file(PNG, "meme.png", "image/png"),
+    });
+    const events = await library(db, "u1").events.list(id);
+    expect(events.map((e) => [e.kind, e.source])).toEqual([["uploaded", "user"]]);
+  });
+});
+
 describe("saveImageUpload", () => {
   it("stores a PNG and creates one item with its metadata", async () => {
     const { db, storage } = await setup();
