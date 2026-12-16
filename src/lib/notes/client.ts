@@ -7,9 +7,7 @@ export const NOTE_SAVED = "Note saved";
 export const NOTE_TOO_LONG = `Too long for a note (max ${NOTE_MAX_LENGTH.toLocaleString("en-US")} characters)`;
 const KEEPALIVE_LIMIT = 16_000;
 
-export type SaveNoteResult = SaveResult;
-
-export async function createNote(body: string): Promise<SaveNoteResult> {
+export async function createNote(body: string): Promise<SaveResult> {
   if (body.trim().length > NOTE_MAX_LENGTH) return { ok: false, error: NOTE_TOO_LONG };
   const response = await sendJson("/api/notes", { method: "POST", body: { body } });
   return response.ok ? { ok: true, message: NOTE_SAVED } : { ok: false, error: NOTE_SAVE_FAILED };

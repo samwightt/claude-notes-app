@@ -1,9 +1,13 @@
 import { urlFromTransfer } from "#lib/link-url.js";
 
-export type Capture =
+export type PasteCapture =
   | { kind: "files"; files: File[] }
   | { kind: "url"; url: string }
-  | { kind: "text"; text: string }
+  | { kind: "text"; text: string };
+
+export type DropCapture =
+  | { kind: "files"; files: File[] }
+  | { kind: "url"; url: string }
   | { kind: "bad-link" };
 
 type Transfer = Pick<DataTransfer, "files" | "types" | "getData">;
@@ -16,7 +20,7 @@ function fileList(transfer: Pick<DataTransfer, "files">) {
   return [...transfer.files];
 }
 
-export function classifyPaste(transfer: Transfer | null): Capture | null {
+export function classifyPaste(transfer: Transfer | null): PasteCapture | null {
   if (!transfer) return null;
   const files = fileList(transfer);
   if (files.length > 0) return { kind: "files", files };
@@ -26,11 +30,14 @@ export function classifyPaste(transfer: Transfer | null): Capture | null {
   return text.trim() === "" ? null : { kind: "text", text };
 }
 
-export function classifyDrop(transfer: Transfer | null): Capture | null {
+export function classifyDrop(
+  transfer: Transfer | null,
+  options: { allowUrl: boolean },
+): DropCapture | null {
   if (!transfer) return null;
   const files = fileList(transfer);
   if (files.length > 0) return { kind: "files", files };
-  if (!hasUriList(transfer)) return null;
+  if (!options.allowUrl || !hasUriList(transfer)) return null;
   const url = urlFromTransfer(transfer);
   return url ? { kind: "url", url } : { kind: "bad-link" };
 }

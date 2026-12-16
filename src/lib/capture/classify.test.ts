@@ -49,8 +49,13 @@ describe("classifyPaste", () => {
 
 describe("classifyDrop", () => {
   it("accepts files and a single dropped URL", () => {
-    expect(classifyDrop(transfer({}, [image]))).toEqual({ kind: "files", files: [image] });
-    expect(classifyDrop(transfer({ "text/uri-list": "https://a.example" }))).toEqual({
+    expect(classifyDrop(transfer({}, [image]), { allowUrl: true })).toEqual({
+      kind: "files",
+      files: [image],
+    });
+    expect(
+      classifyDrop(transfer({ "text/uri-list": "https://a.example" }), { allowUrl: true }),
+    ).toEqual({
       kind: "url",
       url: "https://a.example",
     });
@@ -58,18 +63,29 @@ describe("classifyDrop", () => {
 
   it("flags a dropped link list it cannot save", () => {
     expect(
-      classifyDrop(transfer({ "text/uri-list": "https://a.example\r\nhttps://b.example" })),
+      classifyDrop(transfer({ "text/uri-list": "https://a.example\r\nhttps://b.example" }), {
+        allowUrl: true,
+      }),
     ).toEqual({
       kind: "bad-link",
     });
-    expect(classifyDrop(transfer({ "text/uri-list": "ftp://a.example" }))).toEqual({
+    expect(
+      classifyDrop(transfer({ "text/uri-list": "ftp://a.example" }), { allowUrl: true }),
+    ).toEqual({
       kind: "bad-link",
     });
   });
 
+  it("ignores links when URLs are not allowed, and an empty Files drag", () => {
+    const list = transfer({ "text/uri-list": "https://a.example" });
+    expect(classifyDrop(list, { allowUrl: false })).toBeNull();
+    const emptyFiles = { ...list, types: ["Files", "text/uri-list"] };
+    expect(classifyDrop(emptyFiles, { allowUrl: false })).toBeNull();
+  });
+
   it("ignores drags without files or links", () => {
-    expect(classifyDrop(transfer({ "text/plain": "hello" }))).toBeNull();
-    expect(classifyDrop(null)).toBeNull();
+    expect(classifyDrop(transfer({ "text/plain": "hello" }), { allowUrl: true })).toBeNull();
+    expect(classifyDrop(null, { allowUrl: true })).toBeNull();
   });
 });
 

@@ -79,7 +79,7 @@
   function onPaste(event: ClipboardEvent) {
     if (isTypingTarget(event.target)) return;
     const captured = classifyPaste(event.clipboardData);
-    if (!captured || captured.kind === "bad-link") return;
+    if (!captured) return;
     event.preventDefault();
     if (captured.kind === "files") queue.add(captured.files);
     else if (captured.kind === "url") void capture(save(captured.url));
@@ -109,7 +109,7 @@
   function onDrop(event: DragEvent) {
     const urlAllowed = acceptsUrl(event.dataTransfer, event.target);
     internalDrag = false;
-    const captured = hasFiles(event.dataTransfer) || urlAllowed ? classifyDrop(event.dataTransfer) : null;
+    const captured = classifyDrop(event.dataTransfer, { allowUrl: urlAllowed });
     if (!captured) return;
     event.preventDefault();
     if (captured.kind === "files") {
