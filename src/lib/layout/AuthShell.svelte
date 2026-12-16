@@ -36,8 +36,8 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-3);
-    min-height: 60dvh;
-    padding-bottom: var(--space-4);
+    min-height: 80dvh;
+    padding-bottom: 20dvh;
   }
 
   .brand {

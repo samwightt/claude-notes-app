@@ -25,6 +25,7 @@ vi.mock("$app/navigation", () => ({
 vi.mock("#lib/trash/client.js", () => ({ setTrashed: mocks.setTrashed }));
 
 const base: DetailItem = {
+  description: null,
   id: "me",
   title: null,
   originalName: "cat.heic",

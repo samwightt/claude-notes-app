@@ -67,6 +67,11 @@ describe("NoteDetail", () => {
       .toHaveAttribute("href", "/?page=3");
   });
 
+  it("uses the wide page layout like the image detail", async () => {
+    render(NoteDetail, { ...tagProps, note, boardPage: 1, newerId: null, olderId: null });
+    expect(document.querySelector("section.panel")?.hasAttribute("data-wide")).toBe(true);
+  });
+
   it("shows the position next to the title when given", async () => {
     render(NoteDetail, {
       ...tagProps,
