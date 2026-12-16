@@ -13,9 +13,9 @@ vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
 vi.mock("#lib/trash/client.js", () => ({ setTrashed: mocks.setTrashed }));
 
 const images = [
-  { id: "a", name: "a.png" },
-  { id: "b", name: "b.png" },
-  { id: "c", name: null },
+  { id: "a", kind: "image" as const, name: "a.png" },
+  { id: "b", kind: "image" as const, name: "b.png" },
+  { id: "c", kind: "image" as const, name: null },
 ];
 
 function press(key: string) {
@@ -24,7 +24,11 @@ function press(key: string) {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const many = Array.from({ length: 60 }, (_, index) => ({ id: `i${index}`, name: `i${index}.png` }));
+const many = Array.from({ length: 60 }, (_, index) => ({
+  id: `i${index}`,
+  kind: "image" as const,
+  name: `i${index}.png`,
+}));
 
 function columnCount(list: Element) {
   return getComputedStyle(list).gridTemplateColumns.split(" ").length;
@@ -39,7 +43,7 @@ describe("ImageGrid", () => {
 
   it("shows at least three columns on a phone without horizontal scroll", async () => {
     await page.viewport(375, 700);
-    render(ImageGrid, { images: many, page: 1, pages: 1 });
+    render(ImageGrid, { items: many, page: 1, pages: 1 });
     const list = document.querySelector("ul")!;
     expect(columnCount(list)).toBeGreaterThanOrEqual(3);
     expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
@@ -47,7 +51,7 @@ describe("ImageGrid", () => {
 
   it("adds columns as the viewport widens", async () => {
     await page.viewport(375, 700);
-    render(ImageGrid, { images: many, page: 1, pages: 1 });
+    render(ImageGrid, { items: many, page: 1, pages: 1 });
     const list = document.querySelector("ul")!;
     const phone = columnCount(list);
     await page.viewport(1500, 700);
@@ -56,7 +60,7 @@ describe("ImageGrid", () => {
 
   it("sizes tiles from the --tile-min token", async () => {
     await page.viewport(1500, 700);
-    render(ImageGrid, { images: many, page: 1, pages: 1 });
+    render(ImageGrid, { items: many, page: 1, pages: 1 });
     const list = document.querySelector("ul")! as HTMLElement;
     const before = columnCount(list);
     list.style.setProperty("--tile-min", "300px");
@@ -65,7 +69,7 @@ describe("ImageGrid", () => {
 
   it("moves j and k by a row and h and l by a tile", async () => {
     await page.viewport(375, 700);
-    render(ImageGrid, { images: many, page: 1, pages: 1 });
+    render(ImageGrid, { items: many, page: 1, pages: 1 });
     const columns = columnCount(document.querySelector("ul")!);
     expect(columns).toBeGreaterThanOrEqual(3);
     press("l");
@@ -89,7 +93,7 @@ describe("ImageGrid", () => {
 
   it("changes the row step when the viewport resizes and keeps the same tile", async () => {
     await page.viewport(1500, 700);
-    render(ImageGrid, { images: many, page: 1, pages: 1 });
+    render(ImageGrid, { items: many, page: 1, pages: 1 });
     const list = document.querySelector("ul")!;
     const wide = columnCount(list);
     press("l");
@@ -104,7 +108,7 @@ describe("ImageGrid", () => {
   });
 
   it("jumps to the first and last image with Home and End", async () => {
-    render(ImageGrid, { images: many, page: 1, pages: 1 });
+    render(ImageGrid, { items: many, page: 1, pages: 1 });
     press("End");
     await expect.element(page.getByRole("link", { name: "i59.png" })).toHaveFocus();
     press("Home");
@@ -112,7 +116,7 @@ describe("ImageGrid", () => {
   });
 
   it("links every image to its detail page", async () => {
-    render(ImageGrid, { images, page: 1, pages: 1 });
+    render(ImageGrid, { items: images, page: 1, pages: 1 });
     await expect
       .element(page.getByRole("link", { name: "a.png" }))
       .toHaveAttribute("href", "/items/a");
@@ -121,8 +125,33 @@ describe("ImageGrid", () => {
       .toHaveAttribute("href", "/items/c");
   });
 
+  it("shows a note as a text tile that links to its detail page", async () => {
+    render(ImageGrid, {
+      items: [
+        { id: "n", kind: "note", name: "Shopping list", excerpt: "Shopping list\nmilk\neggs" },
+        ...images,
+      ],
+      page: 1,
+      pages: 1,
+    });
+    const tile = page.getByRole("link", { name: "Shopping list milk eggs" });
+    await expect.element(tile).toHaveAttribute("href", "/items/n");
+    await expect.element(tile).toHaveTextContent("Shopping list milk eggs");
+  });
+
+  it("moves a selected note to the trash with Delete", async () => {
+    render(ImageGrid, {
+      items: [{ id: "n", kind: "note", name: "Memo", excerpt: "Memo" }],
+      page: 1,
+      pages: 1,
+    });
+    press("Home");
+    press("Delete");
+    expect(mocks.setTrashed).toHaveBeenCalledWith("n", true);
+  });
+
   it("opens the selected image with Enter when focus has left the grid", async () => {
-    render(ImageGrid, { images, page: 1, pages: 1 });
+    render(ImageGrid, { items: images, page: 1, pages: 1 });
     press("l");
     press("l");
     (document.activeElement as HTMLElement).blur();
@@ -131,7 +160,7 @@ describe("ImageGrid", () => {
   });
 
   it("leaves Enter to a focused link and to other focused controls", async () => {
-    render(ImageGrid, { images, page: 1, pages: 1 });
+    render(ImageGrid, { items: images, page: 1, pages: 1 });
     press("l");
     expect(registry.list().some((action) => action.id === "grid.open")).toBe(true);
     const outside = document.createElement("div");
@@ -143,13 +172,13 @@ describe("ImageGrid", () => {
   });
 
   it("does nothing on Enter before an image is selected", async () => {
-    render(ImageGrid, { images, page: 1, pages: 1 });
+    render(ImageGrid, { items: images, page: 1, pages: 1 });
     press("Enter");
     expect(mocks.goto).not.toHaveBeenCalled();
   });
 
   it("pages with PageUp and PageDown", async () => {
-    render(ImageGrid, { images, page: 2, pages: 3 });
+    render(ImageGrid, { items: images, page: 2, pages: 3 });
     press("PageUp");
     expect(mocks.goto).toHaveBeenLastCalledWith("/");
     await settle();
@@ -158,7 +187,7 @@ describe("ImageGrid", () => {
   });
 
   it("turns the page when moving past the first or last image", async () => {
-    render(ImageGrid, { images, page: 2, pages: 3 });
+    render(ImageGrid, { items: images, page: 2, pages: 3 });
     press("l");
     press("End");
     press("ArrowRight");
@@ -171,32 +200,32 @@ describe("ImageGrid", () => {
 
   it("lands on the last image of the newer page when moving left off the first", async () => {
     mocks.goto.mockResolvedValue();
-    const view = await render(ImageGrid, { images: many, page: 2, pages: 2 });
+    const view = await render(ImageGrid, { items: many, page: 2, pages: 2 });
     press("Home");
     press("h");
-    await view.rerender({ images: many, page: 1, pages: 2 });
+    await view.rerender({ items: many, page: 1, pages: 2 });
     await expect.element(page.getByRole("link", { name: "i59.png" })).toHaveFocus();
   });
 
   it("lands on the first image of the older page when moving right off the last", async () => {
     mocks.goto.mockResolvedValue();
-    const view = await render(ImageGrid, { images: many, page: 1, pages: 2 });
+    const view = await render(ImageGrid, { items: many, page: 1, pages: 2 });
     press("End");
     press("l");
-    await view.rerender({ images: many.slice(0, 5), page: 2, pages: 2 });
+    await view.rerender({ items: many.slice(0, 5), page: 2, pages: 2 });
     await expect.element(page.getByRole("link", { name: "i0.png" })).toHaveFocus();
   });
 
   it("keeps the column when moving up off the top row or down off the bottom row", async () => {
     await page.viewport(375, 700);
     mocks.goto.mockResolvedValue();
-    const view = await render(ImageGrid, { images: many, page: 2, pages: 3 });
+    const view = await render(ImageGrid, { items: many, page: 2, pages: 3 });
     const columns = columnCount(document.querySelector("ul")!);
     press("l");
     press("l");
     press("k");
     expect(mocks.goto).toHaveBeenLastCalledWith("/");
-    await view.rerender({ images: many, page: 1, pages: 3 });
+    await view.rerender({ items: many, page: 1, pages: 3 });
     const lastRowStart = Math.floor(59 / columns) * columns;
     await expect
       .element(page.getByRole("link", { name: `i${Math.min(lastRowStart + 1, 59)}.png` }))
@@ -209,7 +238,7 @@ describe("ImageGrid", () => {
   it("turns one page at a time while a navigation is pending", async () => {
     let finish!: () => void;
     mocks.goto.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
-    render(ImageGrid, { images, page: 2, pages: 4 });
+    render(ImageGrid, { items: images, page: 2, pages: 4 });
     press("End");
     press("l");
     press("l");
@@ -223,22 +252,22 @@ describe("ImageGrid", () => {
   });
 
   it("ignores movement keys on an empty grid", async () => {
-    render(ImageGrid, { images: [], page: 1, pages: 1 });
+    render(ImageGrid, { items: [], page: 1, pages: 1 });
     for (const key of ["j", "k", "h", "l", "Home", "End"]) press(key);
     expect(mocks.goto).not.toHaveBeenCalled();
     expect(registry.list().some((action) => action.id === "grid.first")).toBe(false);
   });
 
   it("starts from the first image again after the page changes", async () => {
-    const view = await render(ImageGrid, { images, page: 1, pages: 2 });
+    const view = await render(ImageGrid, { items: images, page: 1, pages: 2 });
     press("End");
-    await view.rerender({ images: many.slice(0, 5), page: 2, pages: 2 });
+    await view.rerender({ items: many.slice(0, 5), page: 2, pages: 2 });
     press("j");
     await expect.element(page.getByRole("link", { name: "i0.png" })).toHaveFocus();
   });
 
   it("does not page past the ends", async () => {
-    render(ImageGrid, { images, page: 1, pages: 1 });
+    render(ImageGrid, { items: images, page: 1, pages: 1 });
     press("PageUp");
     press("PageDown");
     press("End");
@@ -249,16 +278,16 @@ describe("ImageGrid", () => {
   });
 
   it("lists its actions with clear labels", async () => {
-    render(ImageGrid, { images, page: 2, pages: 3 });
+    render(ImageGrid, { items: images, page: 2, pages: 3 });
     const labels = registry.list().map((action) => action.label);
     expect(labels).toEqual(
       expect.arrayContaining([
-        "Move left (newer page at the first image)",
-        "Move right (older page at the last image)",
+        "Move left (newer page at the first item)",
+        "Move right (older page at the last item)",
         "Move up a row (newer page from the top row)",
         "Move down a row (older page from the bottom row)",
-        "First image",
-        "Last image",
+        "First item",
+        "Last item",
         "Newer page",
         "Older page",
       ]),
@@ -266,7 +295,7 @@ describe("ImageGrid", () => {
   });
 
   it("moves the selected image to the trash with Delete", async () => {
-    render(ImageGrid, { images, page: 1, pages: 1 });
+    render(ImageGrid, { items: images, page: 1, pages: 1 });
     press("l");
     press("l");
     press("Delete");
@@ -274,7 +303,7 @@ describe("ImageGrid", () => {
   });
 
   it("does not offer trashing before an image is selected", async () => {
-    render(ImageGrid, { images, page: 1, pages: 1 });
+    render(ImageGrid, { items: images, page: 1, pages: 1 });
     press("Delete");
     expect(mocks.setTrashed).not.toHaveBeenCalled();
   });

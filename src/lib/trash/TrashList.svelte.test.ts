@@ -16,15 +16,15 @@ describe("TrashList", () => {
   beforeEach(() => mocks.setTrashed.mockReset().mockResolvedValue(true));
 
   it("says when the trash is empty", async () => {
-    render(TrashList, { images: [] });
+    render(TrashList, { items: [] });
     await expect.element(page.getByText("The trash is empty.")).toBeVisible();
   });
 
   it("shows the days left and restores an image", async () => {
     render(TrashList, {
-      images: [
-        { id: "a", name: "a.png", daysLeft: 12 },
-        { id: "b", name: null, daysLeft: 1 },
+      items: [
+        { id: "a", kind: "image", name: "a.png", excerpt: null, daysLeft: 12 },
+        { id: "b", kind: "image", name: null, excerpt: null, daysLeft: 1 },
       ],
     });
     await expect.element(page.getByText("12 days left")).toBeVisible();
@@ -33,14 +33,27 @@ describe("TrashList", () => {
     expect(mocks.setTrashed).toHaveBeenCalledWith("a", false);
   });
 
+  it("shows a trashed note's text and restores it", async () => {
+    render(TrashList, {
+      items: [{ id: "n", kind: "note", name: "Memo", excerpt: "Memo body", daysLeft: 5 }],
+    });
+    await expect.element(page.getByText("Memo body")).toBeVisible();
+    await page.getByRole("button", { name: "Restore Memo" }).click();
+    expect(mocks.setTrashed).toHaveBeenCalledWith("n", false);
+  });
+
   it("restores the most recently trashed image with r", async () => {
-    render(TrashList, { images: [{ id: "a", name: "a.png", daysLeft: 3 }] });
+    render(TrashList, {
+      items: [{ id: "a", kind: "image", name: "a.png", excerpt: null, daysLeft: 3 }],
+    });
     handleKeydown(registry, new KeyboardEvent("keydown", { key: "r", cancelable: true }));
     expect(mocks.setTrashed).toHaveBeenCalledWith("a", false);
   });
 
   it("sizes its buttons for touch only with a coarse pointer", async () => {
-    render(TrashList, { images: [{ id: "a", name: "a.png", daysLeft: 12 }] });
+    render(TrashList, {
+      items: [{ id: "a", kind: "image", name: "a.png", excerpt: null, daysLeft: 12 }],
+    });
     const button = page.getByRole("button", { name: "Restore a.png" }).element();
     await emulatePointer("fine");
     expect(button.getBoundingClientRect().height).toBeLessThan(touchTarget());

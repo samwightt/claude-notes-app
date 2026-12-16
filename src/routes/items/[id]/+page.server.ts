@@ -2,15 +2,32 @@ import { error } from "@sveltejs/kit";
 import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
 import { library } from "../../../lib/server/library";
+import { noteName } from "../../../lib/notes/excerpt";
 import { PAGE_SIZE } from "../../../lib/grid/pagination";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   const { items } = library(db, requireUser(locals.user).id);
   const item = await items.find(params.id);
-  if (item?.kind !== "image" || item.deletedAt) error(404, "Image not found");
+  if ((item?.kind !== "image" && item?.kind !== "note") || item.deletedAt) {
+    error(404, "Item not found");
+  }
   const { newerId, olderId, index } = await items.imageNeighbours(item.id);
+  const boardPage = Math.floor(index / PAGE_SIZE) + 1;
+  if (item.kind === "note") {
+    return {
+      kind: "note" as const,
+      note: {
+        id: item.id,
+        name: item.title ?? noteName(item.body),
+        body: item.body ?? "",
+        createdAt: item.createdAt,
+      },
+      boardPage,
+    };
+  }
   return {
+    kind: "image" as const,
     item: {
       id: item.id,
       title: item.title,
@@ -27,6 +44,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     },
     newerId,
     olderId,
-    boardPage: Math.floor(index / PAGE_SIZE) + 1,
+    boardPage,
   };
 };

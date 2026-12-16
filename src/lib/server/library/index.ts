@@ -1,4 +1,16 @@
-import { and, asc, count, desc, eq, isNotNull, isNull, lt, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import * as v from "valibot";
 import type { Database } from "../db/types";
 import { DEFAULT_THEME, type Theme } from "../../theme";
@@ -8,6 +20,7 @@ type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
 
 const uuid = v.pipe(v.string(), v.uuid());
+const boardKinds = inArray(items.kind, ["image", "note"]);
 
 export function library(db: Database, userId: string) {
   if (!userId) throw new Error("A library needs a user id");
@@ -50,18 +63,22 @@ export function library(db: Database, userId: string) {
             ),
           )
           .orderBy(desc(items.createdAt), desc(items.id)),
-      async countImages() {
-        const [row] = await db
-          .select({ total: count() })
+      async countBoard() {
+        const rows = await db
+          .select({ kind: items.kind, total: count() })
           .from(items)
-          .where(and(eq(items.userId, userId), eq(items.kind, "image"), live));
-        return row.total;
+          .where(and(eq(items.userId, userId), boardKinds, live))
+          .groupBy(items.kind);
+        const totalOf = (kind: string) => rows.find((row) => row.kind === kind)?.total ?? 0;
+        const images = totalOf("image");
+        const notes = totalOf("note");
+        return { images, notes, total: images + notes };
       },
-      listImages: ({ limit, offset }: { limit: number; offset: number }) =>
+      listBoard: ({ limit, offset }: { limit: number; offset: number }) =>
         db
           .select()
           .from(items)
-          .where(and(eq(items.userId, userId), eq(items.kind, "image"), live))
+          .where(and(eq(items.userId, userId), boardKinds, live))
           .orderBy(desc(items.createdAt), desc(items.id))
           .limit(limit)
           .offset(offset),
@@ -84,7 +101,7 @@ export function library(db: Database, userId: string) {
         const [ahead] = await db
           .select({ total: count() })
           .from(items)
-          .where(and(images, sql`${imageOrder} > ${anchor}`));
+          .where(and(eq(items.userId, userId), boardKinds, live, sql`${imageOrder} > ${anchor}`));
         return { newerId: newer?.id ?? null, olderId: older?.id ?? null, index: ahead.total };
       },
       async trash(id: string, now = new Date()) {
@@ -105,11 +122,11 @@ export function library(db: Database, userId: string) {
           .returning({ id: items.id });
         return rows.length > 0;
       },
-      listTrashedImages: () =>
+      listTrashed: () =>
         db
           .select()
           .from(items)
-          .where(and(eq(items.userId, userId), eq(items.kind, "image"), isNotNull(items.deletedAt)))
+          .where(and(eq(items.userId, userId), boardKinds, isNotNull(items.deletedAt)))
           .orderBy(desc(items.deletedAt), desc(items.id)),
       purgeTrashedBefore: (cutoff: Date) =>
         db

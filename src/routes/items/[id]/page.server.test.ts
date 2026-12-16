@@ -45,7 +45,12 @@ describe("/items/[id] load", () => {
     );
     [{ id: note }] = await db
       .insert(items)
-      .values({ userId: "alice", kind: "note", body: "hi" })
+      .values({
+        userId: "alice",
+        kind: "note",
+        body: "hi there\nsecond line",
+        createdAt: new Date(Date.UTC(2025, 0, 1)),
+      })
       .returning({ id: items.id });
     [{ id: bobImage }] = await db
       .insert(items)
@@ -70,8 +75,23 @@ describe("/items/[id] load", () => {
     expect((await run("alice", ids[0])).boardPage).toBe(2);
   });
 
-  it("404s for notes, missing ids and other users' images", async () => {
-    await expect(run("alice", note)).rejects.toMatchObject({ status: 404 });
+  it("loads a note with its whole text", async () => {
+    const result = (await load({
+      locals: { user: { id: "alice" } },
+      params: { id: note },
+    } as never)) as { kind: string; note: { name: string; body: string }; boardPage: number };
+    expect(result).toMatchObject({
+      kind: "note",
+      note: { name: "hi there", body: "hi there\nsecond line" },
+      boardPage: 2,
+    });
+  });
+
+  it("404s for another user's note", async () => {
+    await expect(run("bob", note)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("404s for missing ids and other users' images", async () => {
     await expect(run("alice", "nope")).rejects.toMatchObject({ status: 404 });
     await expect(run("alice", bobImage)).rejects.toMatchObject({ status: 404 });
   });
