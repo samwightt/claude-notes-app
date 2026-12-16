@@ -1,3 +1,4 @@
+import { library } from "./library";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -399,5 +400,13 @@ describe("saveImageUploadIntoGroup", () => {
     await expect(upload(db, storage as never, theirs.id)).rejects.toMatchObject({ status: 404 });
     expect(storage.keys()).toEqual([]);
     expect((await getGroup(db, "u2", theirs.id))!.members).toEqual([]);
+  });
+
+  it("does not report a trashed image as a duplicate", async () => {
+    const { db, storage } = await setup();
+    const first = await saveImageUpload({ db, userId: "u1", storage, file: file(PNG, "a.png") });
+    await library(db, "u1").items.trash(first.id);
+    const second = await saveImageUpload({ db, userId: "u1", storage, file: file(PNG, "b.png") });
+    expect(second.exactDuplicates).toEqual([]);
   });
 });

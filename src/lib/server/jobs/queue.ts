@@ -4,6 +4,7 @@ import { getDatabaseConfig } from "../config";
 export const THUMBNAIL_TASK = "generate-thumbnail";
 export const SWEEP_TASK = "sweep-thumbnails";
 export const PURGE_INVITES_TASK = "purge-invites";
+export const PURGE_TRASH_TASK = "purge-trash";
 export const THUMBNAIL_MAX_ATTEMPTS = 5;
 export const HASH_TASK = "hash-image";
 export const HASH_MAX_ATTEMPTS = 5;

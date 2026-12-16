@@ -10,6 +10,7 @@ const recognizeItemText = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const ocr = { name: "ocr" };
 const hashImage = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const sweepMissingThumbnails = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const purgeTrash = vi.fn<(...args: unknown[]) => Promise<number>>();
 const purgeInvites = vi.fn<(...args: unknown[]) => Promise<number>>();
 const repairThumbnail = vi.fn<(id: string, userId: string) => Promise<boolean>>();
 
@@ -21,6 +22,7 @@ vi.mock("./ocr", () => ({ recognizeItemText }));
 vi.mock("../ocr", () => ({ getOcr: () => ocr }));
 vi.mock("./hash-image", () => ({ hashImage }));
 vi.mock("../auth/purge-invites", () => ({ purgeInvites }));
+vi.mock("./purge-trash", () => ({ purgeTrash }));
 vi.mock("./sweep", () => ({ sweepMissingThumbnails }));
 vi.mock("./queue", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./queue")>()),
@@ -28,7 +30,8 @@ vi.mock("./queue", async (importOriginal) => ({
 }));
 
 const { taskList } = await import("./tasks");
-const { OCR_TASK, THUMBNAIL_TASK, SWEEP_TASK, PURGE_INVITES_TASK } = await import("./queue");
+const { OCR_TASK, THUMBNAIL_TASK, SWEEP_TASK, PURGE_INVITES_TASK, PURGE_TRASH_TASK } =
+  await import("./queue");
 const { UnprocessableImageError } = await import("./thumbnail");
 const task = taskList[THUMBNAIL_TASK] as (payload: unknown, helpers: unknown) => Promise<void>;
 
@@ -145,5 +148,14 @@ describe("purge invites task", () => {
     await (taskList[PURGE_INVITES_TASK] as (p: unknown, h: unknown) => Promise<void>)({}, {});
     expect(purgeInvites).toHaveBeenCalledWith(db);
     expect(log).toHaveBeenCalledWith("Purged 2 old invites");
+  });
+});
+
+describe("purge trash task", () => {
+  it("purges expired trashed images with the shared db and storage", async () => {
+    purgeTrash.mockResolvedValue(2);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    await (taskList[PURGE_TRASH_TASK] as (p: unknown, h: unknown) => Promise<void>)({}, {});
+    expect(purgeTrash).toHaveBeenCalledWith({ db, storage });
   });
 });

@@ -55,4 +55,20 @@ describe("AppHeader", () => {
     expect(navigate).not.toHaveBeenCalled();
     screen.unmount();
   });
+
+  it("links to the trash and registers a Go to trash action", async () => {
+    const navigate = vi.fn<(path: string) => unknown>();
+    const screen = await render(AppHeader, { signedIn: true, navigate });
+    await expect
+      .element(page.getByRole("link", { name: "Trash" }))
+      .toHaveAttribute("href", "/trash");
+    expect(registry.dispatch("t")).toBe(true);
+    expect(navigate).toHaveBeenCalledWith("/trash");
+    screen.unmount();
+  });
+
+  it("hides the trash when signed out", async () => {
+    render(AppHeader, { signedIn: false });
+    await expect.element(page.getByRole("link", { name: "Trash" })).not.toBeInTheDocument();
+  });
 });

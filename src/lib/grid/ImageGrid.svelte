@@ -4,6 +4,7 @@
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { columnCount, landingIndex, step, type Direction, type Landing } from "./navigation.js";
+  import { setTrashed } from "#lib/trash/client.js";
   import { pageHref } from "./pagination.js";
   import Thumbnail from "./Thumbnail.svelte";
 
@@ -122,6 +123,18 @@
       run: () => {
         const image = images[selected];
         if (image) void goto(`/items/${image.id}`);
+      },
+      enabled: () =>
+        selected >= 0 &&
+        (document.activeElement === document.body || !!list?.contains(document.activeElement)),
+    },
+    {
+      id: "grid.trash",
+      label: "Move selected image to trash",
+      keys: ["Delete"],
+      run: () => {
+        const image = images[selected];
+        if (image) void setTrashed(image.id, true);
       },
       enabled: () =>
         selected >= 0 &&

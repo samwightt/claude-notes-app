@@ -8,7 +8,7 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ locals, params }) => {
   const { items } = library(db, requireUser(locals.user).id);
   const item = await items.find(params.id);
-  if (item?.kind !== "image") error(404, "Image not found");
+  if (item?.kind !== "image" || item.deletedAt) error(404, "Image not found");
   const { newerId, olderId, index } = await items.imageNeighbours(item.id);
   return {
     item: {

@@ -4,6 +4,7 @@
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
+  import { setTrashed } from "#lib/trash/client.js";
   import {
     dateSourceLabel,
     formatBytes,
@@ -22,7 +23,17 @@
   const boardHref = $derived(pageHref(data.boardPage));
   const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" });
 
+  async function moveToTrash() {
+    if (await setTrashed(item.id, true)) await goto(boardHref);
+  }
+
   useActions(() => [
+    {
+      id: "detail.trash",
+      label: "Move image to trash",
+      keys: ["Delete"],
+      run: () => void moveToTrash(),
+    },
     {
       id: "detail.newer",
       label: "Newer image",
@@ -63,6 +74,7 @@
       {:else}
         <span class="off" aria-hidden="true">Older →</span>
       {/if}
+      <button type="button" onclick={moveToTrash}>Move to trash</button>
     </nav>
   </header>
   <div class="body">
@@ -131,6 +143,19 @@
     flex: none;
     gap: var(--space-3);
     font-weight: normal;
+  }
+
+  nav button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  nav button:hover {
+    text-decoration: underline;
   }
 
   .off {
