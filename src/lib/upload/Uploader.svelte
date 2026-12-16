@@ -5,6 +5,9 @@
   import { createDragTracker } from "./drag-tracker.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { isTypingTarget } from "#lib/actions/registry.js";
+  import { saveLinkRequest, type SaveLinkResult } from "#lib/links/client.js";
+  import { urlFromTransfer } from "#lib/link-url.js";
+  import { toasts as sharedToasts } from "#lib/toast/toasts.svelte.js";
   import {
     createUploadQueue,
     filesFromTransfer,
@@ -22,8 +25,26 @@
     overlay?: boolean;
     toolbar?: boolean;
     children?: Snippet;
+    save?: (url: string) => Promise<SaveLinkResult>;
+    toasts?: Pick<typeof sharedToasts, "success" | "error">;
   };
-  let { dragging = $bindable(false), overlay = true, toolbar = true, children }: Props = $props();
+  let {
+    dragging = $bindable(false),
+    overlay = true,
+    toolbar = true,
+    children,
+    save = saveLinkRequest,
+    toasts = sharedToasts,
+  }: Props = $props();
+
+  let internalDrag = false;
+
+  async function saveUrl(url: string) {
+    const result = await save(url);
+    if (!result.ok) return toasts.error(result.error);
+    toasts.success(result.message);
+    await invalidateAll().catch(() => undefined);
+  }
 
   let input = $state<HTMLInputElement>();
   const drag = createDragTracker((active) => (dragging = active));
@@ -40,9 +61,19 @@
   function onPaste(event: ClipboardEvent) {
     if (isTypingTarget(event.target)) return;
     const files = filesFromTransfer(event.clipboardData);
-    if (files.length === 0) return;
+    if (files.length > 0) {
+      event.preventDefault();
+      queue.add(files);
+      return;
+    }
+    const url = urlFromTransfer(event.clipboardData);
+    if (!url) return;
     event.preventDefault();
-    queue.add(files);
+    void saveUrl(url);
+  }
+
+  function hasUrl(transfer: DataTransfer | null, target: EventTarget | null) {
+    return !internalDrag && !isTypingTarget(target) && !!transfer && [...transfer.types].includes("text/uri-list");
   }
 
   function onDragEnter(event: DragEvent) {
@@ -52,7 +83,7 @@
   }
 
   function onDragOver(event: DragEvent) {
-    if (!hasFiles(event.dataTransfer)) return;
+    if (!hasFiles(event.dataTransfer) && !hasUrl(event.dataTransfer, event.target)) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
   }
@@ -62,7 +93,16 @@
   }
 
   function onDrop(event: DragEvent) {
-    if (!hasFiles(event.dataTransfer)) return;
+    const acceptsUrl = hasUrl(event.dataTransfer, event.target);
+    internalDrag = false;
+    if (!hasFiles(event.dataTransfer)) {
+      if (!acceptsUrl) return;
+      event.preventDefault();
+      const url = urlFromTransfer(event.dataTransfer);
+      if (url) void saveUrl(url);
+      else toasts.error("Drop a single http or https link");
+      return;
+    }
     event.preventDefault();
     drag.reset();
     queue.add(filesFromTransfer(event.dataTransfer));
@@ -85,7 +125,11 @@
   ondragover={onDragOver}
   ondragleave={onDragLeave}
   ondrop={onDrop}
-  ondragend={drag.reset}
+  ondragstart={() => (internalDrag = true)}
+  ondragend={() => {
+    internalDrag = false;
+    drag.reset();
+  }}
   onblur={drag.reset}
 />
 

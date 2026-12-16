@@ -66,3 +66,28 @@ export const LINK_SAVED_NO_PREVIEW = "Saved, but the preview could not be queued
 export function linkSavedMessage(queued: boolean) {
   return queued ? LINK_SAVED : LINK_SAVED_NO_PREVIEW;
 }
+
+function urlLines(text: string) {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"));
+}
+
+function asLinkUrl(value: string) {
+  const parsed = v.safeParse(linkUrlSchema, value);
+  return parsed.success && /^https?:\/\//i.test(parsed.output) ? parsed.output : null;
+}
+
+export function singleUrl(text: string, uriList = false) {
+  const lines = uriList ? urlLines(text) : [text.trim()];
+  const urls = [...new Set(lines.map(asLinkUrl))];
+  return urls.length === 1 ? urls[0] : null;
+}
+
+export function urlFromTransfer(transfer: Pick<DataTransfer, "files" | "getData"> | null) {
+  if (!transfer || transfer.files.length > 0) return null;
+  return (
+    singleUrl(transfer.getData("text/uri-list"), true) ?? singleUrl(transfer.getData("text/plain"))
+  );
+}
