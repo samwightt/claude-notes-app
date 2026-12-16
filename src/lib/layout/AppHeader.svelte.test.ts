@@ -87,7 +87,7 @@ describe("AppHeader", () => {
 
   it("eases link colour through the motion token and not under reduced motion", async () => {
     render(AppHeader, { signedIn: true });
-    const link = page.getByRole("link", { name: "Settings" }).element();
+    const link = page.getByRole("link", { name: "Trash" }).element();
     const style = getComputedStyle(link);
     expect(style.transitionProperty).toBe("color");
     expect(style.transitionDuration).toBe("0.1s");
