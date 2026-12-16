@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import "../app.css";
   import ShortcutHelp from "#lib/actions/ShortcutHelp.svelte";
   import { handleKeydown, registry } from "#lib/actions/registry.js";
@@ -9,6 +10,10 @@
   let { children, data } = $props();
 
   $effect(() => syncTheme(document, data.theme));
+  $effect(() => {
+    const shortcuts = data.shortcuts;
+    untrack(() => registry.setOverrides(shortcuts));
+  });
 </script>
 
 <svelte:window onkeydown={(event) => handleKeydown(registry, event)} />

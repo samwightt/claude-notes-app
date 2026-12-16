@@ -167,6 +167,18 @@ export const userSettings = pgTable("user_settings", {
     .default("device"),
 });
 
+export const shortcutOverrides = pgTable(
+  "shortcut_overrides",
+  {
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    actionId: text().notNull(),
+    keys: text().array().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.actionId] })],
+);
+
 export const appSetup = pgTable(
   "app_setup",
   {

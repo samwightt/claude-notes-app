@@ -308,6 +308,37 @@ describe("library image neighbours", () => {
   });
 });
 
+describe("library shortcut overrides", () => {
+  it("stores, replaces and resets overrides per user", async () => {
+    const { alice, bob } = await setup();
+    await alice.shortcuts.set("detail.newer", ["n"]);
+    await alice.shortcuts.set("detail.newer", ["m", "ArrowUp"]);
+    await alice.shortcuts.set("grid.open", ["o"]);
+    await bob.shortcuts.set("detail.newer", ["b"]);
+
+    expect(await alice.shortcuts.list()).toEqual({
+      "detail.newer": ["m", "ArrowUp"],
+      "grid.open": ["o"],
+    });
+    expect(await bob.shortcuts.list()).toEqual({ "detail.newer": ["b"] });
+
+    await alice.shortcuts.reset("detail.newer");
+    expect(await alice.shortcuts.list()).toEqual({ "grid.open": ["o"] });
+    expect(await bob.shortcuts.list()).toEqual({ "detail.newer": ["b"] });
+  });
+
+  it("resets only the user's own overrides", async () => {
+    const { alice, bob } = await setup();
+    await alice.shortcuts.set("a.b", ["x"]);
+    await bob.shortcuts.set("a.b", ["y"]);
+    await alice.shortcuts.resetAll();
+    expect(await alice.shortcuts.list()).toEqual({});
+    expect(await bob.shortcuts.list()).toEqual({ "a.b": ["y"] });
+    await alice.shortcuts.reset("a.b");
+    expect(await bob.shortcuts.list()).toEqual({ "a.b": ["y"] });
+  });
+});
+
 describe("library image strip", () => {
   it("lists images newest first around the current one, past notes, within the radius", async () => {
     const { alice, bob } = await setup();

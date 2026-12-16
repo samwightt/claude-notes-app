@@ -6,6 +6,7 @@
   import { authClient, passwordClients } from "#lib/auth-client.js";
   import type { PasswordClient } from "#lib/password-client.js";
   import { requireData, type PasskeyClient, type PasskeyRow } from "#lib/passkeys.js";
+  import KeyboardSettings from "./KeyboardSettings.svelte";
   import PasskeySettings from "./PasskeySettings.svelte";
   import PasswordSettings from "./PasswordSettings.svelte";
   import StorageUsage from "./StorageUsage.svelte";
@@ -17,6 +18,7 @@
     data: {
       passkeys: PasskeyRow[];
       themeForm: SuperValidated<{ theme: Theme }>;
+      shortcuts?: Record<string, string[]>;
       password: { enabled: boolean; username: string | null; hasPassword: boolean };
       activity: ComponentProps<typeof SignInActivity>["activity"];
       usage: ComponentProps<typeof StorageUsage>["usage"];
@@ -38,6 +40,7 @@
 
   const sections = $derived([
     { id: "appearance", title: "Appearance" },
+    { id: "keyboard", title: "Keyboard" },
     { id: "passkeys", title: "Passkeys" },
     { id: "status", title: "System status" },
     ...(data.password.enabled ? [{ id: "password", title: "Password" }] : []),
@@ -59,6 +62,9 @@
 <div class="sections">
   <SettingsSection id="appearance" title="Appearance">
     <ThemeSetting data={data.themeForm} />
+  </SettingsSection>
+  <SettingsSection id="keyboard" title="Keyboard">
+    <KeyboardSettings overrides={data.shortcuts ?? {}} />
   </SettingsSection>
   <SettingsSection id="passkeys" title="Passkeys">
     <PasskeySettings

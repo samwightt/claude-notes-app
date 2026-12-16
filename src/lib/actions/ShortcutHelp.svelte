@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { motionFade, motionFly } from "#lib/motion.js";
+  import { keyLabel } from "./overrides.js";
   import { registry, type Action } from "./registry.js";
 
   let open = $state(false);
@@ -54,9 +55,6 @@
     };
   });
 
-  function keyLabel(key: string) {
-    return key.replace(/^Arrow/, "") + (key.startsWith("Arrow") ? " arrow" : "");
-  }
 </script>
 
 {#if open}
