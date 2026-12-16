@@ -16,8 +16,10 @@
     onSettled: () => void invalidateAll(),
   });
 
+  type Props = { dragging?: boolean; overlay?: boolean };
+  let { dragging = $bindable(false), overlay = true }: Props = $props();
+
   let input = $state<HTMLInputElement>();
-  let dragging = $state(false);
   const drag = createDragTracker((active) => (dragging = active));
 
   useActions(() => [
@@ -25,7 +27,7 @@
       id: "upload.choose",
       label: "Upload images",
       keys: ["u"],
-      run: () => input?.click(),
+      run: choose,
     },
   ]);
 
@@ -66,6 +68,9 @@
     input.value = "";
   }
 
+  export function choose() {
+    input?.click();
+  }
 </script>
 
 <svelte:window
@@ -89,11 +94,11 @@
 />
 
 <div class="toolbar">
-  <button type="button" onclick={() => input?.click()}>Upload images</button>
+  <button type="button" onclick={choose}>Upload images</button>
   <span class="hint">or paste, or drop files anywhere on the page</span>
 </div>
 
-{#if dragging}
+{#if dragging && overlay}
   <div class="drop" role="presentation" aria-hidden="true">Drop images to upload</div>
 {/if}
 

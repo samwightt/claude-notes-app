@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>%sveltekit.status% · Magpie</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --page: light-dark(#c6cad0, #2b2d31);
+        --surface: light-dark(#eceef0, #383b40);
+        --border: light-dark(#878c94, #0f1012);
+        --text: light-dark(#1f2124, #d8dadd);
+        --muted: light-dark(#4f545b, #bcc0c6);
+        --accent: light-dark(#7a4600, #f2b457);
+        --bar: linear-gradient(light-dark(#f6f7f8, #4d5157), light-dark(#d9dce0, #3a3d42));
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        background: var(--page);
+        color: var(--text);
+        font:
+          11px/1.4 "Lucida Grande",
+          "Segoe UI",
+          Tahoma,
+          sans-serif;
+      }
+      .panel {
+        width: min(380px, calc(100vw - 16px));
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        background: var(--surface);
+        box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+      }
+      h1 {
+        margin: 0;
+        padding: 4px 8px;
+        background: var(--bar);
+        border-bottom: 1px solid var(--border);
+        border-radius: 3px 3px 0 0;
+        font-size: 11px;
+      }
+      h1 span {
+        color: var(--accent);
+      }
+      .body {
+        padding: 12px;
+      }
+      p {
+        margin: 0 0 12px;
+      }
+      .detail {
+        color: var(--muted);
+      }
+      a {
+        color: var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <section class="panel">
+      <h1><span>%sveltekit.status%</span> Magpie hit a problem</h1>
+      <div class="body">
+        <p>Something went wrong before the page could load.</p>
+        <p class="detail">%sveltekit.error.message%</p>
+        <p><a href="/">Back to library</a></p>
+      </div>
+    </section>
+  </body>
+</html>
