@@ -31,6 +31,7 @@
       </span>
       <span class="break"></span>
     {/if}
+    <span class="touch-hint">Touch and hold a tile to select</span>
   </div>
 </header>
 
@@ -56,8 +57,13 @@
     font-size: var(--font-size);
   }
 
+  .touch-hint {
+    display: none;
+  }
+
   .count,
-  .hint {
+  .hint,
+  .touch-hint {
     font-weight: normal;
     color: var(--color-text-muted);
   }
@@ -98,6 +104,11 @@
   @media (pointer: coarse) {
     .hint {
       display: none;
+    }
+
+    .touch-hint {
+      display: block;
+      flex-basis: 100%;
     }
   }
 </style>
