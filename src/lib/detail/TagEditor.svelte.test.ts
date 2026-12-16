@@ -4,6 +4,7 @@ import { render } from "vitest-browser-svelte";
 import { defaults } from "sveltekit-superforms";
 import { valibot } from "sveltekit-superforms/adapters";
 import { addTagSchema } from "./tag-schemas.js";
+import { handleKeydown, registry } from "#lib/actions/registry.js";
 import TagEditor from "./TagEditor.svelte";
 
 const form = () => defaults({ name: "" }, valibot(addTagSchema));
@@ -27,6 +28,12 @@ describe("tag editor", () => {
     await expect
       .element(page.getByRole("link", { name: "big cats" }))
       .toHaveAttribute("href", "/?tag=big+cats");
+  });
+
+  it("focuses the tag field with the t shortcut", async () => {
+    render(TagEditor, { tags: [], knownTags: [], form: form() });
+    handleKeydown(registry, new KeyboardEvent("keydown", { key: "t", cancelable: true }));
+    await expect.element(page.getByRole("combobox", { name: "Add a tag" })).toHaveFocus();
   });
 
   it("says so when there are no tags", async () => {

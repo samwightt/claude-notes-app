@@ -10,34 +10,31 @@
   import Thumbnail from "./Thumbnail.svelte";
   import LinkTile from "#lib/links/LinkTile.svelte";
   import type { LinkTileItem } from "#lib/links/tile.js";
+  import type { BoardItem } from "./board-item.js";
 
-  type GridItem =
-    | {
-      id: string;
-      kind: "image";
-      name: string | null;
-      thumbnailFailed?: boolean;
-      createdAt?: string;
-    }
-    | { id: string; kind: "note"; name: string; excerpt: string; createdAt?: string }
-    | ({ kind: "link"; createdAt?: string } & LinkTileItem);
   let {
     items,
     page,
     pages,
     query = "",
     view = "grid",
-  }: { items: GridItem[]; page: number; pages: number; query?: string; view?: BoardView } = $props();
+  }: {
+    items: BoardItem[];
+    page: number;
+    pages: number;
+    query?: string;
+    view?: BoardView;
+  } = $props();
 
   const kindLabels = { image: "Image", note: "Note", link: "Link" } as const;
   const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-  function title(item: GridItem) {
+  function title(item: BoardItem) {
     if (item.kind === "link") return item.title ?? item.host;
     return item.name ?? "Untitled image";
   }
 
-  function created(item: GridItem) {
+  function created(item: BoardItem) {
     return item.createdAt ? dateFormat.format(new Date(item.createdAt)) : "";
   }
 
@@ -265,7 +262,7 @@
   {/each}
 </ul>
 
-{#snippet row(item: GridItem)}
+{#snippet row(item: BoardItem)}
   <span class="thumb">
     {#if item.kind === "image"}
       <Thumbnail id={item.id} retry={items} failed={item.thumbnailFailed ?? false} />
