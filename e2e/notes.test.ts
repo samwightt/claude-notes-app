@@ -58,3 +58,26 @@ test("edits a note inline, autosaves, and keeps edits after a reload", async ({ 
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("steps between notes with the toolbar and arrow keys", async ({ page }) => {
+  await addAuthenticator(page);
+  await createAccount(page, "Sam");
+
+  for (const text of ["First note\nolder body", "Second note\nnewer body"]) {
+    await page.getByRole("button", { name: "New note" }).click();
+    await page.getByRole("textbox", { name: "Note" }).fill(text);
+    await page.getByRole("button", { name: "Save note" }).click();
+    await expect(page.getByRole("link", { name: text.split("\n")[0] })).toBeVisible();
+  }
+
+  await page.getByRole("link", { name: "Second note" }).click();
+  await expect(page.getByRole("heading", { name: "Second note" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "← Newer" })).toBeDisabled();
+
+  await page.getByRole("link", { name: "Older →" }).click();
+  await expect(page.getByRole("heading", { name: "First note" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Older →" })).toBeDisabled();
+
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("heading", { name: "Second note" })).toBeVisible();
+});
