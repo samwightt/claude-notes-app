@@ -21,3 +21,10 @@ Needs `BETTER_AUTH_SECRET`, `ORIGIN` and `PASSKEY_RP_ID` (see `.env.example`); f
 ## Storage
 
 `src/lib/server/storage` exposes `getStorage()` with `put`, `get` (web stream, `null` when missing) and `delete`. It talks to RustFS via the S3 API using `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` and `S3_BUCKET`, and creates the bucket on first use. It throws if a variable is unset; `mise` loads `.env` into the environment. Unit tests use `createMemoryStorage()` and need no Docker. To check against a real RustFS, run `mise run up` and then `S3_INTEGRATION=1 pnpm test`.
+
+
+## OCR
+
+`mise run up` also builds and starts a PaddleOCR service (PP-OCRv5 mobile models, CPU) from `ocr/`, on `127.0.0.1:8866`. It is a small FastAPI app: `POST /ocr` with the raw image bytes returns `{ text, lines: [{ text, confidence }] }`, and `GET /health` is used by the compose healthcheck. Models are downloaded during `docker build` and baked into the image, so it starts offline. It runs natively on linux/arm64 (Docker or OrbStack on Apple Silicon); PyPI has no arm64 `paddlepaddle` wheel, so the Dockerfile installs it from Paddle's own index.
+
+`src/lib/server/ocr` exposes `getOcr()` (reads `OCR_URL`) with `recognize(bytes)`. Unit tests use `createMemoryOcr()`. To check the real service, run `mise run ocr:test` for a curl against the fixture, or `OCR_INTEGRATION=1 pnpm test`.

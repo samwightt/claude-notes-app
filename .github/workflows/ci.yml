@@ -35,3 +35,20 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:e2e
+
+  ocr-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t magpie-ocr ocr
+      - run: docker run -d --name ocr -p 8866:8866 magpie-ocr
+      - run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8866/health && break
+            sleep 2
+          done
+          curl -sf --data-binary @src/lib/server/ocr/fixtures/magpie-ocr-test.png http://localhost:8866/ocr | tee result.json
+          grep -qi magpie result.json && grep -q 42 result.json
+      - if: failure()
+        run: docker logs ocr

@@ -17,6 +17,14 @@ services:
       RUSTFS_SECRET_KEY: rustfsadmin
     ports: ["9000:9000", "9001:9001"]
     volumes: ["s3data:/data"]
+  ocr:
+    build: ./ocr
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8866/health')"]
+      interval: 5s
+      start_period: 60s
+      retries: 20
+    ports: ["127.0.0.1:8866:8866"]
 volumes:
   pgdata:
   s3data:
