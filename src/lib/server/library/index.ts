@@ -363,12 +363,12 @@ export function library(db: Database, userId: string) {
         return row;
       },
       async listWithCounts() {
-        const live = and(eq(items.userId, userId), isNull(items.deletedAt), boardKinds);
+        const liveBoardItem = and(eq(items.userId, userId), live, boardKinds);
         return db
           .select({ id: tags.id, name: tags.name, count: count(items.id) })
           .from(tags)
           .leftJoin(itemTags, eq(itemTags.tagId, tags.id))
-          .leftJoin(items, and(eq(items.id, itemTags.itemId), live))
+          .leftJoin(items, and(eq(items.id, itemTags.itemId), liveBoardItem))
           .where(eq(tags.userId, userId))
           .groupBy(tags.id, tags.name)
           .orderBy(sql`lower(${tags.name})`);
