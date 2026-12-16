@@ -35,4 +35,9 @@ describe("rangeLabel", () => {
     expect(rangeLabel(counts, 2, 60)).toBe("61–120 of 130 items");
     expect(rangeLabel(counts, 3, 60)).toBe("121–130 of 130 items");
   });
+
+  it("uses the same noun as the count for mixed and single-kind libraries", () => {
+    expect(rangeLabel({ images: 0, notes: 61 }, 2, 60)).toBe("61–61 of 61 notes");
+    expect(rangeLabel({ images: 0, notes: 0, links: 0 }, 1, 60)).toBe("0 images");
+  });
 });

@@ -52,6 +52,21 @@ describe("library page", () => {
     expect(click).toHaveBeenCalledOnce();
   });
 
+  it("opens the file chooser from the header button on a populated board", async () => {
+    render(Page, {
+      data: {
+        ...empty,
+        items: [{ id: "i", kind: "image", name: "a.png" }],
+        total: 1,
+        counts: { images: 1, notes: 0, links: 0 },
+      },
+    } as never);
+    const input = document.querySelector<HTMLInputElement>("[data-testid='upload-input']")!;
+    const click = vi.spyOn(input, "click").mockImplementation(() => {});
+    await page.getByRole("button", { name: "Upload images" }).click();
+    expect(click).toHaveBeenCalledOnce();
+  });
+
   it("highlights the empty zone while files are dragged over the page", async () => {
     const { container } = await render(Page, { data: empty } as never);
     const data = new DataTransfer();
@@ -68,7 +83,7 @@ describe("library page", () => {
     expect(page.getByRole("button", { name: "Add link" }).elements()).toHaveLength(1);
   });
 
-  it("shows saved links in the grid instead of the empty state and keeps Add link in the toolbar", async () => {
+  it("shows saved links in the grid instead of the empty state and keeps Add link in the actions strip", async () => {
     const link = {
       id: "1",
       kind: "link",
@@ -108,11 +123,10 @@ describe("library page", () => {
         pages: 3,
       },
     } as never);
-    const header = page.getByRole("heading", { name: /Library/ });
-    expect(header.element().textContent).toContain("61–120 of 130 images");
-    const upload = page.getByRole("button", { name: "Upload images" });
-    expect(header.element().contains(upload.element())).toBe(true);
-    expect(upload.elements()).toHaveLength(1);
+    await expect
+      .element(page.getByRole("heading", { name: "Library 61–120 of 130 images" }))
+      .toBeVisible();
+    expect(page.getByRole("button", { name: "Upload images" }).elements()).toHaveLength(1);
   });
 
   it("keeps New note available in the empty state", async () => {
