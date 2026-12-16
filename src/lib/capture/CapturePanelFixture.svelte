@@ -1,13 +1,21 @@
 <script lang="ts">
+  import { untrack } from "svelte";
+  import type { Action } from "#lib/actions/registry.js";
   import PanelOpener from "./PanelOpener.svelte";
   import { useCapturePanel } from "./use-capture-panel.svelte.js";
   import { openPanel } from "./open-panel.svelte.js";
 
-  let { onshow, onclose }: { onshow?: () => void; onclose?: () => void } = $props();
+  type Props = {
+    open: Pick<Action, "id" | "label" | "keys">;
+    cancel: Pick<Action, "id" | "label" | "keys" | "layer">;
+    onshow?: () => void;
+    onclose?: () => void;
+  };
+  let { open, cancel, onshow, onclose }: Props = $props();
   const panel = useCapturePanel({
     id: "note",
-    open: { actionId: "fixture.open", label: "Open the fixture", key: "f" },
-    cancel: { actionId: "fixture.cancel", label: "Close the fixture" },
+    open: untrack(() => ({ ...open })),
+    cancel: untrack(() => ({ ...cancel })),
     onshow: () => onshow?.(),
     onclose: () => onclose?.(),
   });

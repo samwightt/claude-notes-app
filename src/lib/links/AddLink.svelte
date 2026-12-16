@@ -19,8 +19,8 @@
 
   const panel = useCapturePanel({
     id: "link",
-    open: { actionId: "link.add", label: "Add a link", key: "a" },
-    cancel: { actionId: "link.cancel", label: "Close the add link form" },
+    open: { id: "link.add", label: "Add a link", keys: ["a"] },
+    cancel: { id: "link.cancel", label: "Close the add link form", keys: ["Escape"], layer: "form" },
     onshow: () => (serverError = null),
     onclose: () => {
       serverError = null;

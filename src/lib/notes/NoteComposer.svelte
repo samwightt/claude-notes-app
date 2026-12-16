@@ -13,8 +13,8 @@
 
   const panel = useCapturePanel({
     id: "note",
-    open: { actionId: "note.new", label: "New note", key: "n" },
-    cancel: { actionId: "note.cancel", label: "Cancel the new note" },
+    open: { id: "note.new", label: "New note", keys: ["n"] },
+    cancel: { id: "note.cancel", label: "Cancel the new note", keys: ["Escape"], layer: "form" },
     onclose: () => (body = ""),
   });
 

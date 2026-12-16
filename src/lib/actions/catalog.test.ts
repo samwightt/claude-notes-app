@@ -25,7 +25,7 @@ const declared = new Map<string, Declared>();
 for (const file of sourceFiles("src")) {
   if (/\/actions\/(catalog|registry|use-actions|overrides|hints)/.test(file)) continue;
   const text = readFileSync(file, "utf8");
-  if (!/useActions\(|registry\.register\(/.test(text)) continue;
+  if (!/useActions\(|useCapturePanel\(|registry\.register\(/.test(text)) continue;
   const starts = [...text.matchAll(/\bid: "([a-z][a-z0-9.-]*)",?\s*(?:\n\s*)?label:/g)];
   starts.forEach((match, index) => {
     const chunk = text.slice(match.index, starts[index + 1]?.index ?? text.length);

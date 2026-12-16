@@ -1,6 +1,7 @@
 import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { useActions } from "#lib/actions/use-actions.svelte.js";
+import type { Action } from "#lib/actions/registry.js";
 import { openPanel, type PanelId } from "./open-panel.svelte.js";
 
 export type CapturePanel = ReturnType<typeof useCapturePanel>;
@@ -19,8 +20,8 @@ function remember<T extends HTMLElement>(
 
 export function useCapturePanel(options: {
   id: PanelId;
-  open: { actionId: string; label: string; key: string };
-  cancel: { actionId: string; label: string };
+  open: Pick<Action, "id" | "label" | "keys">;
+  cancel: Pick<Action, "id" | "label" | "keys" | "layer">;
   onshow?: () => void;
   onclose?: () => void;
 }) {
@@ -49,18 +50,9 @@ export function useCapturePanel(options: {
   });
 
   useActions(() => [
+    { ...options.open, run: () => void show(), enabled: () => !isOpen() },
     {
-      id: options.open.actionId,
-      label: options.open.label,
-      keys: [options.open.key],
-      run: () => void show(),
-      enabled: () => !isOpen(),
-    },
-    {
-      id: options.cancel.actionId,
-      label: options.cancel.label,
-      keys: ["Escape"],
-      layer: "form",
+      ...options.cancel,
       allowInInputs: true,
       run: () => void close(),
       enabled: isOpen,
