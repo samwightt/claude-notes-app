@@ -421,4 +421,21 @@ describe("registry find", () => {
     expect(registry.find("next")?.keys).toEqual(["n"]);
     expect(registry.find("missing")).toBeUndefined();
   });
+
+  it("lists the catalog first, with registered actions that are not in it after", () => {
+    const registry = createRegistry({
+      catalog: [{ id: "a", label: "A", keys: ["a"], layer: "form" }],
+    });
+    registry.register(
+      { id: "a", label: "A page", keys: ["z"], run: () => {} },
+      { id: "b", label: "B", keys: ["b"], run: () => {} },
+    );
+    expect(registry.known()).toEqual([
+      { id: "a", label: "A", keys: ["a"], layer: "form" },
+      { id: "b", label: "B", keys: ["b"], layer: "page" },
+    ]);
+    expect(createRegistry({ catalog: [{ id: "c", label: "C", keys: ["c"] }] }).known()).toEqual([
+      { id: "c", label: "C", keys: ["c"], layer: "page" },
+    ]);
+  });
 });
