@@ -81,7 +81,7 @@ select:disabled {
 
 :focus-visible {
   outline: var(--focus-ring);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 input::placeholder,
@@ -134,7 +134,6 @@ button:disabled {
 
 button[aria-busy="true"] {
   opacity: 0.8;
-  cursor: progress;
   pointer-events: none;
   background:
     repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.22) 0 6px, transparent 6px 12px),

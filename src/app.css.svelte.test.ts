@@ -1,3 +1,4 @@
+import { userEvent } from "vite-plus/test/browser";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import "./app.css";
 
@@ -24,7 +25,6 @@ describe("shared button states", () => {
     const button = mount('<button aria-busy="true">Save</button>').querySelector("button")!;
     const style = getComputedStyle(button);
     expect(style.pointerEvents).toBe("none");
-    expect(style.cursor).toBe("progress");
     expect(style.animationName).toBe("button-busy");
   });
 
@@ -39,12 +39,21 @@ describe("shared button states", () => {
     expect(getComputedStyle(secondary).fontWeight).toBe("400");
   });
 
-  it("draws the shared focus ring on keyboard focus", () => {
+  it("draws the shared focus ring on keyboard focus", async () => {
     const button = mount("<button>Save</button>").querySelector("button")!;
-    button.focus({ focusVisible: true } as FocusOptions);
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(button);
     const style = getComputedStyle(button);
     expect(style.outlineWidth).toBe("2px");
     expect(style.outlineStyle).toBe("solid");
+  });
+
+  it("brightens on hover and insets when pressed", async () => {
+    const button = mount("<button>Save</button>").querySelector("button")!;
+    expect(getComputedStyle(button).filter).toBe("none");
+    button.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    await userEvent.hover(button);
+    expect(getComputedStyle(button).filter).toContain("brightness(1.12)");
   });
 
   it("styles links with the button class like buttons", () => {
@@ -63,5 +72,17 @@ describe("shared input states", () => {
     );
     expect(getComputedStyle(input).fontFamily).toBe(getComputedStyle(document.body).fontFamily);
     expect(getComputedStyle(disabled).opacity).toBe("0.5");
+  });
+
+  it("leaves radios and checkboxes with their native look", () => {
+    const [radio, text] = mount('<input type="radio" /><input />').querySelectorAll("input");
+    expect(getComputedStyle(radio).boxShadow).toBe("none");
+    expect(getComputedStyle(text).boxShadow).not.toBe("none");
+  });
+
+  it("outlines a focused text input with the shared ring", async () => {
+    const input = mount("<input />").querySelector("input")!;
+    await userEvent.keyboard("{Tab}");
+    expect(getComputedStyle(input).outlineWidth).toBe("2px");
   });
 });

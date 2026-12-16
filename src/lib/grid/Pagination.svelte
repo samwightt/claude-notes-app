@@ -39,7 +39,11 @@
     padding: var(--space-2);
   }
 
-  a,
+  a {
+    min-width: 28px;
+    padding-inline: var(--space-2);
+  }
+
   .current,
   .disabled,
   .gap {

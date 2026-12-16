@@ -43,8 +43,4 @@
   .toast button {
     min-height: var(--touch-target);
   }
-
-  .toast button {
-    min-height: var(--touch-target);
-  }
 </style>
