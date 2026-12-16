@@ -1,4 +1,5 @@
-import { arrowAndVim, layers, type Registry } from "./registry.js";
+import { arrowAndVim, layers } from "./keys.js";
+import type { Registry } from "./registry.js";
 
 export type Overrides = Record<string, string[]>;
 
