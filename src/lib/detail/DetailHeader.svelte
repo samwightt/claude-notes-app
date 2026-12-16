@@ -1,0 +1,99 @@
+<script lang="ts">
+  let {
+    name,
+    noun,
+    newerId,
+    olderId,
+    boardHref,
+    ontrash,
+  }: {
+    name: string;
+    noun: string;
+    newerId: string | null;
+    olderId: string | null;
+    boardHref: string;
+    ontrash: () => void;
+  } = $props();
+</script>
+
+<header>
+  <h2>{name}</h2>
+  <nav aria-label={`${noun[0].toUpperCase()}${noun.slice(1)} navigation`}>
+    {#if newerId}
+      <a class="button secondary" href={`/items/${newerId}`} title={`Newer ${noun} (← or h)`}
+        >← Newer</a
+      >
+    {:else}
+      <button type="button" class="secondary" disabled title={`This is the newest ${noun}`}
+        >← Newer</button
+      >
+    {/if}
+    <a class="button secondary" href={boardHref} title="Back to the board (Esc)">Board</a>
+    {#if olderId}
+      <a class="button secondary" href={`/items/${olderId}`} title={`Older ${noun} (→ or l)`}
+        >Older →</a
+      >
+    {:else}
+      <button type="button" class="secondary" disabled title={`This is the oldest ${noun}`}
+        >Older →</button
+      >
+    {/if}
+  </nav>
+  <button type="button" class="danger" onclick={ontrash}>Move to trash</button>
+</header>
+
+<style>
+  header {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    background: var(--gradient-bar);
+    border-bottom: 1px solid var(--color-border);
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--font-size);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  nav {
+    display: flex;
+    flex: none;
+    gap: var(--space-1);
+  }
+
+  nav > * {
+    min-width: 4.5em;
+  }
+
+  @media (pointer: coarse) {
+    nav > * {
+      min-width: var(--touch-target);
+    }
+  }
+
+  @media (max-width: 640px) {
+    header {
+      flex-wrap: wrap;
+    }
+
+    h2 {
+      flex: 1 1 100%;
+    }
+
+    nav {
+      flex: 1;
+    }
+
+    nav > * {
+      flex: 1;
+    }
+  }
+</style>
