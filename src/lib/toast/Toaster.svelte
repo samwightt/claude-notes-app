@@ -41,10 +41,6 @@
     gap: var(--space-1);
   }
 
-  .toaster:empty {
-    display: none;
-  }
-
   .toast {
     display: flex;
     align-items: center;
