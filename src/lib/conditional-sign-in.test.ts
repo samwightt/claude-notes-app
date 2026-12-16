@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { startConditionalSignIn } from "./conditional-sign-in";
 
 function client(result: { error?: unknown } | null) {
-  const passkey = vi.fn<() => Promise<unknown>>().mockResolvedValue(result);
+  const passkey = vi.fn<() => Promise<{ error?: unknown } | null>>().mockResolvedValue(result);
   return { passkey, client: { signIn: { passkey } } };
 }
 

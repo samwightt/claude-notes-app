@@ -6,13 +6,19 @@
 
   let error = $state("");
 
+  const startAutofill = () =>
+    startConditionalSignIn(authClient, () => goto("/", { invalidateAll: true }));
+
   onMount(() => {
-    void startConditionalSignIn(authClient, () => goto("/", { invalidateAll: true }));
+    void startAutofill();
   });
 
   async function signIn() {
     const res = await authClient.signIn.passkey();
-    if (res?.error) error = res.error.message ?? "Sign in failed";
+    if (res?.error) {
+      error = res.error.message ?? "Sign in failed";
+      void startAutofill();
+    }
     else await goto("/", { invalidateAll: true });
   }
 </script>
