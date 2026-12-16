@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { user } from "./auth-schema";
 import { items } from "./schema";
 import { createTestDb, createTestUser } from "./test-helpers";
@@ -133,5 +133,21 @@ describe("group guards in the database", () => {
     const { db, userId, group } = await setup(2);
     await db.delete(user).where(eq(user.id, userId));
     expect(await db.select().from(items).where(eq(items.id, group.id))).toEqual([]);
+  });
+
+  it("renumbers after deleting several members in one statement", async () => {
+    const { db, members, positions } = await setup(5);
+    await db.delete(items).where(inArray(items.id, [members[0].id, members[3].id]));
+    expect(await positions()).toEqual([
+      ["1", 0],
+      ["2", 1],
+      ["4", 2],
+    ]);
+  });
+
+  it("deletes every member and the group in one statement", async () => {
+    const { db, group, members } = await setup(2);
+    await db.delete(items).where(inArray(items.id, [group.id, ...members.map((m) => m.id)]));
+    expect(await db.select().from(items)).toEqual([]);
   });
 });
