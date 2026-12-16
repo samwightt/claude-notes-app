@@ -4,7 +4,8 @@ import { render } from "vitest-browser-svelte";
 
 const passkey = vi.hoisted(() => vi.fn<(opts?: { autoFill?: boolean }) => Promise<unknown>>());
 
-vi.mock("$app/navigation", () => ({ goto: vi.fn<() => void>() }));
+const goto = vi.hoisted(() => vi.fn<(...args: unknown[]) => void>());
+vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("../../lib/auth-client", () => ({ authClient: { signIn: { passkey } } }));
 vi.mock("../../lib/conditional-sign-in", async (orig) => {
   const mod = await orig<typeof import("../../lib/conditional-sign-in")>();
@@ -36,5 +37,33 @@ describe("login page", () => {
     await vi.waitFor(() =>
       expect(passkey.mock.calls.filter(([o]) => o?.autoFill).length).toBeGreaterThanOrEqual(2),
     );
+  });
+
+  it("links to account creation", async () => {
+    passkey.mockReset();
+    passkey.mockResolvedValue(null);
+    render(Page);
+    await expect
+      .element(page.getByRole("link", { name: "Create an account" }))
+      .toHaveAttribute("href", "/setup");
+  });
+
+  it("goes home after a successful button sign-in", async () => {
+    goto.mockReset();
+    passkey.mockReset();
+    passkey.mockResolvedValueOnce(null).mockResolvedValueOnce({ data: {} });
+    passkey.mockResolvedValue(null);
+    render(Page);
+    await page.getByRole("button", { name: "Sign in with passkey" }).click();
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith("/", { invalidateAll: true }));
+  });
+
+  it("falls back to a generic message when the error has none", async () => {
+    passkey.mockReset();
+    passkey.mockResolvedValueOnce(null).mockResolvedValueOnce({ error: {} });
+    passkey.mockResolvedValue(null);
+    render(Page);
+    await page.getByRole("button", { name: "Sign in with passkey" }).click();
+    await expect.element(page.getByText("Sign in failed")).toBeVisible();
   });
 });

@@ -51,6 +51,32 @@ describe("handle", () => {
     getSession.mockResolvedValue(null);
     await expect(run("/").result).rejects.toMatchObject({ status: 303, location: "/login" });
   });
+
+  it("returns 401 for signed-out API requests", async () => {
+    getSession.mockResolvedValue(null);
+    await expect(run("/api/upload").result).rejects.toMatchObject({ status: 401 });
+  });
+
+  it.each(["/login", "/setup", "/api/auth/passkey/generate-authenticate-options"])(
+    "lets signed-out users reach %s",
+    async (path) => {
+      getSession.mockResolvedValue(null);
+      const { result, locals } = run(path);
+      await result;
+      expect(locals.user).toBeNull();
+    },
+  );
+
+  it("populates locals.user for signed-in users, including on open routes", async () => {
+    const user = { id: "u1", name: "Sam" };
+    getSession.mockResolvedValue({ user });
+    getTheme.mockResolvedValue("dark");
+    for (const path of ["/items", "/login"]) {
+      const { result, locals } = run(path);
+      await result;
+      expect(locals.user).toBe(user);
+    }
+  });
 });
 
 describe("startup", () => {

@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { APIError, type DBAdapter } from "better-auth";
-import type { RegistrationContext } from "../../auth-context";
+import { inviteHeader, type RegistrationContext } from "../../auth-context";
 import { canSignUp } from "../authz";
 
 export const inviteTtlMs = 7 * 24 * 60 * 60 * 1000;
@@ -13,12 +13,16 @@ export function parseContext(raw: string | null | undefined): RegistrationContex
   } catch {
     throw new APIError("BAD_REQUEST", { message: "Missing registration details" });
   }
-  const { name, invite } = (value ?? {}) as Record<string, unknown>;
+  const { name } = (value ?? {}) as Record<string, unknown>;
   const trimmed = typeof name === "string" ? name.trim() : "";
   if (!trimmed || trimmed.length > maxNameLength) {
     throw new APIError("BAD_REQUEST", { message: "Enter a name" });
   }
-  return { name: trimmed, invite: typeof invite === "string" && invite ? invite : undefined };
+  return { name: trimmed };
+}
+
+export function inviteFromHeaders(headers: Headers | undefined) {
+  return headers?.get(inviteHeader) || undefined;
 }
 
 export function hashToken(token: string) {
@@ -66,8 +70,12 @@ const closed = () =>
     message: "Signup is closed. Ask an existing user for an invite link.",
   });
 
-export async function resolveNewUser(adapter: DBAdapter, rawContext: string | null | undefined) {
-  const { name, invite } = parseContext(rawContext);
+export async function resolveNewUser(
+  adapter: DBAdapter,
+  rawContext: string | null | undefined,
+  invite?: string,
+) {
+  const { name } = parseContext(rawContext);
   if (!(await isSignupOpen(adapter, invite))) throw closed();
   return { id: randomUUID(), name };
 }
@@ -76,6 +84,7 @@ export async function completeRegistration(
   adapter: DBAdapter,
   user: { id: string; name: string },
   rawContext: string | null | undefined,
+  invite?: string,
 ) {
   const existing = await adapter.findOne({
     model: "user",
@@ -83,7 +92,7 @@ export async function completeRegistration(
   });
   if (existing) return;
 
-  const { invite } = parseContext(rawContext);
+  parseContext(rawContext);
   const first = !(await hasUsers(adapter));
   if (!canSignUp({ usersExist: !first, hasUsableInvite: invite !== undefined })) throw closed();
 
