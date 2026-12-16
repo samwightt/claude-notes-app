@@ -9,6 +9,7 @@
   let { tags, active, query = "" }: Props = $props();
   const params = $derived(new URLSearchParams(query));
   const isActive = (name: string) => active?.toLowerCase() === name.toLowerCase();
+  const activeTag = $derived(tags.find((tag) => isActive(tag.name)));
 </script>
 
 {#if tags.length || active}
@@ -29,6 +30,9 @@
       {/each}
     </ul>
     {#if active}
+      {#if activeTag}
+        <a class="clear" href={`/tags/${encodeURIComponent(activeTag.name)}`}>Edit tag</a>
+      {/if}
       <a class="clear" href={tagHref(null, params)}>Clear filter</a>
     {/if}
   </nav>

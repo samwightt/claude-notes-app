@@ -5,6 +5,8 @@ export type CatalogAction = { id: string; label: string; keys: string[]; layer?:
 export const actionCatalog: CatalogAction[] = [
   { id: "note.edit", label: "Edit note", keys: ["Enter"] },
   { id: "tags.add", label: "Add a tag", keys: ["t"] },
+  { id: "tags.alias.add", label: "Add an alias", keys: ["a"] },
+  { id: "tags.alias.remove", label: "Remove the focused alias", keys: ["Delete"] },
   { id: "note.finish-edit", label: "Finish editing", keys: ["Escape"], layer: "form" },
   { id: "note.trash", label: "Move note to trash", keys: ["Delete"] },
   { id: "detail.newer", label: "Newer item", keys: arrowAndVim.left },

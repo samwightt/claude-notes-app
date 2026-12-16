@@ -32,6 +32,18 @@ describe("tag filter", () => {
       .toHaveAttribute("href", "/?sort=oldest&tag=Memes");
   });
 
+  it("links the active tag to its management page", async () => {
+    render(TagFilter, { tags, active: "memes" });
+    await expect
+      .element(page.getByRole("link", { name: "Edit tag" }))
+      .toHaveAttribute("href", "/tags/Memes");
+  });
+
+  it("does not link to a management page for a tag that no longer exists", async () => {
+    render(TagFilter, { tags, active: "gone" });
+    await expect.element(page.getByRole("link", { name: "Edit tag" })).not.toBeInTheDocument();
+  });
+
   it("still offers to clear a filter for a tag that no longer exists", async () => {
     render(TagFilter, { tags: [], active: "gone" });
     await expect.element(page.getByRole("link", { name: "Clear filter" })).toBeVisible();

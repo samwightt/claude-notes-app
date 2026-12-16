@@ -635,6 +635,11 @@ export function library(db: Executor, userId: string) {
           .returning();
         return row;
       },
+      async find(rawName: string) {
+        const name = rawName.trim();
+        const tag = await findTag(name);
+        return tag ? { tag, viaAlias: tag.name.toLowerCase() !== name.toLowerCase() } : null;
+      },
       async resolveName(rawName: string) {
         const name = rawName.trim();
         return (await findTag(name))?.name ?? name;

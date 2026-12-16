@@ -1190,6 +1190,24 @@ describe("library tag aliases", () => {
     expect(await alice.tags.resolveName("unknown ")).toBe("unknown");
   });
 
+  it("finds a tag by name or alias and says which matched", async () => {
+    const { alice, humor } = await withHumor();
+    expect(await alice.tags.find(" humor ")).toMatchObject({
+      tag: { id: humor.id },
+      viaAlias: false,
+    });
+    expect(await alice.tags.find("HUMOR")).toMatchObject({ viaAlias: false });
+    expect(await alice.tags.find("lol")).toMatchObject({ tag: { id: humor.id }, viaAlias: true });
+    expect(await alice.tags.find("unknown")).toBeNull();
+  });
+
+  it("does not find another user's tag", async () => {
+    const { alice, bob, humor } = await withHumor();
+    expect(await bob.tags.find(humor.name)).toBeNull();
+    expect(await bob.tags.find("lol")).toBeNull();
+    expect(await alice.tags.find(humor.name)).not.toBeNull();
+  });
+
   it("rejects an alias that equals a tag name or another alias, in any case", async () => {
     const { alice, humor } = await withHumor();
     const cats = await alice.tags.insert({ name: "Cats" });
