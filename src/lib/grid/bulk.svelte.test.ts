@@ -70,24 +70,23 @@ describe("bulk actions", () => {
     expect(toasts.items.map((t) => t.message)).toEqual(["Could not add the tag"]);
   });
 
-  it("groups images by appending each to the group the previous call returned", async () => {
-    fetchMock
-      .mockResolvedValueOnce(json({ groupId: "g1" }))
-      .mockResolvedValueOnce(json({ groupId: "g1" }));
+  it("groups images with one request", async () => {
+    fetchMock.mockResolvedValueOnce(json({ groupId: "g1", grouped: ["a", "b", "c"] }));
     expect(await groupImages(["a", "b", "c"])).toBe(true);
-    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
-    expect(bodies).toEqual([
-      { targetId: "a", imageId: "b" },
-      { targetId: "g1", imageId: "c" },
-    ]);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/groups/from-images");
+    expect(JSON.parse(String(init?.body))).toEqual({ ids: ["a", "b", "c"] });
     expect(toasts.items.map((t) => t.message)).toEqual(["Grouped 3 images"]);
   });
 
-  it("stops and refreshes when a group request fails", async () => {
+  it("says nothing was changed and refreshes when the request fails", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 409 }));
     expect(await groupImages(["a", "b", "c"])).toBe(false);
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(toasts.items.map((t) => t.message)).toEqual(["Could not group the images"]);
+    expect(toasts.items.map((t) => t.message)).toEqual([
+      "Could not group the images. Nothing was changed.",
+    ]);
     expect(mocks.invalidateAll).toHaveBeenCalledOnce();
   });
 });

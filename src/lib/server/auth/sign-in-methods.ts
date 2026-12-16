@@ -109,7 +109,8 @@ export function signInMethodGuard({ passwordEnabled }: { passwordEnabled: boolea
         {
           matcher: (ctx) =>
             ctx.path === "/passkey/generate-register-options" ||
-            ctx.path === "/passkey/verify-registration",
+            ctx.path === "/passkey/verify-registration" ||
+            ctx.path === "/passkey/delete-passkey",
           handler: createAuthMiddleware(async (ctx) => {
             const session = await getSessionFromCtx(ctx);
             if (session) assertFreshSession(session.session);

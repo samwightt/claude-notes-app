@@ -1,4 +1,5 @@
 import { error, fail } from "@sveltejs/kit";
+import { getConfig } from "../../../lib/server/config";
 import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
 import { listRuns } from "../../../lib/server/jobs/runs";
@@ -37,6 +38,6 @@ export const actions: Actions = {
   },
   retryAll: async ({ locals }) => {
     const user = requireUser(locals.user);
-    return { retried: await retryAll(db, user.id) };
+    return { retried: await retryAll(db, user.id, undefined, getConfig().limits.retryAllLimit) };
   },
 };

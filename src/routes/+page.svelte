@@ -100,7 +100,7 @@
       pages={data.pages}
       query={data.query}
       {view}
-      knownTags={data.tags.map((tag) => tag.name)}
+      knownTags={data.suggestions}
     />
     <Pagination page={data.page} pages={data.pages} query={data.query} />
   {/if}
