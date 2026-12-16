@@ -9,12 +9,20 @@
   import { rangeLabel } from "#lib/grid/count-label.js";
   import { PAGE_SIZE } from "#lib/grid/pagination.js";
   import AddLink from "#lib/links/AddLink.svelte";
+  import { untrack } from "svelte";
   import { invalidateAll } from "$app/navigation";
 
   let { data } = $props();
   let uploader = $state<ReturnType<typeof Uploader>>();
   let dragging = $state(false);
-  let density = $derived(data.density);
+  let density = $state(untrack(() => data.density));
+  let serverDensity = untrack(() => data.density);
+  $effect(() => {
+    const next = data.density;
+    if (next === serverDensity) return;
+    serverDensity = next;
+    density = next;
+  });
   const empty = $derived(data.items.length === 0 && !data.tag);
 </script>
 

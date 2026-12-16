@@ -35,6 +35,19 @@ describe("DensitySwitch", () => {
     expect(toasts.items.map((t) => t.message)).toContain("Could not save the tile density");
   });
 
+  it("keeps a newer choice when an older save fails", async () => {
+    let failFirst!: (ok: boolean) => void;
+    const save = vi
+      .fn<(density: Density) => Promise<boolean>>()
+      .mockImplementationOnce(() => new Promise((resolve) => (failFirst = resolve)))
+      .mockResolvedValue(true);
+    render(DensitySwitch, { density: "comfortable", save });
+    await page.getByRole("button", { name: "Large" }).click();
+    await page.getByRole("button", { name: "Compact" }).click();
+    failFirst(false);
+    await expect.poll(() => pressed("Compact")).toBe("true");
+  });
+
   it("registers a shortcut that cycles the density", async () => {
     const save = vi.fn<(density: Density) => Promise<boolean>>().mockResolvedValue(true);
     render(DensitySwitch, { density: "large", save });

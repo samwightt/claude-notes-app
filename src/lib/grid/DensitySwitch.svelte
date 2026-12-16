@@ -22,7 +22,7 @@
     if (value === density) return;
     const previous = density;
     density = value;
-    if (!(await save(value))) {
+    if (!(await save(value)) && density === value) {
       density = previous;
       toasts.error("Could not save the tile density");
     }

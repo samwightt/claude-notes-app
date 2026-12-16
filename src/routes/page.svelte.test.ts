@@ -26,7 +26,10 @@ const empty = {
 };
 
 describe("library page", () => {
-  afterEach(() => (openPanel.current = null));
+  afterEach(() => {
+    openPanel.current = null;
+    vi.unstubAllGlobals();
+  });
 
   it("shows the tag bar and a message when a tag has no items", async () => {
     render(Page, {
@@ -57,7 +60,6 @@ describe("library page", () => {
     expect(panel().getAttribute("data-density")).toBe("compact");
     await page.getByRole("button", { name: "Large" }).click();
     await expect.poll(() => panel().getAttribute("data-density")).toBe("large");
-    vi.unstubAllGlobals();
   });
 
   it("counts notes and images together in the header", async () => {
