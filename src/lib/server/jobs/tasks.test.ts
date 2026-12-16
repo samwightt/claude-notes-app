@@ -239,6 +239,7 @@ describe("purge sign-in events task", () => {
     );
     expect(purgeSignInEvents).toHaveBeenCalledWith(db);
     expect(log).toHaveBeenCalledWith("Purged 3 old sign-in events");
+    expect(trackRun).toHaveBeenCalledWith(db, PURGE_SIGN_IN_EVENTS_TASK, expect.any(Function));
   });
 });
 
