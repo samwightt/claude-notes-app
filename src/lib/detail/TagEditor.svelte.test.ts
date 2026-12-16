@@ -27,12 +27,16 @@ describe("tag editor", () => {
   it("posts to the plain actions by default and keeps a query when given one", async () => {
     const tags = [{ id: "t1", name: "cats" }];
     const plain = await render(TagEditor, { tags, knownTags: [], form: form() });
-    const actionOf = () =>
-      [...document.querySelectorAll("form")].map((element) => element.getAttribute("action"));
-    expect(actionOf()).toEqual(["?/removeTag", "?/addTag"]);
+    const remove = page.getByRole("button", { name: "Remove tag cats" });
+    const add = page.getByRole("button", { name: "Add", exact: true });
+    const actionOf = (button: typeof add) =>
+      button.element().closest("form")?.getAttribute("action");
+    expect(actionOf(remove)).toBe("?/removeTag");
+    expect(actionOf(add)).toBe("?/addTag");
     plain.unmount();
     render(TagEditor, { tags, knownTags: [], form: form(), query: "n=2" });
-    expect(actionOf()).toEqual(["?n=2&/removeTag", "?n=2&/addTag"]);
+    expect(actionOf(remove)).toBe("?n=2&/removeTag");
+    expect(actionOf(add)).toBe("?n=2&/addTag");
   });
 
   it("links each tag to the board filtered by it", async () => {

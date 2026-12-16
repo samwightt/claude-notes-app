@@ -352,4 +352,53 @@ describe("/items/[id] load for a group", () => {
     expect(other.tags.map((tag) => tag.name)).not.toContain("Cat");
     await expect(call("bob", { name: "Nope" })).rejects.toMatchObject({ status: 404 });
   });
+
+  it("removes a tag from the current image by position, and handles empty groups and signed-out users", async () => {
+    const { createGroup, addMember } = await import("../../../lib/server/groups");
+    const group = await createGroup(db as never, "alice", { title: "Removal" });
+    await addMember(db as never, "alice", group.id, ids[4]);
+    const url = new URL(`http://x/items/${group.id}?n=99`);
+    const post = (action: "addTag" | "removeTag", userId: string | null, fields: object) => {
+      const body = new FormData();
+      for (const [key, value] of Object.entries(fields)) body.set(key, String(value));
+      return actions[action]({
+        locals: { user: userId ? { id: userId } : null },
+        params: { id: group.id },
+        url,
+        request: new Request(url, { method: "POST", body }),
+      } as never);
+    };
+    await post("addTag", "alice", { name: "Temp" });
+    const tagsOf = async () =>
+      (
+        (await load({
+          locals: { user: { id: "alice" } },
+          params: { id: group.id },
+          url,
+        } as never)) as { tags: { id: string; name: string }[] }
+      ).tags;
+    const [tag] = await tagsOf();
+    expect(tag.name).toBe("Temp");
+    await post("removeTag", "alice", { tagId: tag.id });
+    expect(await tagsOf()).toEqual([]);
+
+    await expect(post("addTag", null, { name: "Anon" })).rejects.toMatchObject({ status: 401 });
+
+    const empty = await createGroup(db as never, "alice", { title: "Empty" });
+    const emptyUrl = new URL(`http://x/items/${empty.id}`);
+    const view = (await load({
+      locals: { user: { id: "alice" } },
+      params: { id: empty.id },
+      url: emptyUrl,
+    } as never)) as { tags: unknown[]; events: unknown[] };
+    expect(view).toMatchObject({ tags: [], events: [] });
+    await expect(
+      actions.addTag({
+        locals: { user: { id: "alice" } },
+        params: { id: empty.id },
+        url: emptyUrl,
+        request: new Request(emptyUrl, { method: "POST", body: new FormData() }),
+      } as never),
+    ).rejects.toMatchObject({ status: 404 });
+  });
 });
