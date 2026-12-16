@@ -42,7 +42,8 @@ test("closes signup after the first user and opens it again with an invite", asy
   await strangerPage.goto("/setup?invite=not-a-real-token");
   await expect(strangerPage.getByRole("heading", { name: "Signup is closed" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Invite" }).click();
+  await page.getByRole("button", { name: "Account menu for Alice" }).click();
+  await page.getByRole("menuitem", { name: "Invite" }).click();
   await page.getByRole("button", { name: "Create invite link" }).click();
   const link = await page.getByRole("textbox").inputValue();
   expect(link).toContain("/setup?invite=");

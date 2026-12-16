@@ -16,6 +16,7 @@ vi.mock("./lib/server/jobs/queue", () => ({
   SWEEP_TASK: "sweep-thumbnails",
   OCR_SWEEP_TASK: "sweep-ocr",
   PURGE_INVITES_TASK: "purge-invites",
+  PURGE_SIGN_IN_EVENTS_TASK: "purge-sign-in-events",
   PURGE_TRASH_TASK: "purge-trash",
 }));
 vi.mock("./lib/server/jobs/hash-image", () => ({ enqueueMissingHashes }));
@@ -32,7 +33,7 @@ describe("worker", () => {
       concurrency: 2,
       taskList,
       crontab:
-        "*/15 * * * * sweep-thumbnails\n*/15 * * * * sweep-ocr\n17 3 * * * purge-invites\n29 3 * * * purge-trash",
+        "*/15 * * * * sweep-thumbnails\n*/15 * * * * sweep-ocr\n17 3 * * * purge-invites\n23 3 * * * purge-sign-in-events\n29 3 * * * purge-trash",
     });
     expect(enqueueMissingHashes).toHaveBeenCalledWith(db, enqueueHash);
   });

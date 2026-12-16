@@ -77,7 +77,7 @@ describe("ThemeSetting", () => {
     render(AppHeader, { signedIn: true });
     render(ThemeSetting, { data: data("dark"), apply: vi.fn<(theme: string) => void>() });
     const option = page.getByLabelText("Light").element().closest("label")!;
-    const link = page.getByRole("link", { name: "Settings" }).element();
+    const link = page.getByRole("link", { name: "Trash" }).element();
     expect(option.getBoundingClientRect().height).toBeGreaterThanOrEqual(touchTarget());
     expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(touchTarget());
     await emulatePointer("fine");
