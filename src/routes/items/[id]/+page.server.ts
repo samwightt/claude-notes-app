@@ -22,7 +22,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     return group;
   }
   if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
-  const { newerId, olderId, index } = await items.neighbours(item.id);
+  const { newerId, olderId, index, total } = await items.neighbours(item.id);
   const boardPage = Math.floor(index / PAGE_SIZE) + 1;
   const shared = {
     tags: await tags.forItem(item.id),
@@ -31,6 +31,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     newerId,
     olderId,
     boardPage,
+    position: { current: index + 1, total },
   };
   if (item.kind === "link") {
     return {

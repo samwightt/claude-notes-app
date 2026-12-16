@@ -1,7 +1,18 @@
 import { noteExcerpt, noteName, noteRest } from "../notes/excerpt.js";
 import { toLinkTile, type LinkTileItem, type LinkTileRow } from "../links/tile.js";
 
+export type GroupCell = { count: number; coverId: string | null; coverFailed: boolean };
+
 export type BoardItem =
+  | {
+      id: string;
+      kind: "set";
+      name: string;
+      count: number;
+      coverId: string | null;
+      thumbnailFailed?: boolean;
+      createdAt?: string;
+    }
   | {
       id: string;
       kind: "image";
@@ -20,8 +31,19 @@ export type BoardRow = LinkTileRow & {
   createdAt?: Date;
 };
 
-export function toBoardItem(row: BoardRow): BoardItem {
+export function toBoardItem(row: BoardRow, group?: GroupCell): BoardItem {
   const createdAt = row.createdAt?.toISOString();
+  if (row.kind === "set") {
+    return {
+      id: row.id,
+      createdAt,
+      kind: "set",
+      name: row.title ?? "Group",
+      count: group?.count ?? 0,
+      coverId: group?.coverId ?? null,
+      thumbnailFailed: group?.coverFailed ?? false,
+    };
+  }
   if (row.kind === "note") {
     return {
       id: row.id,

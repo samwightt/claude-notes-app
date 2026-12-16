@@ -1,4 +1,4 @@
-import type { TagData } from "#lib/detail/types.js";
+import type { DetailPosition, TagData } from "#lib/detail/types.js";
 
 export type LinkDetailItem = {
   id: string;
@@ -20,6 +20,7 @@ export type LinkDetailData = TagData & {
   newerId: string | null;
   olderId: string | null;
   boardPage: number;
+  position: DetailPosition;
 };
 
 export async function saveLinkText(id: string, text: { title: string; description: string }) {

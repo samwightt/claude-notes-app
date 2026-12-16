@@ -10,6 +10,8 @@ import {
   isNotNull,
   isNull,
   lt,
+  ne,
+  or,
   sql,
   sum,
   type SQL,
@@ -22,6 +24,8 @@ import { DEFAULT_BOARD_VIEW, type BoardView } from "../../grid/board-view";
 import { itemEvents, itemTags, items, shortcutOverrides, tags, userSettings } from "../db/schema";
 import { USER_SOURCE, type ItemEventKind } from "../../item-events";
 import type { DateFilter } from "../../grid/date-filter";
+
+export type GroupSummary = { count: number; coverId: string | null; coverFailed: boolean };
 
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewEvent = { kind: ItemEventKind; source: string; message?: string | null };
@@ -37,6 +41,12 @@ export const isBoardKind = (kind: string): kind is (typeof boardItemKinds)[numbe
   (boardItemKinds as readonly string[]).includes(kind);
 
 const boardKinds = inArray(items.kind, boardItemKinds);
+const liveMemberExists = sql`exists (select 1 from "items" "member" where "member"."groupId" = ${items.id} and "member"."userId" = ${items.userId} and "member"."deletedAt" is null)`;
+const boardCells = and(
+  inArray(items.kind, [...boardItemKinds, "set"]),
+  isNull(items.groupId),
+  or(ne(items.kind, "set"), liveMemberExists),
+);
 const trashKinds = inArray(items.kind, trashableKinds);
 
 const dateColumns = {
@@ -81,10 +91,10 @@ export function library(db: Executor, userId: string) {
           ),
         ),
     );
-  const boardCondition = (filter?: DateFilter, tag?: string | null) =>
+  const boardCondition = (filter?: DateFilter, tag?: string | null, cells = false) =>
     and(
       eq(items.userId, userId),
-      boardKinds,
+      cells && !tag ? boardCells : boardKinds,
       live,
       ...(filter ? dateConditions(filter) : []),
       ...(tag ? [hasTag(tag)] : []),
@@ -182,13 +192,14 @@ export function library(db: Executor, userId: string) {
         const rows = await db
           .select({ kind: items.kind, total: count() })
           .from(items)
-          .where(boardCondition(filter, tag))
+          .where(boardCondition(filter, tag, true))
           .groupBy(items.kind);
         const totalOf = (kind: string) => rows.find((row) => row.kind === kind)?.total ?? 0;
         const images = totalOf("image");
         const notes = totalOf("note");
         const links = totalOf("link");
-        return { images, notes, links, total: images + notes + links };
+        const groups = totalOf("set");
+        return { images, notes, links, groups, total: images + notes + links + groups };
       },
       listBoard: ({
         limit,
@@ -204,17 +215,60 @@ export function library(db: Executor, userId: string) {
         db
           .select()
           .from(items)
-          .where(boardCondition(filter, tag))
+          .where(boardCondition(filter, tag, true))
           .orderBy(...(filter ? dateOrder(filter) : [desc(items.createdAt), desc(items.id)]))
           .limit(limit)
           .offset(offset),
+      async groupSummaries(groupIds: string[]) {
+        const ids = groupIds.filter(isUuid);
+        if (ids.length === 0) return new Map<string, GroupSummary>();
+        const members = and(
+          eq(items.userId, userId),
+          live,
+          eq(items.kind, "image"),
+          inArray(items.groupId, ids),
+        );
+        const counts = await db
+          .select({ groupId: items.groupId, count: count() })
+          .from(items)
+          .where(members)
+          .groupBy(items.groupId);
+        const covers = await db
+          .selectDistinctOn([items.groupId], {
+            groupId: items.groupId,
+            coverId: items.id,
+            thumbnailError: items.thumbnailError,
+          })
+          .from(items)
+          .where(members)
+          .orderBy(items.groupId, asc(items.position), asc(items.createdAt), asc(items.id));
+        return new Map<string, GroupSummary>(
+          counts.map((row) => {
+            const cover = covers.find((c) => c.groupId === row.groupId);
+            return [
+              row.groupId!,
+              {
+                count: row.count,
+                coverId: cover?.coverId ?? null,
+                coverFailed: !!cover?.thumbnailError,
+              },
+            ];
+          }),
+        );
+      },
       async neighbours(id: string) {
         const { anchor, newer, older } = await adjacent(id, boardCondition(), 1);
         const [ahead] = await db
           .select({ total: count() })
           .from(items)
           .where(and(boardCondition(), sql`${keyset} > ${anchor}`));
-        return { newerId: newer[0] ?? null, olderId: older[0] ?? null, index: ahead.total };
+        const [all] = await db.select({ total: count() }).from(items).where(boardCondition());
+        return {
+          newerId: newer[0] ?? null,
+          olderId: older[0] ?? null,
+          index: ahead.total,
+          total: all.total,
+        };
       },
       async imageStrip(id: string, radius = 5) {
         const images = and(eq(items.userId, userId), eq(items.kind, "image"), live);

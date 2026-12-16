@@ -156,6 +156,33 @@ describe("ImageGrid", () => {
       .toBeInTheDocument();
   });
 
+  it("shows a group as one cell with its cover and a count badge", async () => {
+    render(ImageGrid, {
+      items: [{ id: "g", kind: "set" as const, name: "Trip", count: 4, coverId: "m1" }, ...images],
+      page: 1,
+      pages: 1,
+    });
+    const tile = page.getByRole("link", { name: "Trip, 4 images" });
+    await expect.element(tile).toHaveAttribute("href", "/items/g");
+    await expect.element(tile.getByText("4")).toHaveClass("count");
+    expect(tile.element().querySelector("img")?.getAttribute("src")).toBe("/items/m1/thumbnail");
+    await expect
+      .element(page.getByRole("group", { name: "Actions for Trip" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("does not offer to trash a selected group", async () => {
+    render(ImageGrid, {
+      items: [{ id: "g", kind: "set" as const, name: "Trip", count: 1, coverId: "m1" }],
+      page: 1,
+      pages: 1,
+    });
+    press("j");
+    await settle();
+    press("Delete");
+    expect(mocks.setTrashed).not.toHaveBeenCalled();
+  });
+
   it("links every image to its detail page", async () => {
     render(ImageGrid, { items: images, page: 1, pages: 1 });
     await expect
@@ -504,6 +531,27 @@ describe("ImageGrid table view", () => {
     await settle();
     press("Delete");
     expect(mocks.setTrashed).toHaveBeenCalledWith("a", true);
+  });
+
+  it("shows a group row with its name, item count and kind", async () => {
+    await page.viewport(1000, 700);
+    render(ImageGrid, {
+      items: [
+        {
+          id: "g",
+          kind: "set" as const,
+          name: "Trip",
+          count: 3,
+          coverId: "a",
+          createdAt: "2026-01-02T12:00:00Z",
+        },
+      ],
+      page: 1,
+      pages: 1,
+      view: "table",
+    });
+    await expect.element(page.getByText("Trip (3)")).toBeVisible();
+    await expect.element(page.getByText("Group", { exact: true })).toBeVisible();
   });
 
   it("hides kind and date on narrow screens", async () => {

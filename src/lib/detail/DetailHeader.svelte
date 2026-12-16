@@ -7,6 +7,7 @@
     olderId,
     boardHref,
     ontrash,
+    position,
   }: {
     name: string;
     noun: string;
@@ -14,6 +15,7 @@
     olderId: string | null;
     boardHref: string;
     ontrash: () => void;
+    position?: { current: number; total: number };
   } = $props();
 
   const hints = useHints();
@@ -21,7 +23,10 @@
 </script>
 
 <header>
-  <h2>{name}</h2>
+  <div class="title">
+    <h2>{name}</h2>
+    {#if position}<span class="position">{position.current} of {position.total}</span>{/if}
+  </div>
   <nav aria-label={`${label} navigation`}>
     {#if newerId}
       <a
@@ -78,6 +83,20 @@
     white-space: nowrap;
   }
 
+  .title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .position {
+    flex: none;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    white-space: nowrap;
+  }
+
   nav {
     display: flex;
     flex: none;
@@ -107,7 +126,7 @@
       grid-template-columns: minmax(0, 1fr) auto;
     }
 
-    h2 {
+    .title {
       grid-area: title;
     }
 

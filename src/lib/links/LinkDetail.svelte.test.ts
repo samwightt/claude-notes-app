@@ -53,6 +53,7 @@ const data = (
   newerId: "newer",
   olderId: "older",
   boardPage: 2,
+  position: { current: 3, total: 30 },
   ...nav,
 });
 
@@ -91,6 +92,11 @@ describe("LinkDetail", () => {
     await expect.element(address).toHaveAttribute("target", "_blank");
     await expect.element(address).toHaveAttribute("rel", "noopener noreferrer");
     await expect.element(page.getByText("Last fetched")).toBeVisible();
+  });
+
+  it("shows the position next to the title", async () => {
+    render(LinkDetail, { data: data() });
+    await expect.element(page.getByText("3 of 30")).toBeVisible();
   });
 
   it("shows the error and offers Refetch when the fetch failed", async () => {

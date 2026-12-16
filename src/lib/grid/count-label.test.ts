@@ -17,6 +17,10 @@ describe("countLabel", () => {
   it("calls any mix with links items", () => {
     expect(countLabel({ images: 1, notes: 0, links: 1 })).toBe("2 items");
   });
+  it("calls anything with groups items", () => {
+    expect(countLabel({ images: 2, notes: 0, groups: 1 })).toBe("3 items");
+    expect(rangeLabel({ images: 0, notes: 0, groups: 61 }, 2, 60)).toBe("61–61 of 61 items");
+  });
   it("calls a mix items", () => {
     expect(countLabel({ images: 2, notes: 1 })).toBe("3 items");
   });
