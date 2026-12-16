@@ -60,6 +60,23 @@ describe("NoteDetail", () => {
     await expect.element(page.getByRole("button", { name: "Older →" })).toBeDisabled();
   });
 
+  it("invites writing more when the note is one line", async () => {
+    render(NoteDetail, {
+      note: { ...note, name: "milk", body: "milk" },
+      boardPage: 1,
+      newerId: null,
+      olderId: null,
+    });
+    await expect.element(page.getByText("Click or press Enter to write more")).toBeVisible();
+  });
+
+  it("does not step while there is no neighbour", async () => {
+    render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
+    handleKeydown(registry, new KeyboardEvent("keydown", { key: "ArrowLeft", cancelable: true }));
+    handleKeydown(registry, new KeyboardEvent("keydown", { key: "l", cancelable: true }));
+    expect(mocks.goto).not.toHaveBeenCalled();
+  });
+
   it("steps with the arrow and vim keys", async () => {
     render(NoteDetail, { note, boardPage: 1, newerId: "n0", olderId: "n2" });
     handleKeydown(registry, new KeyboardEvent("keydown", { key: "ArrowLeft", cancelable: true }));
