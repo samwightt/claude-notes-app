@@ -75,7 +75,10 @@ export async function completeRegistration(
   user: { id: string; name: string },
   rawContext: string | null | undefined,
 ) {
-  const existing = await adapter.findOne({ model: "user", where: [{ field: "id", value: user.id }] });
+  const existing = await adapter.findOne({
+    model: "user",
+    where: [{ field: "id", value: user.id }],
+  });
   if (existing) return;
 
   const { invite } = parseContext(rawContext);

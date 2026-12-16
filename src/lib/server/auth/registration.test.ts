@@ -219,7 +219,11 @@ describe("afterRegistration", () => {
   it("creates the first user when a session is requested", async () => {
     const { adapter } = await setup();
     const user = await resolveNewUser(adapter, ctx("Alice"));
-    await afterRegistration({ context: { adapter }, body: { createSession: true } }, user, ctx("Alice"));
+    await afterRegistration(
+      { context: { adapter }, body: { createSession: true } },
+      user,
+      ctx("Alice"),
+    );
     expect(await userCount(adapter)).toBe(1);
   });
 });
