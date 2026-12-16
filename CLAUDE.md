@@ -4,7 +4,7 @@ Private, self-hosted save-anything app. SvelteKit 3, Drizzle (1.0 RC) on Postgre
 
 ## Commands
 
-- `pnpm lint`, `pnpm check`, `pnpm test` (unit), `pnpm test:e2e` (Playwright). Everything goes through Vite+ (`vp`).
+- `pnpm fmt` (formatter; CI runs `pnpm fmt --check`), `pnpm lint`, `pnpm check`, `pnpm test` (unit), `pnpm test:e2e` (Playwright). Everything goes through Vite+ (`vp`).
 - `mise run up` starts Postgres and RustFS in Docker. `mise run dev` does that and starts the dev server.
 - Lint config lives in the `lint` key of `vite.config.ts`, not a `.oxlintrc.json`.
 
