@@ -9,6 +9,7 @@ import {
   passwordSchema,
   usernameSchema,
 } from "../../password-policy";
+import { passwordPaths } from "../../password-client";
 import { assertCanRemovePassword } from "./sign-in-methods";
 import { completeRegistration, inviteFromHeaders, resolveNewUser } from "./registration";
 
@@ -74,13 +75,6 @@ const rule = (path: string, window: number, max: number) => ({
   window,
   max,
 });
-
-export const passwordPaths = {
-  signIn: "/magpie/password/sign-in",
-  signUp: "/magpie/password/sign-up",
-  set: "/magpie/password/set",
-  remove: "/magpie/password/remove",
-} as const;
 
 export function passwordAuth({ enabled }: { enabled: boolean }) {
   return {

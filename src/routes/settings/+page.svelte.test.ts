@@ -20,24 +20,25 @@ const passkeys = [
     backedUp: true,
   },
 ];
+const password = { enabled: true, username: null, hasPassword: false };
 const themeForm = { id: "t", valid: true, posted: false, errors: {}, data: { theme: "device" } };
 
 describe("settings page", () => {
   it("has a heading and one labelled region per section", async () => {
-    render(SettingsPage, { data: { themeForm, passkeys } as never });
+    render(SettingsPage, { data: { themeForm, passkeys, password } as never });
     await expect.element(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
     await expect.element(page.getByRole("region", { name: "Appearance" })).toBeVisible();
     await expect.element(page.getByRole("region", { name: "Passkeys" })).toBeVisible();
   });
 
   it("puts the theme control in the Appearance section", async () => {
-    render(SettingsPage, { data: { themeForm, passkeys } as never });
+    render(SettingsPage, { data: { themeForm, passkeys, password } as never });
     const appearance = page.getByRole("region", { name: "Appearance" });
     await expect.element(appearance.getByRole("radio", { name: "Device" })).toBeChecked();
   });
 
   it("links the section navigation to each section", async () => {
-    render(SettingsPage, { data: { themeForm, passkeys } as never });
+    render(SettingsPage, { data: { themeForm, passkeys, password } as never });
     const nav = page.getByRole("navigation", { name: "Settings sections" });
     await expect
       .element(nav.getByRole("link", { name: "Appearance" }))
@@ -48,9 +49,39 @@ describe("settings page", () => {
   });
 
   it("lists the passkeys inside the Passkeys section", async () => {
-    render(SettingsPage, { data: { themeForm, passkeys } as never });
+    render(SettingsPage, { data: { themeForm, passkeys, password } as never });
     await expect
       .element(page.getByRole("region", { name: "Passkeys" }).getByText("1Password").first())
       .toBeVisible();
+  });
+
+  it("shows a Password section when password sign-in is on", async () => {
+    render(SettingsPage, { data: { themeForm, passkeys, password } as never });
+    await expect.element(page.getByRole("region", { name: "Password" })).toBeVisible();
+    await expect
+      .element(
+        page
+          .getByRole("navigation", { name: "Settings sections" })
+          .getByRole("link", { name: "Password" }),
+      )
+      .toHaveAttribute("href", "#password");
+  });
+
+  it("hides the Password section when password sign-in is off", async () => {
+    render(SettingsPage, {
+      data: { themeForm, passkeys, password: { ...password, enabled: false } } as never,
+    });
+    await expect.element(page.getByRole("region", { name: "Password" })).not.toBeInTheDocument();
+  });
+
+  it("allows removing the last passkey once a password exists", async () => {
+    render(SettingsPage, {
+      data: {
+        themeForm,
+        passkeys,
+        password: { enabled: true, username: "sam", hasPassword: true },
+      } as never,
+    });
+    await expect.element(page.getByRole("button", { name: "Remove 1Password" })).toBeEnabled();
   });
 });

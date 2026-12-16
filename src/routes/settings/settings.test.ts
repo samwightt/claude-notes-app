@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { stubConfigEnv } from "../../lib/server/test-env";
 
 const listPasskeys = vi.hoisted(() => vi.fn<(arg: unknown) => Promise<unknown[]>>());
-vi.mock("../../lib/server/auth", () => ({ auth: { api: { listPasskeys } } }));
+vi.mock("../../lib/server/auth", () => ({
+  auth: { api: { listPasskeys } },
+  getAuthAdapter: async () => ({ findMany: async () => [], findOne: async () => null }),
+}));
 vi.mock("../../lib/server/db", () => ({ db: {} }));
 
 const { load } = await import("./+page.server");
@@ -15,6 +19,9 @@ const run = (user: unknown) =>
   }>;
 
 describe("settings load", () => {
+  beforeEach(() => stubConfigEnv());
+  afterEach(() => vi.unstubAllEnvs());
+
   it("rejects signed-out requests without listing passkeys", async () => {
     await expect(run(null)).rejects.toMatchObject({ status: 401 });
     expect(listPasskeys).not.toHaveBeenCalled();

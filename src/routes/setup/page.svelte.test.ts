@@ -7,6 +7,7 @@ const goto = vi.fn<(...args: unknown[]) => Promise<void>>();
 const setInviteToken = vi.fn<(token: string | undefined) => void>();
 
 vi.mock("../../lib/auth-client", () => ({
+  passwordClients: { access: {} },
   authClient: { passkey: { addPasskey: (...args: unknown[]) => addPasskey(...args) } },
   setInviteToken: (token: string | undefined) => setInviteToken(token),
 }));
@@ -32,7 +33,15 @@ describe("setup page", () => {
 
   it("asks for a name and does not register when it is empty", async () => {
     render(Page, {
-      props: { data: { signedIn: false, theme: "device" as const, open: true, invite: undefined } },
+      props: {
+        data: {
+          signedIn: false,
+          theme: "device" as const,
+          open: true,
+          invite: undefined,
+          passwordAuth: false,
+        },
+      },
     });
     await page.getByRole("button", { name: "Create with passkey" }).click();
     await expect.element(page.getByText("Enter a name")).toBeVisible();
@@ -41,7 +50,15 @@ describe("setup page", () => {
 
   it("treats a whitespace-only name as empty", async () => {
     render(Page, {
-      props: { data: { signedIn: false, theme: "device" as const, open: true, invite: undefined } },
+      props: {
+        data: {
+          signedIn: false,
+          theme: "device" as const,
+          open: true,
+          invite: undefined,
+          passwordAuth: false,
+        },
+      },
     });
     await page.getByRole("textbox", { name: "Name" }).fill("   ");
     await page.getByRole("button", { name: "Create with passkey" }).click();
@@ -52,7 +69,15 @@ describe("setup page", () => {
   it("registers a passkey with the name, then goes home", async () => {
     addPasskey.mockResolvedValue({ data: {} });
     render(Page, {
-      props: { data: { signedIn: false, theme: "device" as const, open: true, invite: undefined } },
+      props: {
+        data: {
+          signedIn: false,
+          theme: "device" as const,
+          open: true,
+          invite: undefined,
+          passwordAuth: false,
+        },
+      },
     });
     await page.getByRole("textbox", { name: "Name" }).fill("Sam");
     await page.getByRole("button", { name: "Create with passkey" }).click();
@@ -67,7 +92,15 @@ describe("setup page", () => {
   it("trims the name before registering", async () => {
     addPasskey.mockResolvedValue({ data: {} });
     render(Page, {
-      props: { data: { signedIn: false, theme: "device" as const, open: true, invite: undefined } },
+      props: {
+        data: {
+          signedIn: false,
+          theme: "device" as const,
+          open: true,
+          invite: undefined,
+          passwordAuth: false,
+        },
+      },
     });
     await page.getByRole("textbox", { name: "Name" }).fill("  Sam ");
     await page.getByRole("button", { name: "Create with passkey" }).click();
@@ -80,7 +113,15 @@ describe("setup page", () => {
   it("shows the error from the passkey call and stays on the page", async () => {
     addPasskey.mockResolvedValue({ error: { message: "User cancelled" } });
     render(Page, {
-      props: { data: { signedIn: false, theme: "device" as const, open: true, invite: undefined } },
+      props: {
+        data: {
+          signedIn: false,
+          theme: "device" as const,
+          open: true,
+          invite: undefined,
+          passwordAuth: false,
+        },
+      },
     });
     await page.getByRole("textbox", { name: "Name" }).fill("Sam");
     await page.getByRole("button", { name: "Create with passkey" }).click();
@@ -91,7 +132,15 @@ describe("setup page", () => {
   it("falls back to a generic error without a message", async () => {
     addPasskey.mockResolvedValue({ error: {} });
     render(Page, {
-      props: { data: { signedIn: false, theme: "device" as const, open: true, invite: undefined } },
+      props: {
+        data: {
+          signedIn: false,
+          theme: "device" as const,
+          open: true,
+          invite: undefined,
+          passwordAuth: false,
+        },
+      },
     });
     await page.getByRole("textbox", { name: "Name" }).fill("Sam");
     await page.getByRole("button", { name: "Create with passkey" }).click();
@@ -101,7 +150,15 @@ describe("setup page", () => {
   it("hands the invite token to the auth client and keeps it out of the passkey context", async () => {
     addPasskey.mockResolvedValue({ data: {} });
     render(Page, {
-      props: { data: { signedIn: false, theme: "device" as const, open: true, invite: "tok" } },
+      props: {
+        data: {
+          signedIn: false,
+          theme: "device" as const,
+          open: true,
+          invite: "tok",
+          passwordAuth: false,
+        },
+      },
     });
     await page.getByRole("textbox", { name: "Name" }).fill("Sam");
     await page.getByRole("button", { name: "Create with passkey" }).click();
@@ -115,7 +172,13 @@ describe("setup page", () => {
   it("shows a closed message instead of the form when signup is closed", async () => {
     render(Page, {
       props: {
-        data: { signedIn: false, theme: "device" as const, open: false, invite: undefined },
+        data: {
+          signedIn: false,
+          theme: "device" as const,
+          open: false,
+          invite: undefined,
+          passwordAuth: false,
+        },
       },
     });
     await expect.element(page.getByText("Signup is closed")).toBeVisible();

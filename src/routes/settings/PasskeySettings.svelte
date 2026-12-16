@@ -8,16 +8,17 @@
     passkeys: PasskeyRow[];
     client: PasskeyClient;
     refresh: () => unknown;
+    canRemoveLast?: boolean;
     toasts?: Pick<typeof sharedToasts, "success" | "error">;
   };
-  let { passkeys, client, refresh, toasts = sharedToasts }: Props = $props();
+  let { passkeys, client, refresh, canRemoveLast = false, toasts = sharedToasts }: Props = $props();
 
   let adding = $state(false);
   let renaming = $state<string | null>(null);
   let removing = $state<string | null>(null);
   let busy = $state(false);
 
-  const onlyOne = $derived(passkeys.length <= 1);
+  const onlyOne = $derived(passkeys.length <= 1 && !canRemoveLast);
   const label = (row: PasskeyRow) => row.name || "Unnamed passkey";
 
   async function run(action: () => Promise<{ error?: { message?: string } | null } | null | undefined>, ok: string, fail: string) {
