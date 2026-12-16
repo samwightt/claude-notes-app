@@ -8,7 +8,10 @@ export function errorCopy(status: number): ErrorCopy {
       retry: false,
     };
   }
-  if (status === 401 || status === 403) {
+  if (status === 401) {
+    return { title: "Sign in required", message: "Sign in to continue.", retry: false };
+  }
+  if (status === 403) {
     return { title: "No access", message: "You don't have access to this.", retry: false };
   }
   if (status >= 500) {

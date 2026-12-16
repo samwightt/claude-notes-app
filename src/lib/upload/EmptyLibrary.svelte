@@ -4,7 +4,7 @@
 </script>
 
 <div class="wrap">
-  <div class="zone" class:dragging data-dragging={dragging}>
+  <div class="zone" class:dragging>
     <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true">
       <path
         d="M12 16V5m0 0-4 4m4-4 4 4M4 16v3h16v-3"

@@ -20,11 +20,11 @@ describe("EmptyLibrary", () => {
 
   it("highlights the zone while dragging", async () => {
     const { container } = await render(EmptyLibrary, { onchoose: () => {}, dragging: true });
-    expect(container.querySelector("[data-dragging='true']")).not.toBeNull();
+    expect(container.querySelector(".zone.dragging")).not.toBeNull();
   });
 
   it("is not highlighted by default", async () => {
     const { container } = await render(EmptyLibrary, { onchoose: () => {} });
-    expect(container.querySelector("[data-dragging='false']")).not.toBeNull();
+    expect(container.querySelector(".zone:not(.dragging)")).not.toBeNull();
   });
 });

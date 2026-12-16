@@ -6,10 +6,9 @@ describe("errorCopy", () => {
     expect(errorCopy(404)).toMatchObject({ title: "Not found", retry: false });
   });
 
-  it("explains missing access for 401 and 403", () => {
-    expect(errorCopy(403).title).toBe("No access");
-    expect(errorCopy(401).title).toBe("No access");
-    expect(errorCopy(403).retry).toBe(false);
+  it("explains missing access for 403 and asks for sign-in on 401", () => {
+    expect(errorCopy(403)).toMatchObject({ title: "No access", retry: false });
+    expect(errorCopy(401)).toMatchObject({ title: "Sign in required", retry: false });
   });
 
   it("offers a retry for server errors", () => {

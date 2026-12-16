@@ -16,8 +16,8 @@
     onSettled: () => void invalidateAll(),
   });
 
-  type Props = { dragging?: boolean; overlay?: boolean };
-  let { dragging = $bindable(false), overlay = true }: Props = $props();
+  type Props = { dragging?: boolean; overlay?: boolean; toolbar?: boolean };
+  let { dragging = $bindable(false), overlay = true, toolbar = true }: Props = $props();
 
   let input = $state<HTMLInputElement>();
   const drag = createDragTracker((active) => (dragging = active));
@@ -93,10 +93,12 @@
   onchange={onChoose}
 />
 
+{#if toolbar}
 <div class="toolbar">
   <button type="button" onclick={choose}>Upload images</button>
   <span class="hint">or paste, or drop files anywhere on the page</span>
 </div>
+{/if}
 
 {#if dragging && overlay}
   <div class="drop" role="presentation" aria-hidden="true">Drop images to upload</div>

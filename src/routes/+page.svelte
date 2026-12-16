@@ -10,7 +10,7 @@
   const empty = $derived(data.images.length === 0);
 </script>
 
-<Uploader bind:this={uploader} bind:dragging overlay={!empty} />
+<Uploader bind:this={uploader} bind:dragging overlay={!empty} toolbar={!empty} />
 
 <section class="panel" data-wide>
   <h2>
