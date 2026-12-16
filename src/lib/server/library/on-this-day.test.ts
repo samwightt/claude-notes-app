@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { sql } from "drizzle-orm";
 import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
 import { library } from ".";
 
@@ -74,6 +75,17 @@ describe("items.onThisDay", () => {
     expect((await alice.items.onThisDay(query(["12-16"], { tz: 120 }))).map((r) => r.id)).toEqual([
       late.id,
     ]);
+  });
+
+  it("does not depend on the database session time zone", async () => {
+    const { db, alice, at } = await setup();
+    const item = await alice.items.insert({
+      kind: "note",
+      body: "x",
+      createdAt: at("2025-12-16T01:00:00Z"),
+    });
+    await db.execute(sql`set time zone 'America/Los_Angeles'`);
+    expect((await alice.items.onThisDay(query(["12-16"]))).map((r) => r.id)).toEqual([item.id]);
   });
 
   it("matches February 29 on a February 28 query", async () => {

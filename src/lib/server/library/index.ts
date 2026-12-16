@@ -225,7 +225,7 @@ export function library(db: Executor, userId: string) {
         limit?: number;
       }) {
         const column = dateColumns[field];
-        const local = sql`(${column} + make_interval(mins => ${tz}::int))`;
+        const local = sql`((${column} at time zone 'UTC') + make_interval(mins => ${tz}::int))`;
         return db
           .select()
           .from(items)
