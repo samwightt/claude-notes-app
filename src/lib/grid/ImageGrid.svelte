@@ -393,8 +393,10 @@
             {#if item.coverId}
               <Thumbnail id={item.coverId} retry={items} failed={item.thumbnailFailed ?? false} />
             {/if}
-            <span class="group-name" aria-hidden="true">{item.name}</span>
-            <span class="count" aria-hidden="true">{item.count}</span>
+            <span class="group-foot" aria-hidden="true">
+              <span class="group-name">{item.name}</span>
+              <span class="count">{item.count}</span>
+            </span>
           {:else}
             <Thumbnail id={item.id} retry={items} failed={item.thumbnailFailed ?? false} />
           {/if}
@@ -675,11 +677,20 @@
       calc(var(--space-1) * -0.5) calc(var(--space-1) * -0.5) 0 var(--color-surface-raised);
   }
 
-  .group-name {
+  .group-foot {
     position: absolute;
+    right: var(--space-1);
     bottom: var(--space-1);
     left: var(--space-1);
-    max-width: calc(100% - var(--space-4) - var(--space-3));
+    display: flex;
+    gap: var(--space-1);
+    align-items: end;
+    justify-content: space-between;
+  }
+
+  .group-name {
+    flex: 0 1 auto;
+    min-width: 0;
     padding: 0 var(--space-1);
     overflow: hidden;
     border-radius: var(--radius);
@@ -692,9 +703,7 @@
   }
 
   .count {
-    position: absolute;
-    right: var(--space-1);
-    bottom: var(--space-1);
+    flex: none;
     min-width: var(--space-4);
     padding: 0 var(--space-1);
     border: 1px solid var(--color-border);
