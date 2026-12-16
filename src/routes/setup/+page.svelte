@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import AuthShell from "#lib/layout/AuthShell.svelte";
   import type { PageProps } from "./$types";
   import { goto, replaceState } from "$app/navigation";
   import { page } from "$app/state";
@@ -36,6 +37,13 @@
     (event.currentTarget as HTMLInputElement).form?.requestSubmit(passwordButton);
   }
   let method = $state<"passkey" | "password">("passkey");
+  let pending = $state<"passkey" | "password" | null>(null);
+  const firstAccount = $derived(data.open && !data.invite);
+  const lead = $derived(
+    firstAccount
+      ? "This first account owns the install and can invite others."
+      : "You were invited to join this Magpie. Create your account to continue.",
+  );
 
   const { form, errors, enhance } = superForm(defaults(valibot(schema)), {
     SPA: true,
@@ -44,9 +52,13 @@
     onSubmit({ submitter }) {
       method = submitter?.getAttribute("value") === "password" ? "password" : "passkey";
       error = "";
+      pending = method;
     },
     async onUpdate({ form }) {
-      if (!form.valid) return;
+      if (!form.valid) {
+        pending = null;
+        return;
+      }
       const context = encodeContext({ name: form.data.name });
       if (method === "password") {
         const parsed = v.safeParse(passwordFields, form.data);
@@ -55,37 +67,43 @@
             const field = issue.path?.[0]?.key as "username" | "password";
             setError(form, field, issue.message);
           }
+          pending = null;
           return;
         }
         const res = await client.signUp({ context, ...parsed.output });
-        if (res?.error) error = res.error.message ?? "Could not create the account";
-        else await goto("/", { invalidateAll: true });
+        if (res?.error) {
+          error = res.error.message ?? "Could not create the account";
+          pending = null;
+        } else await goto("/", { invalidateAll: true });
         return;
       }
       const res = await authClient.passkey.addPasskey({ context, createSession: true });
-      if (res?.error) error = res.error.message ?? "Passkey registration failed";
-      else await goto("/", { invalidateAll: true });
+      if (res?.error) {
+        error = res.error.message ?? "Passkey registration failed";
+        pending = null;
+      } else await goto("/", { invalidateAll: true });
     },
   });
 </script>
 
 {#if data.open}
-  <form class="panel" method="POST" use:enhance>
-    <h1>Create your account</h1>
-    <div class="body">
+  <AuthShell title="Create your account" {lead}>
+    <form method="POST" use:enhance>
       <label>
         Name
         <input name="name" bind:value={$form.name} />
       </label>
-      {#if $errors.name}<p class="error">{$errors.name}</p>{/if}
-      <button name="method" value="passkey">Create with passkey</button>
+      {#if $errors.name}<p class="error" role="alert">{$errors.name}</p>{/if}
+      <button name="method" value="passkey" disabled={pending !== null} aria-busy={pending === "passkey"}>
+        Create with passkey
+      </button>
       {#if data.passwordAuth}
         <hr />
         <label>
           Username
           <input name="username" autocomplete="username" bind:value={$form.username} />
         </label>
-        {#if $errors.username}<p class="error">{$errors.username}</p>{/if}
+        {#if $errors.username}<p class="error" role="alert">{$errors.username}</p>{/if}
         <label>
           Password
           <input
@@ -96,58 +114,27 @@
             onkeydown={submitWithPassword}
           />
         </label>
-        {#if $errors.password}<p class="error">{$errors.password}</p>{/if}
-        <button name="method" value="password" bind:this={passwordButton}>Create with password</button>
+        {#if $errors.password}<p class="error" role="alert">{$errors.password}</p>{/if}
+        <button
+          class="secondary"
+          name="method"
+          value="password"
+          bind:this={passwordButton}
+          disabled={pending !== null}
+          aria-busy={pending === "password"}>Create with password</button
+        >
       {/if}
-      {#if error}<p class="error">{error}</p>{/if}
-    </div>
-  </form>
+      {#if error}<p class="error" role="alert">{error}</p>{/if}
+    </form>
+    {#snippet footer()}
+      Already have an account? <a href="/login">Log in</a>
+    {/snippet}
+  </AuthShell>
 {:else}
-  <div class="panel">
-    <h1>Signup is closed</h1>
-    <div class="body">
-      <p>New accounts need an invite link from an existing user.</p>
-      <p><a href="/login">Back to log in</a></p>
-    </div>
-  </div>
+  <AuthShell title="Signup is closed">
+    <p>New accounts need an invite link from an existing user.</p>
+    {#snippet footer()}
+      <a href="/login">Back to log in</a>
+    {/snippet}
+  </AuthShell>
 {/if}
-
-<style>
-  .panel {
-    max-width: 320px;
-    margin: 64px auto;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-surface);
-  }
-
-  h1 {
-    margin: 0;
-    padding: var(--space-1) var(--space-2);
-    background: var(--gradient-bar);
-    border-bottom: 1px solid var(--color-border);
-    border-radius: var(--radius) var(--radius) 0 0;
-    font-size: var(--font-size);
-  }
-
-  .body {
-    padding: var(--space-3);
-  }
-
-  input {
-    display: block;
-    width: 100%;
-    box-sizing: border-box;
-    margin: var(--space-1) 0 var(--space-2);
-  }
-
-  hr {
-    border: 0;
-    border-top: 1px solid var(--color-border);
-    margin: var(--space-3) 0;
-  }
-
-  .error {
-    color: var(--color-error);
-  }
-</style>
