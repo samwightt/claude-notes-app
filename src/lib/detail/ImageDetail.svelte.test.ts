@@ -13,6 +13,9 @@ import { emulatePointer, touchTarget } from "../../test/pointer";
 const mocks = vi.hoisted(() => ({
   goto: vi.fn<(href: string) => Promise<void>>(),
   setTrashed: vi.fn<(id: string, trashed: boolean) => Promise<boolean>>(),
+  createGroupUploader: vi.fn<
+    (target: { targetId: string; isGroup: boolean }) => () => Promise<void>
+  >(() => () => Promise.reject(new Error("offline"))),
 }));
 vi.mock("$app/navigation", () => ({
   goto: mocks.goto,
@@ -21,7 +24,7 @@ vi.mock("$app/navigation", () => ({
   invalidateAll: vi.fn<() => void>(),
 }));
 vi.mock("#lib/upload/group-upload.js", () => ({
-  createGroupUploader: () => () => Promise.reject(new Error("offline")),
+  createGroupUploader: mocks.createGroupUploader,
 }));
 vi.mock("#lib/trash/client.js", () => ({ setTrashed: mocks.setTrashed }));
 
@@ -264,5 +267,24 @@ describe("image detail page", () => {
     const click = vi.spyOn(input, "click").mockImplementation(() => {});
     press("a");
     expect(click).toHaveBeenCalled();
+  });
+
+  it("uploads into the item itself for a single image and into its group otherwise", async () => {
+    mocks.createGroupUploader.mockClear().mockReturnValue(() => Promise.resolve());
+    for (const [overrides, expected] of [
+      [{}, { targetId: "me", isGroup: false }],
+      [{ groupId: "set1" }, { targetId: "set1", isGroup: true }],
+    ] as const) {
+      const view = await render(Page, { data: data(overrides) });
+      const input = view.container.querySelector<HTMLInputElement>('[data-testid="upload-input"]')!;
+      const files = new DataTransfer();
+      files.items.add(new File(["x"], "f.png", { type: "image/png" }));
+      input.files = files.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await expect.poll(() => mocks.createGroupUploader.mock.calls.length).toBeGreaterThan(0);
+      expect(mocks.createGroupUploader).toHaveBeenLastCalledWith(expected);
+      view.unmount();
+      mocks.createGroupUploader.mockClear();
+    }
   });
 });

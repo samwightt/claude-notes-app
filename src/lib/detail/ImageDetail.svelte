@@ -20,7 +20,6 @@
   const boardHref = $derived(pageHref(data.boardPage));
 
   let uploader = $state<ReturnType<typeof Uploader>>();
-  let dragging = $state(false);
   const groupUpload = $derived(
     createGroupUploader({ targetId: item.groupId ?? item.id, isGroup: item.groupId !== null }),
   );
@@ -67,13 +66,14 @@
 
 <svelte:head><title>{name}</title></svelte:head>
 
-<Uploader
-  bind:this={uploader}
-  bind:dragging
-  upload={groupUpload}
-  captureText={false}
-  chooseAction={false}
-/>
+{#key item.id}
+  <Uploader
+    bind:this={uploader}
+    upload={groupUpload}
+    captureText={false}
+    chooseAction={false}
+  />
+{/key}
 
 <section class="panel" data-wide>
   <DetailHeader
