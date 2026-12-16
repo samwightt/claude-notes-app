@@ -1,4 +1,4 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { getConfig } from "../config";
+import { getDatabaseConfig } from "../config";
 
-export const db = drizzle(getConfig().databaseUrl);
+export const db = drizzle(getDatabaseConfig().databaseUrl);
