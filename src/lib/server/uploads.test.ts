@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vite-plus/test";
 import { items } from "./db/schema";
-import { createTestDb } from "./db/test-helpers";
-import { createMemoryStorage } from "./storage/memory";
+import { createTestDb, createTestUser } from "./db/test-helpers";
+import { createMemoryStorage } from "./storage/test-helpers";
 import { saveImageUpload, sniffImageType, UploadError } from "./uploads";
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0];
@@ -15,6 +15,7 @@ const file = (bytes: number[] | string, name: string, type = "") =>
 async function setup() {
   const db = await createTestDb();
   const storage = createMemoryStorage();
+  await createTestUser(db, "u1");
   return { db, storage };
 }
 
@@ -22,7 +23,8 @@ describe("saveImageUpload", () => {
   it("stores a PNG and creates one item with its metadata", async () => {
     const { db, storage } = await setup();
     const { id } = await saveImageUpload({
-      db: db as never,
+      db,
+      userId: "u1",
       storage,
       file: file(PNG, "meme.png", "image/png"),
       lastModified: Date.UTC(2024, 0, 2),
@@ -42,7 +44,7 @@ describe("saveImageUpload", () => {
 
   it("detects JPEG from content, not the client-supplied type", async () => {
     const { db, storage } = await setup();
-    await saveImageUpload({ db: db as never, storage, file: file(JPEG, "a.bin", "text/plain") });
+    await saveImageUpload({ db, userId: "u1", storage, file: file(JPEG, "a.bin", "text/plain") });
     const [row] = await db.select().from(items);
     expect(row.mimeType).toBe("image/jpeg");
     expect(row.fileLastModified).toBeNull();
@@ -52,7 +54,8 @@ describe("saveImageUpload", () => {
     const { db, storage } = await setup();
     await expect(
       saveImageUpload({
-        db: db as never,
+        db,
+        userId: "u1",
         storage,
         file: file("<html></html>", "x.png", "image/png"),
       }),
@@ -64,7 +67,8 @@ describe("saveImageUpload", () => {
   it("rejects oversized files and creates nothing", async () => {
     const { db, storage } = await setup();
     const promise = saveImageUpload({
-      db: db as never,
+      db,
+      userId: "u1",
       storage,
       file: file(PNG, "big.png"),
       maxBytes: 4,
@@ -78,7 +82,7 @@ describe("saveImageUpload", () => {
   it("rejects empty files", async () => {
     const { db, storage } = await setup();
     await expect(
-      saveImageUpload({ db: db as never, storage, file: file([], "e.png") }),
+      saveImageUpload({ db, userId: "u1", storage, file: file([], "e.png") }),
     ).rejects.toMatchObject({ status: 400 });
   });
 
@@ -92,7 +96,7 @@ describe("saveImageUpload", () => {
       }),
     };
     await expect(
-      saveImageUpload({ db: db as never, storage, file: file(PNG, "a.png") }),
+      saveImageUpload({ db: db as never, userId: "u1", storage, file: file(PNG, "a.png") }),
     ).rejects.toThrow("db down");
     expect(storage.keys()).toHaveLength(0);
   });
@@ -101,9 +105,9 @@ describe("saveImageUpload", () => {
 describe("saveImageUpload duplicates", () => {
   it("stores the SHA-256 and still saves a repeated upload, reporting the earlier item", async () => {
     const { db, storage } = await setup();
-    const first = await saveImageUpload({ db: db as never, storage, file: file(PNG, "a.png") });
-    const second = await saveImageUpload({ db: db as never, storage, file: file(PNG, "b.png") });
-    const other = await saveImageUpload({ db: db as never, storage, file: file(JPEG, "c.jpg") });
+    const first = await saveImageUpload({ db, userId: "u1", storage, file: file(PNG, "a.png") });
+    const second = await saveImageUpload({ db, userId: "u1", storage, file: file(PNG, "b.png") });
+    const other = await saveImageUpload({ db, userId: "u1", storage, file: file(JPEG, "c.jpg") });
 
     expect(first.exactDuplicates).toEqual([]);
     expect(second.id).not.toBe(first.id);
@@ -112,6 +116,16 @@ describe("saveImageUpload duplicates", () => {
     const rows = await db.select().from(items);
     expect(rows).toHaveLength(3);
     expect(rows.find((r) => r.id === first.id)?.contentSha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("saveImageUpload duplicates across users", () => {
+  it("does not report another user's identical upload", async () => {
+    const { db, storage } = await setup();
+    await createTestUser(db, "u2");
+    await saveImageUpload({ db, userId: "u1", storage, file: file(PNG, "a.png") });
+    const mine = await saveImageUpload({ db, userId: "u2", storage, file: file(PNG, "a.png") });
+    expect(mine.exactDuplicates).toEqual([]);
   });
 });
 
@@ -126,7 +140,12 @@ describe("saveImageUpload when the duplicate lookup fails", () => {
             }
           : Reflect.get(target, prop, receiver),
     });
-    const result = await saveImageUpload({ db: flaky as never, storage, file: file(PNG, "a.png") });
+    const result = await saveImageUpload({
+      db: flaky as never,
+      userId: "u1",
+      storage,
+      file: file(PNG, "a.png"),
+    });
     expect(result.exactDuplicates).toEqual([]);
     expect(await db.select().from(items)).toHaveLength(1);
   });
@@ -137,7 +156,8 @@ describe("saveImageUpload metadata", () => {
     const { db, storage } = await setup();
     const bytes = readFileSync(new URL("./images/fixtures/with-exif.jpg", import.meta.url));
     await saveImageUpload({
-      db: db as never,
+      db,
+      userId: "u1",
       storage,
       file: new File([bytes], "photo.jpg", { type: "image/jpeg" }),
     });
@@ -152,7 +172,8 @@ describe("saveImageUpload input hygiene", () => {
   it("ignores an out-of-range lastModified and cleans the file name", async () => {
     const { db, storage } = await setup();
     await saveImageUpload({
-      db: db as never,
+      db,
+      userId: "u1",
       storage,
       file: file(PNG, "bad\0name.png"),
       lastModified: 1e17,
@@ -160,6 +181,16 @@ describe("saveImageUpload input hygiene", () => {
     const [row] = await db.select().from(items);
     expect(row.fileLastModified).toBeNull();
     expect(row.originalName).toBe("badname.png");
+  });
+});
+
+describe("saveImageUpload ownership", () => {
+  it("stores the item under the uploading user only", async () => {
+    const { db, storage } = await setup();
+    await createTestUser(db, "u2");
+    const { id } = await saveImageUpload({ db, userId: "u2", storage, file: file(PNG, "a.png") });
+    const [row] = await db.select().from(items);
+    expect(row).toMatchObject({ id, userId: "u2" });
   });
 });
 
@@ -231,10 +262,12 @@ async function heicFixture() {
 describe("saveImageUpload with HEIC", () => {
   it("stores the untouched original with its HEIC type and reads EXIF", async () => {
     const db = await createTestDb();
+    await createTestUser(db, "u1");
     const storage = createMemoryStorage();
     const bytes = await heicFixture();
     const { id } = await saveImageUpload({
-      db: db as never,
+      db,
+      userId: "u1",
       storage,
       file: new File([bytes], "IMG_0001.HEIC"),
     });

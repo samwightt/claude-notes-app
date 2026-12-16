@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../../../lib/server/db/schema";
-import { createTestDb } from "../../../lib/server/db/test-helpers";
+import { createTestDb, createTestUser } from "../../../lib/server/db/test-helpers";
 import { enqueueHash, enqueueThumbnail } from "../../../lib/server/jobs/queue";
-import { setStorage } from "../../../lib/server/storage";
-import { createMemoryStorage } from "../../../lib/server/storage/memory";
+import { createMemoryStorage } from "../../../lib/server/storage/test-helpers";
 
 const testDb = vi.hoisted(() => ({ current: undefined as unknown }));
+const testStorage = vi.hoisted(() => ({ current: undefined as unknown }));
+
+vi.mock("../../../lib/server/storage", () => ({ getStorage: () => testStorage.current }));
 
 vi.mock("../../../lib/server/db", () => ({
   db: new Proxy(
@@ -61,9 +63,10 @@ describe("POST /api/upload", () => {
     vi.mocked(enqueueHash).mockReset();
     vi.mocked(enqueueHash).mockResolvedValue(undefined);
     storage = createMemoryStorage();
-    setStorage(storage);
+    testStorage.current = storage;
     db = await createTestDb();
     testDb.current = db;
+    await createTestUser(db, "u");
   });
 
   it("rejects unauthenticated requests", async () => {
@@ -90,11 +93,16 @@ describe("POST /api/upload", () => {
 
     const rows = await db.select().from(items);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ id, mimeType: "image/png", originalName: "meme.png" });
+    expect(rows[0]).toMatchObject({
+      id,
+      userId: "u",
+      mimeType: "image/png",
+      originalName: "meme.png",
+    });
     expect(rows[0].fileLastModified?.toISOString()).toBe("2024-01-02T00:00:00.000Z");
     expect(storage.keys()).toEqual([rows[0].storageKey]);
-    expect(enqueueThumbnail).toHaveBeenCalledWith(id);
-    expect(enqueueHash).toHaveBeenCalledWith(id);
+    expect(enqueueThumbnail).toHaveBeenCalledWith(id, "u");
+    expect(enqueueHash).toHaveBeenCalledWith(id, "u");
   });
 
   it.each([

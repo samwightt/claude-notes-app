@@ -9,13 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: jdx/mise-action@v3
         with:
-          version: 10
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
+          install_args: node pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm fmt --check
       - run: pnpm lint
@@ -28,13 +24,9 @@ jobs:
     container: mcr.microsoft.com/playwright:v1.66.0-noble
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: jdx/mise-action@v3
         with:
-          version: 10
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
+          install_args: node pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:e2e
 
@@ -44,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - run: pip install fastapi==0.136.* opencv-python-headless numpy -r ocr/requirements-dev.txt
+          python-version-file: ocr/.python-version
+      - run: pip install -r ocr/requirements-dev.txt
       - run: python -m pytest -q
         working-directory: ocr

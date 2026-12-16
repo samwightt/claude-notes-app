@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
-import type { Database } from "../db/types";
-import * as v from "valibot";
 import { items } from "../db/schema";
+import type { Database } from "../db/types";
+import { library } from "../library";
 import type { ObjectStorage } from "../storage";
 import { needsDisplayCopy, prepareImage } from "../images/decode";
 import { displayKey, thumbnailKey } from "./keys";
@@ -28,9 +28,13 @@ export async function readAll(body: ReadableStream<Uint8Array>) {
   return new Uint8Array(await new Response(body).arrayBuffer());
 }
 
-export async function generateThumbnail(itemId: string, { db, storage }: ThumbnailDeps) {
-  if (!v.is(v.pipe(v.string(), v.uuid()), itemId)) return false;
-  const [item] = await db.select().from(items).where(eq(items.id, itemId)).limit(1);
+export async function generateThumbnail(
+  itemId: string,
+  userId: string,
+  { db, storage }: ThumbnailDeps,
+) {
+  const owned = library(db, userId);
+  const item = await owned.items.find(itemId);
   if (!item || item.kind !== "image" || !item.storageKey) return false;
 
   const original = await storage.get(item.storageKey);
@@ -54,14 +58,20 @@ export async function generateThumbnail(itemId: string, { db, storage }: Thumbna
       .toBuffer();
   } catch (cause) {
     const reason = cause instanceof Error ? cause.message : String(cause);
-    await db.update(items).set({ thumbnailError: reason }).where(eq(items.id, item.id));
+    await db
+      .update(items)
+      .set({ thumbnailError: reason })
+      .where(owned.items.owned(eq(items.id, item.id)));
     throw new UnprocessableImageError(item.id, reason);
   }
 
   if (display) await storage.put(displayKey(item.storageKey), display, "image/webp");
   await storage.put(thumbnailKey(item.storageKey), thumbnail, "image/webp");
   if (item.thumbnailError) {
-    await db.update(items).set({ thumbnailError: null }).where(eq(items.id, item.id));
+    await db
+      .update(items)
+      .set({ thumbnailError: null })
+      .where(owned.items.owned(eq(items.id, item.id)));
   }
   return true;
 }

@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../db/schema";
-import { createTestDb } from "../db/test-helpers";
-import { createMemoryStorage } from "../storage/memory";
+import { createTestDb, createTestUser } from "../db/test-helpers";
+import { createMemoryStorage } from "../storage/test-helpers";
 import { displayKey, thumbnailKey } from "./keys";
 import { sweepMissingThumbnails } from "./sweep";
 
@@ -11,12 +11,19 @@ const now = new Date("2026-01-01T01:00:00Z");
 
 async function setup() {
   const db = await createTestDb();
+  await createTestUser(db, "u1");
   const storage = createMemoryStorage();
-  const enqueue = vi.fn<(id: string) => Promise<boolean>>().mockResolvedValue(true);
+  const enqueue = vi.fn<(id: string, userId: string) => Promise<boolean>>().mockResolvedValue(true);
   async function add(values: Partial<typeof items.$inferInsert> = {}) {
     const [item] = await db
       .insert(items)
-      .values({ kind: "image", storageKey: `k/${crypto.randomUUID()}`, createdAt: old, ...values })
+      .values({
+        userId: "u1",
+        kind: "image",
+        storageKey: `k/${crypto.randomUUID()}`,
+        createdAt: old,
+        ...values,
+      })
       .returning();
     return item;
   }
@@ -43,7 +50,7 @@ describe("sweepMissingThumbnails", () => {
     await add({ kind: "note", storageKey: null });
 
     const result = await sweep();
-    expect(enqueue.mock.calls).toEqual([[missing.id]]);
+    expect(enqueue.mock.calls).toEqual([[missing.id, "u1"]]);
     expect(result).toEqual({ checked: 2, enqueued: 1, skipped: 0, failed: 0 });
   });
 
@@ -51,7 +58,7 @@ describe("sweepMissingThumbnails", () => {
     const { enqueue, add, sweep } = await setup();
     const item = await add();
     await sweep();
-    expect(enqueue).toHaveBeenCalledWith(item.id);
+    expect(enqueue).toHaveBeenCalledWith(item.id, "u1");
   });
 
   it("wants the display copy of a HEIC too", async () => {
@@ -59,7 +66,7 @@ describe("sweepMissingThumbnails", () => {
     const heic = await add({ mimeType: "image/heic" });
     await storage.put(thumbnailKey(heic.storageKey!), new Uint8Array([1]), "image/webp");
     await sweep();
-    expect(enqueue).toHaveBeenCalledWith(heic.id);
+    expect(enqueue).toHaveBeenCalledWith(heic.id, "u1");
 
     enqueue.mockClear();
     await storage.put(displayKey(heic.storageKey!), new Uint8Array([1]), "image/webp");
@@ -109,5 +116,15 @@ describe("sweepMissingThumbnails", () => {
     const result = await sweep();
     expect(result.enqueued).toBe(205);
     expect(new Set(enqueue.mock.calls.map(([id]) => id)).size).toBe(205);
+  });
+
+  it("enqueues each item with its own owner", async () => {
+    const { db, enqueue, add, sweep } = await setup();
+    await createTestUser(db, "u2");
+    const mine = await add();
+    const theirs = await add({ userId: "u2" });
+    await sweep();
+    expect(enqueue).toHaveBeenCalledWith(mine.id, "u1");
+    expect(enqueue).toHaveBeenCalledWith(theirs.id, "u2");
   });
 });

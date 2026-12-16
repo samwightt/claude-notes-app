@@ -36,6 +36,6 @@ describe("GET /items/:id/thumbnail", () => {
     const response = new Response("img");
     serveItemImage.mockResolvedValue(response);
     expect(await call({ id: "u" })).toBe(response);
-    expect(serveItemImage).toHaveBeenCalledWith({ db, storage }, "abc", "thumbnail");
+    expect(serveItemImage).toHaveBeenCalledWith({ db, storage }, "u", "abc", "thumbnail");
   });
 });

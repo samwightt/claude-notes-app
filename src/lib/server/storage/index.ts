@@ -1,7 +1,7 @@
-import { createMemoryStorage } from "./memory";
 import { createS3Storage } from "./s3";
 import type { ObjectStorage } from "./types";
 
+export { StorageError } from "./errors";
 export type { ObjectStorage, StoredObject } from "./types";
 
 let instance: ObjectStorage | undefined;
@@ -13,7 +13,6 @@ function required(name: "S3_ENDPOINT" | "S3_ACCESS_KEY" | "S3_SECRET_KEY" | "S3_
 }
 
 export function getStorage(): ObjectStorage {
-  if (!instance && process.env.STORAGE === "memory") instance = createMemoryStorage();
   instance ??= createS3Storage({
     endpoint: required("S3_ENDPOINT"),
     accessKey: required("S3_ACCESS_KEY"),
@@ -21,8 +20,4 @@ export function getStorage(): ObjectStorage {
     bucket: required("S3_BUCKET"),
   });
   return instance;
-}
-
-export function setStorage(storage: ObjectStorage) {
-  instance = storage;
 }

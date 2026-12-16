@@ -1,0 +1,50 @@
+import { and, desc, eq, type SQL } from "drizzle-orm";
+import * as v from "valibot";
+import type { Database } from "../db/types";
+import { items, tags } from "../db/schema";
+
+type NewItem = Omit<typeof items.$inferInsert, "userId">;
+type NewTag = Omit<typeof tags.$inferInsert, "userId">;
+
+const uuid = v.pipe(v.string(), v.uuid());
+
+export function library(db: Database, userId: string) {
+  if (!userId) throw new Error("A library needs a user id");
+  return {
+    userId,
+    items: {
+      owned: (extra?: SQL) => and(eq(items.userId, userId), extra),
+      async find(id: string) {
+        if (!v.is(uuid, id)) return null;
+        const [row] = await db
+          .select()
+          .from(items)
+          .where(and(eq(items.userId, userId), eq(items.id, id)))
+          .limit(1);
+        return row ?? null;
+      },
+      list: () =>
+        db.select().from(items).where(eq(items.userId, userId)).orderBy(desc(items.createdAt)),
+      async insert(values: NewItem) {
+        const [row] = await db
+          .insert(items)
+          .values({ ...values, userId })
+          .returning();
+        return row;
+      },
+    },
+    tags: {
+      owned: (extra?: SQL) => and(eq(tags.userId, userId), extra),
+      list: () => db.select().from(tags).where(eq(tags.userId, userId)).orderBy(tags.name),
+      async insert(values: NewTag) {
+        const [row] = await db
+          .insert(tags)
+          .values({ ...values, userId })
+          .returning();
+        return row;
+      },
+    },
+  };
+}
+
+export type Library = ReturnType<typeof library>;

@@ -3,7 +3,7 @@ _.file = { path = ".env", redact = true }
 
 [tools]
 node = "22"
-pnpm = "10"
+pnpm = "10.34.10"
 
 [tasks."up"]
 description = "Start Postgres, RustFS and OCR"
@@ -17,6 +17,11 @@ run = "docker compose down"
 description = "Send the fixture image to the running OCR service"
 depends = ["up"]
 run = "curl -sf --data-binary @src/lib/server/ocr/fixtures/magpie-ocr-test.png ${OCR_URL:-http://localhost:8866}/ocr"
+
+[tasks."ocr:unit"]
+description = "Run the OCR service unit tests in ocr/.venv"
+dir = "ocr"
+run = "python3 -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt && .venv/bin/python -m pytest -q"
 
 [tasks."logs"]
 description = "Tail service logs"

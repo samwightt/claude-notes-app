@@ -7,6 +7,7 @@ import {
   S3Client,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
+import { StorageError } from "./errors";
 import type { ObjectStorage } from "./types";
 
 export interface S3Config {
@@ -18,12 +19,11 @@ export interface S3Config {
 }
 
 function isMissing(error: unknown) {
+  if (!(error instanceof S3ServiceException) || error.name === "NoSuchBucket") return false;
   return (
-    error instanceof S3ServiceException &&
-    error.name !== "NoSuchBucket" &&
-    (error.name === "NoSuchKey" ||
-      error.name === "NotFound" ||
-      error.$metadata.httpStatusCode === 404)
+    error.name === "NoSuchKey" ||
+    error.name === "NotFound" ||
+    error.$metadata.httpStatusCode === 404
   );
 }
 
@@ -36,6 +36,12 @@ function isBucketRace(error: unknown) {
 
 function isNoBucket(error: unknown) {
   return error instanceof S3ServiceException && error.name === "NoSuchBucket";
+}
+
+function toStorageError(error: unknown) {
+  if (error instanceof StorageError) return error;
+  const detail = error instanceof Error ? error.message : String(error);
+  return new StorageError(`Storage request failed: ${detail}`, { cause: error });
 }
 
 export function createS3Storage(
@@ -66,7 +72,7 @@ export function createS3Storage(
       }
     })().catch((error) => {
       ready = undefined;
-      throw error;
+      throw toStorageError(error);
     });
     return ready;
   }
@@ -77,7 +83,7 @@ export function createS3Storage(
       return await command();
     } catch (error) {
       if (isNoBucket(error)) ready = undefined;
-      throw error;
+      throw toStorageError(error);
     }
   }
 
@@ -91,18 +97,20 @@ export function createS3Storage(
       );
     },
     async get(key) {
-      try {
-        const res = await run(() => client.send(new GetObjectCommand({ Bucket, Key: key })));
-        if (!res.Body) return null;
-        return {
-          body: res.Body.transformToWebStream(),
-          contentType: res.ContentType,
-          size: res.ContentLength,
-        };
-      } catch (error) {
-        if (isMissing(error)) return null;
-        throw error;
-      }
+      const res = await run(async () => {
+        try {
+          return await client.send(new GetObjectCommand({ Bucket, Key: key }));
+        } catch (error) {
+          if (isMissing(error)) return null;
+          throw error;
+        }
+      });
+      if (!res?.Body) return null;
+      return {
+        body: res.Body.transformToWebStream(),
+        contentType: res.ContentType,
+        size: res.ContentLength,
+      };
     },
     async delete(key) {
       await run(() => client.send(new DeleteObjectCommand({ Bucket, Key: key })));

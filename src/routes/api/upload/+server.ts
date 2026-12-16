@@ -34,14 +34,15 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   try {
     const { id, exactDuplicates } = await saveImageUpload({
       db,
+      userId: locals.user.id,
       storage: getStorage(),
       file,
       lastModified: parseLastModified(form?.get("lastModified")),
     });
-    await enqueueThumbnail(id).catch((e: unknown) => {
+    await enqueueThumbnail(id, locals.user.id).catch((e: unknown) => {
       console.error(`Could not enqueue thumbnail for ${id}`, e);
     });
-    await enqueueHash(id).catch((e: unknown) => {
+    await enqueueHash(id, locals.user.id).catch((e: unknown) => {
       console.error(`Could not enqueue hashing for ${id}`, e);
     });
     return json({ id, exactDuplicates }, { status: 201 });
