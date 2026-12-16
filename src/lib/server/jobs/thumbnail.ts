@@ -33,7 +33,7 @@ export async function generateThumbnail(
 
   let display: Buffer | undefined;
   let thumbnail: Buffer;
-  let size: { width: number; height: number } | undefined;
+  let size = { width: 0, height: 0 };
   try {
     const open = await prepareImage(bytes, item.mimeType);
     if (needsDisplayCopy(item.mimeType)) {

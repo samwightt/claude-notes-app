@@ -8,7 +8,7 @@ import {
   stepRows,
   tileRatio,
   type Rect,
-} from "./justify";
+} from "./justify.js";
 
 const rect = (left: number, top: number, width = 100, height = 80): Rect => ({
   left,

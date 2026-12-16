@@ -24,8 +24,6 @@ async function setup() {
         ...imageFile(`k/${crypto.randomUUID()}`),
         createdAt: old,
         thumbnailSizeBytes: 1,
-        width: 1,
-        height: 1,
         ...values,
       })
       .returning();
@@ -63,17 +61,6 @@ describe("sweepMissingThumbnails", () => {
       abandoned: 0,
       retried: 0,
     });
-  });
-
-  it("re-enqueues items whose dimensions were never recorded so layouts can be backfilled", async () => {
-    const { storage, enqueue, add, sweep } = await setup();
-    const unmeasured = await add({ width: null, height: null });
-    const measured = await add();
-    for (const item of [unmeasured, measured]) {
-      await storage.put(thumbnailKey(item.storageKey!), new Uint8Array([1]), "image/webp");
-    }
-    await sweep();
-    expect(enqueue.mock.calls).toEqual([[unmeasured.id, "u1"]]);
   });
 
   it("re-enqueues items whose sizes were never recorded so usage can be backfilled", async () => {

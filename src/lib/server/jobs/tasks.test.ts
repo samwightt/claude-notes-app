@@ -30,6 +30,8 @@ vi.mock("./hash-image", () => ({ hashImage }));
 vi.mock("../auth/purge-invites", () => ({ purgeInvites }));
 vi.mock("../auth/sign-in-activity", () => ({ purgeSignInEvents }));
 vi.mock("./purge-trash", () => ({ purgeTrash }));
+const backfillDimensions = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+vi.mock("./backfill-dimensions", () => ({ backfillDimensions }));
 vi.mock("./sweep", () => ({ sweepMissingThumbnails, sweepMissingOcr }));
 const trackRun = vi.fn<(db: unknown, task: string, run: () => Promise<unknown>) => Promise<void>>(
   async (_db, _task, run) => {
@@ -146,6 +148,12 @@ describe("sweep task", () => {
       enqueue: repairThumbnail,
     });
     expect(trackRun).toHaveBeenCalledWith(db, SWEEP_TASK, expect.any(Function));
+  });
+
+  it("backfills image dimensions before sweeping", async () => {
+    sweepMissingThumbnails.mockResolvedValue({ checked: 0, enqueued: 0, failed: 0, abandoned: 0 });
+    await (taskList[SWEEP_TASK] as (p: unknown, h: unknown) => Promise<void>)({}, {});
+    expect(backfillDimensions).toHaveBeenCalledWith({ db, storage });
   });
 });
 

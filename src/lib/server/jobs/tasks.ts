@@ -27,6 +27,7 @@ import {
 import { jobPayload, type JobPayload } from "./payload";
 import { purgeTrash } from "./purge-trash";
 import { sweepSummary, trackRun } from "./runs";
+import { backfillDimensions } from "./backfill-dimensions";
 import { sweepMissingOcr, sweepMissingThumbnails } from "./sweep";
 
 function itemTask(
@@ -69,9 +70,10 @@ export const taskList: TaskList = {
       console.error(`Giving up on thumbnail for ${itemId}, it will not be retried`, error);
     }
   }),
-  [SWEEP_TASK]: sweepTask(SWEEP_TASK, () =>
-    sweepMissingThumbnails({ db, storage: getStorage(), enqueue: repairThumbnail }),
-  ),
+  [SWEEP_TASK]: sweepTask(SWEEP_TASK, async () => {
+    await backfillDimensions({ db, storage: getStorage() });
+    return sweepMissingThumbnails({ db, storage: getStorage(), enqueue: repairThumbnail });
+  }),
   [OCR_TASK]: itemTask(OCR_TASK, async ({ itemId, userId }) => {
     if (!getWorkerConfig().ocrUrl) {
       console.warn(`Dropping ${OCR_TASK} job for ${itemId}: OCR_URL is not set`);
