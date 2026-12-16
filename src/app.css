@@ -168,7 +168,7 @@ button:active:not(:disabled),
   box-shadow: var(--shadow-inset);
 }
 
-button:disabled {
+button:disabled:not([aria-busy="true"]) {
   --button-bg: var(--gradient-bar);
   color: var(--color-text-muted);
   border-style: dashed;
