@@ -16,6 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { itemEventKinds } from "../../item-events";
 import { user } from "./auth-schema";
 
 export const itemKinds = ["note", "image", "set", "link"] as const;
@@ -209,6 +210,24 @@ export const signInEvent = pgTable(
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("sign_in_event_user_created_idx").on(t.userId, t.createdAt)],
+);
+
+export const itemEvents = pgTable(
+  "item_events",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    itemId: uuid()
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    kind: text({ enum: itemEventKinds }).notNull(),
+    source: text().notNull(),
+    message: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("item_events_item_id_created_at_idx").on(t.itemId, t.createdAt)],
 );
 
 export * from "./auth-schema";
