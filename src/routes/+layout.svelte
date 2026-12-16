@@ -24,13 +24,14 @@
 
 <style>
   main {
-    max-width: var(--page-max);
-    margin: 0 auto;
-    padding: var(--space-2);
+    max-width: var(--page-narrow);
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
     padding-bottom: calc(var(--space-2) + var(--toast-clearance, 0px));
   }
 
   main:has(:global([data-wide])) {
-    max-width: var(--board-max);
+    max-width: var(--page-wide);
+    margin: 0 auto;
   }
 </style>

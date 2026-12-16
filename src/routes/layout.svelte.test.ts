@@ -26,14 +26,14 @@ describe("root layout", () => {
     await expect.element(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
   });
 
-  it("keeps text pages at the page width", async () => {
+  it("keeps text pages at the narrow page width", async () => {
     await page.viewport(1920, 800);
     const children = createRawSnippet(() => ({ render: () => "<p>text page</p>" }));
     render(Layout, { props: { children, data: { signedIn: false, theme: "device" as const } } });
-    expect(getComputedStyle(document.querySelector("main")!).maxWidth).toBe("1024px");
+    expect(getComputedStyle(document.querySelector("main")!).maxWidth).toBe("720px");
   });
 
-  it("lets wide pages use the board width", async () => {
+  it("lets wide pages use the wide page width", async () => {
     await page.viewport(1920, 800);
     const children = createRawSnippet(() => ({
       render: () => "<section data-wide>board</section>",
