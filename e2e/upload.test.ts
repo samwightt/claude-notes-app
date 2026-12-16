@@ -38,8 +38,10 @@ test("uploads pasted and dropped images and reports a rejected file", async ({ p
       new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
     );
   }, png.toString("base64"));
-  await expect(page.getByRole("list", { name: "Uploads" }).getByText("pasted.png")).toBeVisible();
-  await expect(page.getByText("Uploaded")).toHaveCount(1);
+  const toast = page.getByRole("region", { name: "Uploads" });
+  await expect(toast.getByText("pasted.png")).toBeVisible();
+  await expect(toast.locator('[data-status="done"]')).toHaveCount(1);
+  await expect(toast).toBeHidden({ timeout: 10_000 });
 
   await page.unroute("**/api/upload");
   await page.route("**/api/upload", async (route) => {
@@ -67,10 +69,13 @@ test("uploads pasted and dropped images and reports a rejected file", async ({ p
     }
   }, png.toString("base64"));
 
-  const list = page.getByRole("list", { name: "Uploads" });
-  await expect(list.locator('[data-status="done"]')).toHaveCount(3);
+  const list = page.getByRole("region", { name: "Uploads" });
+  await expect(list.locator('[data-status="done"]')).toHaveCount(2);
   await expect(list.locator('[data-status="error"]')).toHaveCount(1);
   await expect(page.getByRole("alert")).toContainText("Only PNG");
+
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
 });
 
 test("choosing files with the u shortcut opens the picker", async ({ page }) => {
