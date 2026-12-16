@@ -23,7 +23,13 @@ async function setup(values: Partial<typeof items.$inferInsert> = {}, original?:
   const storage = createMemoryStorage();
   const [item] = await db
     .insert(items)
-    .values({ userId: "u1", kind: "image", storageKey: "images/a.png", mimeType: "image/png", ...values })
+    .values({
+      userId: "u1",
+      kind: "image",
+      storageKey: "images/a.png",
+      mimeType: "image/png",
+      ...values,
+    })
     .returning();
   if (item.storageKey) {
     await storage.put(item.storageKey, original ?? (await image(40, 20)), "image/png");
@@ -118,7 +124,11 @@ describe("recognizeItemText", () => {
   it("throws when the original is missing from storage", async () => {
     const { db, item } = await setup();
     await expect(
-      recognizeItemText(item.id, "u1", { db, storage: createMemoryStorage(), ocr: createMemoryOcr() }),
+      recognizeItemText(item.id, "u1", {
+        db,
+        storage: createMemoryStorage(),
+        ocr: createMemoryOcr(),
+      }),
     ).rejects.toThrow("not in storage");
   });
 
