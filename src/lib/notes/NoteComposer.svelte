@@ -3,6 +3,7 @@
   import { tick } from "svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import InlinePanel from "#lib/capture/InlinePanel.svelte";
+  import { reportSave } from "#lib/http/save-result.js";
   import { openPanel } from "#lib/capture/open-panel.svelte.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
   import { createNote } from "./client.js";
@@ -32,12 +33,7 @@
     if (saving) return;
     saving = true;
     try {
-      const result = await createNote(body);
-      if (!result.ok) {
-        toasts.error(result.error);
-        return;
-      }
-      toasts.success("Note saved");
+      if (!reportSave(await createNote(body), toasts)) return;
       await close();
       await invalidateAll();
     } finally {

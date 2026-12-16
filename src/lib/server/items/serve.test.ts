@@ -3,7 +3,7 @@ import { createTestDb, createTestUser } from "../db/test-helpers";
 import { library } from "../library";
 import { createMemoryStorage } from "../storage/test-helpers";
 import { linkFaviconKey, linkImageKey } from "../storage/keys";
-import { serveLinkImage } from "./serve";
+import { serveItemImage, serveLinkImage } from "./serve";
 
 async function setup() {
   const db = await createTestDb();
@@ -70,5 +70,49 @@ describe("serveLinkImage", () => {
         "preview",
       ),
     ).toBeNull();
+  });
+});
+
+describe("image responses", () => {
+  it("send the same safety headers for links and images, with different cache lifetimes", async () => {
+    const ctx = await withFiles(await setup());
+    const link = await serveLinkImage(ctx, ctx.owner, ctx.saved.id, "preview");
+    const image = await library(ctx.db, ctx.owner).items.insert({
+      kind: "image",
+      storageKey: "originals/a",
+      mimeType: "image/png",
+    });
+    await ctx.storage.put("originals/a", new Uint8Array([9]), "image/png");
+    const served = await serveItemImage(ctx, ctx.owner, image.id, "original");
+    for (const response of [link, served]) {
+      expect(response?.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response?.headers.get("content-security-policy")).toBe("sandbox");
+    }
+    expect(link?.headers.get("cache-control")).toBe("private, max-age=3600");
+    expect(served?.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+  });
+
+  it("still serves a trashed image, so the trash page can show it", async () => {
+    const ctx = await setup();
+    const owned = library(ctx.db, ctx.owner);
+    const image = await owned.items.insert({
+      kind: "image",
+      storageKey: "originals/b",
+      mimeType: "image/png",
+    });
+    await ctx.storage.put("originals/b", new Uint8Array([9]), "image/png");
+    await owned.items.trash(image.id);
+    expect(await serveItemImage(ctx, ctx.owner, image.id, "original")).not.toBeNull();
+  });
+
+  it("does not serve another user's image", async () => {
+    const ctx = await setup();
+    const image = await library(ctx.db, ctx.owner).items.insert({
+      kind: "image",
+      storageKey: "originals/c",
+      mimeType: "image/png",
+    });
+    await ctx.storage.put("originals/c", new Uint8Array([9]), "image/png");
+    expect(await serveItemImage(ctx, ctx.other, image.id, "original")).toBeNull();
   });
 });

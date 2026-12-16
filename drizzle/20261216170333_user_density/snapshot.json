@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "61ccb317-69cb-4a15-b507-55b8055bb3cb",
+  "prevIds": [
+    "3ee27c77-aebd-4e88-99b6-1f2043931bdc",
+    "44468db3-6646-4fea-8513-588e4d15d6d3"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user_settings",
+        "density"
+      ],
+      "writes": [
+        "s|col|public.user_settings.density",
+        "n|col|public.user_settings.density",
+        "e|col|public.user_settings.density"
+      ],
+      "reads": [
+        "n|tbl|public.user_settings",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_settings",
+        "name": "density",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'comfortable'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

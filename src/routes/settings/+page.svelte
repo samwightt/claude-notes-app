@@ -47,7 +47,15 @@
     { id: "storage", title: "Storage" },
     { id: "activity", title: "Sign-in activity" },
   ]);
+
+  let current = $state("appearance");
+
+  $effect(() => {
+    if (location.hash) current = location.hash.slice(1);
+  });
 </script>
+
+<svelte:window onhashchange={() => (current = location.hash.slice(1) || current)} />
 
 <svelte:head><title>Settings · Magpie</title></svelte:head>
 
@@ -55,7 +63,11 @@
 
 <nav aria-label="Settings sections">
   {#each sections as section (section.id)}
-    <a href="#{section.id}">{section.title}</a>
+    <a
+      href="#{section.id}"
+      aria-current={current === section.id ? "location" : undefined}
+      onclick={() => (current = section.id)}>{section.title}</a
+    >
   {/each}
 </nav>
 
@@ -104,15 +116,48 @@
 
   nav {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: var(--space-1);
     margin-bottom: var(--space-2);
+    overflow-x: auto;
+    border-bottom: 1px solid var(--color-border);
+    scrollbar-width: thin;
   }
 
   nav a {
     display: inline-flex;
+    flex: none;
     align-items: center;
-    padding: 0 var(--space-2);
+    min-height: 28px;
+    padding: 0 var(--space-3);
+    border: 1px solid transparent;
+    border-bottom: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+    color: var(--color-text);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  nav a:hover {
+    color: var(--color-accent);
+    background: var(--color-surface);
+  }
+
+  nav a[aria-current="location"] {
+    border-color: var(--color-border);
+    background: var(--gradient-bar);
+    box-shadow: inset 0 2px 0 var(--color-accent);
+    font-weight: bold;
+  }
+
+  nav a:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  @media (pointer: coarse) {
+    nav a {
+      min-height: var(--touch-target);
+    }
   }
 
   .status-link {

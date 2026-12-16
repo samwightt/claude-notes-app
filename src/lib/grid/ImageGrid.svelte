@@ -9,17 +9,14 @@
   import Thumbnail from "./Thumbnail.svelte";
   import LinkTile from "#lib/links/LinkTile.svelte";
   import type { LinkTileItem } from "#lib/links/tile.js";
+  import type { BoardItem } from "./board-item.js";
 
-  type GridItem =
-    | { id: string; kind: "image"; name: string | null; thumbnailFailed?: boolean }
-    | { id: string; kind: "note"; name: string; excerpt: string }
-    | ({ kind: "link" } & LinkTileItem);
   let {
     items,
     page,
     pages,
     query = "",
-  }: { items: GridItem[]; page: number; pages: number; query?: string } = $props();
+  }: { items: BoardItem[]; page: number; pages: number; query?: string } = $props();
 
   function linkLabel(item: LinkTileItem) {
     const name = item.title ?? item.host;
@@ -233,7 +230,7 @@
 <style>
   ul {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--tile-min) * var(--tile-scale)), 1fr));
     gap: var(--space-1);
     margin: 0;
     padding: var(--space-2);
