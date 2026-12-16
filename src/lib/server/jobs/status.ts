@@ -168,8 +168,13 @@ export async function retryItem(
     await deps.hash(item.id, userId);
     return true;
   }
+  if (kind === "ocr") {
+    if ((await deps.ocr(item.id, userId)) === false) return false;
+    await clearFailure(db, kind, item);
+    return true;
+  }
   await clearFailure(db, kind, item);
-  await deps[kind](item.id, userId);
+  await deps.thumbnail(item.id, userId);
   return true;
 }
 

@@ -148,6 +148,15 @@ describe("retryItem", () => {
     expect(deps.link).toHaveBeenCalledWith(link.id, "u1");
   });
 
+  it("keeps the OCR failure when OCR is not configured and nothing was queued", async () => {
+    const { db, image, deps } = await setup();
+    deps.ocr.mockResolvedValue(false);
+    const item = await image("u1", { ocrError: "ocr down" });
+    expect(await retryItem(db, "u1", item.id, "ocr", deps)).toBe(false);
+    const [row] = await db.select().from(items).where(eq(items.id, item.id));
+    expect(row.ocrError).toBe("ocr down");
+  });
+
   it("refuses another user's item and unknown ids without touching it", async () => {
     const { db, image, deps } = await setup();
     const theirs = await image("u2", { thumbnailError: "theirs" });

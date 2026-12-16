@@ -100,7 +100,11 @@ describe("job status page server", () => {
   it("retries all of the user's failures only", async () => {
     const mine = await image("u1");
     const theirs = await image("u2");
+    const before = (await load({ locals: { user: { id: "u1" } } } as never)) as {
+      failures: unknown[];
+    };
     const result = (await post("retryAll", "u1")) as { retried: number };
+    expect(result.retried).toBe(before.failures.length);
     expect(result.retried).toBeGreaterThanOrEqual(1);
     expect(enqueueThumbnail).toHaveBeenCalledWith(mine.id, "u1");
     expect(enqueueThumbnail).not.toHaveBeenCalledWith(theirs.id, "u2");
