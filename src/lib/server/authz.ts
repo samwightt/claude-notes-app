@@ -26,6 +26,24 @@ export function canSignUp({
   return !usersExist || hasUsableInvite;
 }
 
+export const restrictedSessionMessage =
+  "Sign in with a passkey to do that. This session came from a one-time link.";
+
+/** Sign-in endpoints a session created from a one-time device link may not call. */
+export const restrictedSessionPaths = [
+  "/passkey/delete-passkey",
+  "/passkey/update-passkey",
+  "/revoke-session",
+  "/revoke-sessions",
+  "/revoke-other-sessions",
+  "/magpie/password/set",
+  "/magpie/password/remove",
+] as const;
+
+export function requireFullSession(restricted: boolean | undefined) {
+  if (restricted) error(403, restrictedSessionMessage);
+}
+
 export type Gate = "allow" | "unauthorized" | "login";
 
 export function gate(actor: Viewer, pathname: string): Gate {

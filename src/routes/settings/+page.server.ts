@@ -12,7 +12,7 @@ import { hasPassword } from "../../lib/server/auth/sign-in-methods";
 import { getConfig } from "../../lib/server/config";
 import { themeSchema } from "../../lib/theme";
 import { shortcutSchema } from "../../lib/actions/shortcut-schema";
-import { requireUser } from "../../lib/server/authz";
+import { requireFullSession, requireUser } from "../../lib/server/authz";
 import { db } from "../../lib/server/db";
 import { library } from "../../lib/server/library";
 import type { Actions, PageServerLoad } from "./$types";
@@ -62,6 +62,7 @@ export const load: PageServerLoad = async ({ locals, request }) => {
 export const actions: Actions = {
   signOutEverywhere: async ({ locals, request }) => {
     requireUser(locals.user);
+    requireFullSession(locals.restricted);
     const includeCurrent = (await request.formData()).get("includeCurrent") === "on";
     if (includeCurrent) {
       await auth.api.revokeSessions({ headers: request.headers });
@@ -72,6 +73,7 @@ export const actions: Actions = {
   },
   createDeviceLink: async ({ locals }) => {
     const user = requireUser(locals.user);
+    requireFullSession(locals.restricted);
     const { token, expiresAt } = await issueDeviceLink(db, user.id);
     return {
       deviceLink: {

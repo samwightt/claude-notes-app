@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { deviceLinkPaths } from "../../device-link-paths";
 import { DEVICE_SESSION_TTL_MS, issueDeviceLink, revokeDeviceLink } from "./device-links";
 import { listSignInActivity } from "./sign-in-activity";
+import { restrictedSessionMessage, restrictedSessionPaths } from "../authz";
+import { assertFreshSession } from "./fresh-session";
 import { setupAuth } from "./test-helpers";
 
 async function setup() {
@@ -97,5 +99,74 @@ describe("device link sign-in", () => {
     expect(statuses.slice(0, 10)).toEqual(Array(10).fill(401));
     expect(statuses[10]).toBe(429);
     expect((await redeem("z".repeat(43), { "x-forwarded-for": "203.0.113.6" })).status).toBe(401);
+  });
+
+  describe("restricted link session", () => {
+    async function linkCookie(env: Awaited<ReturnType<typeof setup>>) {
+      const { token } = await issueDeviceLink(env.db, "alice");
+      const res = await env.redeem(token);
+      return res.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; ");
+    }
+
+    const post = (
+      env: Awaited<ReturnType<typeof setup>>,
+      path: string,
+      cookie: string,
+      body: unknown = {},
+    ) =>
+      env.auth.handler(
+        new Request(`http://localhost/api/auth${path}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost", cookie },
+          body: JSON.stringify(body),
+        }),
+      );
+
+    it("marks the session and is fresh enough to add a passkey", async () => {
+      const env = await setup();
+      const cookie = await linkCookie(env);
+      const session = await env.auth.api.getSession({ headers: new Headers({ cookie }) });
+      expect(session).not.toBeNull();
+      const current = session!.session as { viaDeviceLink?: boolean; createdAt: Date };
+      expect(current.viaDeviceLink).toBe(true);
+      expect(() => assertFreshSession(current)).not.toThrow();
+    });
+
+    it.each(restrictedSessionPaths)("blocks %s", async (path) => {
+      const env = await setup();
+      const cookie = await linkCookie(env);
+      const res = await post(env, path, cookie, { id: "x", token: "x" });
+      expect(res.status).toBe(403);
+      expect(((await res.json()) as { message: string }).message).toBe(restrictedSessionMessage);
+    });
+
+    it("leaves ordinary sessions alone", async () => {
+      const env = await setup();
+      const headers = await env.headersFor("alice");
+      const res = await post(env, "/revoke-other-sessions", headers.get("cookie")!);
+      expect(res.status).toBe(200);
+    });
+
+    it("does not block starting a passkey registration", async () => {
+      const env = await setup();
+      const cookie = await linkCookie(env);
+      const res = await env.auth.handler(
+        new Request("http://localhost/api/auth/passkey/generate-register-options?name=Phone", {
+          headers: { cookie },
+        }),
+      );
+      expect(res.status).toBe(200);
+    });
+
+    it("keeps ordinary sessions unmarked", async () => {
+      const env = await setup();
+      const headers = await env.headersFor("alice");
+      const session = await env.auth.api.getSession({ headers });
+      expect(session).not.toBeNull();
+      expect((session!.session as { viaDeviceLink?: boolean }).viaDeviceLink).toBe(false);
+    });
   });
 });
