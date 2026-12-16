@@ -20,7 +20,7 @@
     {
       id: "nav.trash",
       label: "Go to trash",
-      keys: ["t"],
+      keys: ["T"],
       run: () => navigate("/trash"),
       enabled: () => signedIn,
     },

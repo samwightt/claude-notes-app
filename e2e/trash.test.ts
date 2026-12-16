@@ -20,7 +20,7 @@ test("moves an image to the trash and restores it", async ({ page }) => {
 
   await page.getByRole("link", { name: "Trash" }).click();
   await expect(page).toHaveURL(/\/trash$/);
-  await expect(page.getByText("30 days left")).toBeVisible();
+  await expect(page.getByText("14 days left")).toBeVisible();
   await page.getByRole("button", { name: "Restore img-2.png" }).click();
   await expect(page.getByText("The trash is empty.")).toBeVisible();
 

@@ -2,6 +2,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
+import AppHeader from "#lib/layout/AppHeader.svelte";
 import ThemeSetting from "./ThemeSetting.svelte";
 
 const data = (theme: string) =>
@@ -58,5 +59,11 @@ describe("ThemeSetting", () => {
     expect(apply).toHaveBeenCalledWith("light");
     handleKeydown(registry, new KeyboardEvent("keydown", { key: "t" }));
     expect(apply).toHaveBeenLastCalledWith("dark");
+  });
+
+  it("does not share a shortcut with the global navigation", async () => {
+    render(AppHeader, { signedIn: true });
+    render(ThemeSetting, { data: data("device") });
+    expect(registry.collisions()).toEqual([]);
   });
 });

@@ -44,9 +44,9 @@ describe("purgeTrash", () => {
       mimeType: "image/png",
       storageKey: "bob.png",
     });
-    await alice.items.trash(expired.id, daysAgo(31));
-    await alice.items.trash(recent.id, daysAgo(2));
-    await bob.items.trash(bobs.id, daysAgo(40));
+    await alice.items.trash(expired.id, daysAgo(15));
+    await alice.items.trash(recent.id, daysAgo(13));
+    await bob.items.trash(bobs.id, daysAgo(15));
 
     expect(await purgeTrash({ db, storage }, now)).toBe(2);
     expect(await alice.items.find(expired.id)).toBeNull();

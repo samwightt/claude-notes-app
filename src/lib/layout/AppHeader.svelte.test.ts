@@ -62,7 +62,7 @@ describe("AppHeader", () => {
     await expect
       .element(page.getByRole("link", { name: "Trash" }))
       .toHaveAttribute("href", "/trash");
-    expect(registry.dispatch("t")).toBe(true);
+    expect(registry.dispatch("T")).toBe(true);
     expect(navigate).toHaveBeenCalledWith("/trash");
     screen.unmount();
   });

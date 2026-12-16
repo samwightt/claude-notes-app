@@ -8,9 +8,9 @@ describe("trash retention", () => {
   it("counts the days left, rounding a started day up", () => {
     expect(daysRemaining(now, now)).toBe(TRASH_RETENTION_DAYS);
     expect(daysRemaining(daysAgo(0.5), now)).toBe(TRASH_RETENTION_DAYS);
-    expect(daysRemaining(daysAgo(29.5), now)).toBe(1);
-    expect(daysRemaining(daysAgo(30), now)).toBe(0);
-    expect(daysRemaining(daysAgo(45), now)).toBe(0);
+    expect(daysRemaining(daysAgo(13.5), now)).toBe(1);
+    expect(daysRemaining(daysAgo(14), now)).toBe(0);
+    expect(daysRemaining(daysAgo(20), now)).toBe(0);
   });
 
   it("puts the cutoff one retention period back", () => {
