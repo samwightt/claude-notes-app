@@ -44,15 +44,15 @@
   <label>
     {label}
     <!-- svelte-ignore a11y_autofocus -->
-    <input
+    <input class="block-input"
       name="name"
       autocomplete="off"
       autofocus
       bind:value={$form.name}
     />
   </label>
-  <button disabled={busy} aria-busy={busy}>{submitLabel}</button>
-  <button type="button" class="secondary" onclick={oncancel}>Cancel</button>
+  <button class="touch" disabled={busy} aria-busy={busy}>{submitLabel}</button>
+  <button type="button" class="touch secondary" onclick={oncancel}>Cancel</button>
   {#if $errors.name}<p class="error" role="alert">{$errors.name}</p>{/if}
 </form>
 
@@ -68,16 +68,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-  }
-
-  input {
-    min-height: var(--touch-target);
-    box-sizing: border-box;
-  }
-
-  button {
-    min-height: var(--touch-target);
-    padding: 0 var(--space-3);
   }
 
   .error {

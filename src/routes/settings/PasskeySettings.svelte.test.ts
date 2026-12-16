@@ -171,4 +171,9 @@ describe("PasskeySettings remove", () => {
     await page.getByRole("button", { name: "Remove passkey" }).click();
     await vi.waitFor(() => expect(toasts.error).toHaveBeenCalledWith("No."));
   });
+
+  it("uses the shared touch target style on the add button", async () => {
+    setup([row("a", "Laptop")]);
+    await expect.element(page.getByRole("button", { name: "Add passkey" })).toHaveClass("touch");
+  });
 });

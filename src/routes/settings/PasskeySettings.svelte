@@ -92,15 +92,15 @@
       {:else if removing === row.id}
         <div class="confirm" role="group" aria-label="Confirm removing {label(row)}">
           <span>Remove {label(row)}? You won't be able to sign in with it.</span>
-          <button type="button" disabled={busy} aria-busy={busy} onclick={() => remove(row.id)}>Remove passkey</button>
-          <button type="button" class="secondary" onclick={() => (removing = null)}>Cancel</button>
+          <button class="touch" type="button" disabled={busy} aria-busy={busy} onclick={() => remove(row.id)}>Remove passkey</button>
+          <button type="button" class="touch secondary" onclick={() => (removing = null)}>Cancel</button>
         </div>
       {:else}
         <div class="actions">
-          <button type="button" onclick={() => (renaming = row.id)}>
+          <button class="touch" type="button" onclick={() => (renaming = row.id)}>
             Rename<span class="sr"> {label(row)}</span>
           </button>
-          <button
+          <button class="touch"
             type="button"
             disabled={onlyOne}
             aria-describedby={onlyOne ? "last-passkey-note" : undefined}
@@ -131,7 +131,7 @@
     oncancel={() => (adding = false)}
   />
 {:else}
-  <button type="button" class="add" onclick={() => (adding = true)}>Add passkey</button>
+  <button type="button" class="touch add" onclick={() => (adding = true)}>Add passkey</button>
 {/if}
 
 <style>
@@ -175,11 +175,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-  }
-
-  button {
-    min-height: var(--touch-target);
-    padding: 0 var(--space-3);
   }
 
   .sr {

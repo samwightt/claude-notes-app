@@ -9,7 +9,7 @@
   {#each toasts.items as toast (toast.id)}
     <div class="toast" transition:motionFly data-kind={toast.kind} role={toast.kind === "error" ? "alert" : "status"}>
       <span>{toast.message}</span>
-      <button type="button" class="secondary" onclick={() => toasts.dismiss(toast.id)}>Dismiss</button>
+      <button type="button" class="touch secondary" onclick={() => toasts.dismiss(toast.id)}>Dismiss</button>
     </div>
   {/each}
 </div>
@@ -39,9 +39,5 @@
 
   .toast[data-kind="error"] {
     color: var(--color-error);
-  }
-
-  .toast button {
-    min-height: var(--touch-target);
   }
 </style>
