@@ -136,7 +136,7 @@
     gap: var(--space-1);
     width: 100%;
     padding: var(--space-1) var(--space-2);
-    border: 1px dashed color-mix(in srgb, var(--color-text-muted) 45%, transparent);
+    border: 1px dashed var(--color-border);
     background: transparent;
     box-shadow: none;
     color: var(--color-text);
