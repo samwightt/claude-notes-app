@@ -14,7 +14,10 @@ vi.mock("graphile-worker", () => ({ makeWorkerUtils }));
 
 const {
   enqueueHash,
+  enqueueOcr,
   enqueueThumbnail,
+  OCR_MAX_ATTEMPTS,
+  OCR_TASK,
   repairThumbnail,
   HASH_MAX_ATTEMPTS,
   HASH_TASK,
@@ -89,5 +92,26 @@ describe("enqueueThumbnail after a failed connection", () => {
     makeWorkerUtils.mockResolvedValue({ addJob, withPgClient });
     await expect(fresh.enqueueThumbnail("a")).rejects.toThrow("down");
     await expect(fresh.enqueueThumbnail("a")).resolves.toBeUndefined();
+  });
+});
+
+describe("enqueueOcr", () => {
+  beforeEach(() => {
+    addJob.mockReset().mockResolvedValue();
+    makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
+  });
+
+  it("adds a keyed, retried OCR job", async () => {
+    await enqueueOcr("a");
+    expect(addJob).toHaveBeenCalledWith(
+      OCR_TASK,
+      { itemId: "a" },
+      { jobKey: `${OCR_TASK}:a`, maxAttempts: OCR_MAX_ATTEMPTS },
+    );
+  });
+
+  it("propagates queue failures to the caller", async () => {
+    addJob.mockRejectedValue(new Error("db down"));
+    await expect(enqueueOcr("a")).rejects.toThrow("db down");
   });
 });

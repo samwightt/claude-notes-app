@@ -4,7 +4,7 @@ const run = vi.fn<(...args: unknown[]) => Promise<{ promise: Promise<void> }>>()
 const enqueueMissingHashes = vi.fn<(...args: unknown[]) => Promise<number>>();
 const enqueueHash = vi.fn<(id: string) => Promise<void>>();
 const db = { name: "db" };
-const taskList = { "generate-thumbnail": () => {} };
+const taskList = { "generate-thumbnail": () => {}, "recognize-text": () => {} };
 
 vi.mock("graphile-worker", () => ({ run }));
 vi.mock("./lib/server/db", () => ({ db }));

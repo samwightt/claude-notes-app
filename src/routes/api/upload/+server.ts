@@ -1,7 +1,7 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db } from "../../../lib/server/db";
-import { enqueueHash, enqueueThumbnail } from "../../../lib/server/jobs/queue";
+import { enqueueHash, enqueueOcr, enqueueThumbnail } from "../../../lib/server/jobs/queue";
 import { getStorage } from "../../../lib/server/storage";
 import { maxUploadBytes, saveImageUpload, UploadError } from "../../../lib/server/uploads";
 
@@ -39,6 +39,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     });
     await enqueueThumbnail(id).catch((e: unknown) => {
       console.error(`Could not enqueue thumbnail for ${id}`, e);
+    });
+    await enqueueOcr(id).catch((e: unknown) => {
+      console.error(`Could not enqueue OCR for ${id}`, e);
     });
     await enqueueHash(id).catch((e: unknown) => {
       console.error(`Could not enqueue hashing for ${id}`, e);

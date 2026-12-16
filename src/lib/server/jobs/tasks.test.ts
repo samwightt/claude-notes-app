@@ -6,6 +6,8 @@ const db = { name: "db" };
 
 vi.mock("../db", () => ({ db }));
 vi.mock("../storage", () => ({ getStorage: () => storage }));
+const recognizeItemText = vi.fn<(...args: unknown[]) => Promise<boolean>>();
+const ocr = { name: "ocr" };
 const hashImage = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const sweepMissingThumbnails = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const repairThumbnail = vi.fn<(id: string) => Promise<boolean>>();
@@ -14,6 +16,8 @@ vi.mock("./thumbnail", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./thumbnail")>()),
   generateThumbnail,
 }));
+vi.mock("./ocr", () => ({ recognizeItemText }));
+vi.mock("../ocr", () => ({ getOcr: () => ocr }));
 vi.mock("./hash-image", () => ({ hashImage }));
 vi.mock("./sweep", () => ({ sweepMissingThumbnails }));
 vi.mock("./queue", async (importOriginal) => ({
@@ -22,7 +26,7 @@ vi.mock("./queue", async (importOriginal) => ({
 }));
 
 const { taskList } = await import("./tasks");
-const { THUMBNAIL_TASK, SWEEP_TASK } = await import("./queue");
+const { OCR_TASK, THUMBNAIL_TASK, SWEEP_TASK } = await import("./queue");
 const { UnprocessableImageError } = await import("./thumbnail");
 const task = taskList[THUMBNAIL_TASK] as (payload: unknown, helpers: unknown) => Promise<void>;
 
@@ -103,5 +107,28 @@ describe("sweep task", () => {
       storage,
       enqueue: repairThumbnail,
     });
+  });
+});
+
+describe("ocr task", () => {
+  const ocrTask = taskList[OCR_TASK] as (payload: unknown, helpers: unknown) => Promise<void>;
+
+  beforeEach(() => {
+    recognizeItemText.mockReset().mockResolvedValue(true);
+  });
+
+  it("recognizes text for the payload's item with the configured engine", async () => {
+    await ocrTask({ itemId: "abc" }, {});
+    expect(recognizeItemText).toHaveBeenCalledWith("abc", { db, storage, ocr });
+  });
+
+  it("drops malformed payloads", async () => {
+    await ocrTask({ nope: 1 }, {});
+    expect(recognizeItemText).not.toHaveBeenCalled();
+  });
+
+  it("lets failures through so the job is retried", async () => {
+    recognizeItemText.mockRejectedValue(new Error("service down"));
+    await expect(ocrTask({ itemId: "abc" }, {})).rejects.toThrow("service down");
   });
 });

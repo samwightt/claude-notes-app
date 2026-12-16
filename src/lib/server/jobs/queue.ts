@@ -5,6 +5,8 @@ export const SWEEP_TASK = "sweep-thumbnails";
 export const THUMBNAIL_MAX_ATTEMPTS = 5;
 export const HASH_TASK = "hash-image";
 export const HASH_MAX_ATTEMPTS = 5;
+export const OCR_TASK = "recognize-text";
+export const OCR_MAX_ATTEMPTS = 12;
 
 export interface ThumbnailPayload {
   itemId: string;
@@ -37,6 +39,16 @@ export async function enqueueHash(itemId: string) {
   ).addJob(HASH_TASK, payload, {
     jobKey: `${HASH_TASK}:${itemId}`,
     maxAttempts: HASH_MAX_ATTEMPTS,
+  });
+}
+
+export async function enqueueOcr(itemId: string) {
+  const payload: ThumbnailPayload = { itemId };
+  await (
+    await getWorkerUtils()
+  ).addJob(OCR_TASK, payload, {
+    jobKey: `${OCR_TASK}:${itemId}`,
+    maxAttempts: OCR_MAX_ATTEMPTS,
   });
 }
 

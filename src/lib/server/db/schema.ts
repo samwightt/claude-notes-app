@@ -22,6 +22,8 @@ export const items = pgTable(
     kind: text({ enum: ["note", "image", "set"] }).notNull(),
     title: text(),
     body: text(),
+    ocrText: text(),
+    ocrAt: timestamp({ withTimezone: true }),
     storageKey: text(),
     capturedAt: timestamp({ withTimezone: true }),
     latitude: doublePrecision(),
