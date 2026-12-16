@@ -2,32 +2,54 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "e165817b-3290-4568-9fea-17bca812551c",
-  "prevIds": ["2a53cb1d-98db-4736-b19a-f0293c9707e2"],
+  "id": "2206bea7-f2ed-4aff-bb17-e2e508b637db",
+  "prevIds": [
+    "2a53cb1d-98db-4736-b19a-f0293c9707e2"
+  ],
   "footprints": [
     {
       "statementType": "add_column",
-      "statementTarget": ["column", "public", "items", "groupId"],
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "groupId"
+      ],
       "writes": [
         "s|col|public.items.groupId",
         "n|col|public.items.groupId",
         "e|col|public.items.groupId"
       ],
-      "reads": ["n|tbl|public.items", "n|sch|public"]
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
     },
     {
       "statementType": "add_column",
-      "statementTarget": ["column", "public", "items", "position"],
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "position"
+      ],
       "writes": [
         "s|col|public.items.position",
         "n|col|public.items.position",
         "e|col|public.items.position"
       ],
-      "reads": ["n|tbl|public.items", "n|sch|public"]
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
     },
     {
       "statementType": "add_unique",
-      "statementTarget": ["table", "public", "items"],
+      "statementTarget": [
+        "table",
+        "public",
+        "items"
+      ],
       "writes": [
         "s|uq|public.items.items_group_position_unique",
         "n|uq|public.items.items_group_position_unique",
@@ -43,19 +65,12 @@
       ]
     },
     {
-      "statementType": "create_index",
-      "statementTarget": ["index", "public", "items", "items_group_id_idx"],
-      "writes": [
-        "s|idx|public.items_group_id_idx",
-        "n|idx|public.items_group_id_idx",
-        "e|idx|public.items_group_id_idx",
-        "n|rel|public.items_group_id_idx"
-      ],
-      "reads": ["n|tbl|public.items", "n|sch|public", "n|col|public.items.groupId"]
-    },
-    {
       "statementType": "create_fk",
-      "statementTarget": ["table", "public", "items"],
+      "statementTarget": [
+        "table",
+        "public",
+        "items"
+      ],
       "writes": [
         "s|fk|public.items.items_groupId_items_id_fkey",
         "n|fk|public.items.items_groupId_items_id_fkey",
@@ -74,7 +89,11 @@
     },
     {
       "statementType": "add_check",
-      "statementTarget": ["table", "public", "items"],
+      "statementTarget": [
+        "table",
+        "public",
+        "items"
+      ],
       "writes": [
         "s|ck|public.items.items_group_position_paired",
         "n|ck|public.items.items_group_position_paired",
@@ -90,7 +109,11 @@
     },
     {
       "statementType": "add_check",
-      "statementTarget": ["table", "public", "items"],
+      "statementTarget": [
+        "table",
+        "public",
+        "items"
+      ],
       "writes": [
         "s|ck|public.items.items_group_members_are_images",
         "n|ck|public.items.items_group_members_are_images",
@@ -143,35 +166,16 @@
       "row": {
         "schema": "public",
         "table": "items",
-        "name": "items_group_id_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "groupId",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "items",
         "name": "items_groupId_items_id_fkey",
         "nameExplicit": false,
-        "columns": ["groupId"],
+        "columns": [
+          "groupId"
+        ],
         "schemaTo": "public",
         "tableTo": "items",
-        "columnsTo": ["id"],
+        "columnsTo": [
+          "id"
+        ],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -184,7 +188,10 @@
         "table": "items",
         "name": "items_group_position_unique",
         "nameExplicit": true,
-        "columns": ["groupId", "position"],
+        "columns": [
+          "groupId",
+          "position"
+        ],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }

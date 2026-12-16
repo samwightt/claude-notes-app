@@ -7,8 +7,9 @@ type Item = typeof items.$inferSelect;
 
 export class GroupError extends Error {}
 
-async function requireSet(db: Db, id: string) {
-  const [row] = await db.select().from(items).where(eq(items.id, id));
+async function requireSet(db: Db, id: string, lock = false) {
+  const query = db.select().from(items).where(eq(items.id, id));
+  const [row] = await (lock ? query.for("update") : query);
   if (!row || row.kind !== "set") throw new GroupError("Group not found");
   return row;
 }
@@ -66,29 +67,39 @@ export async function renumberGroup(db: Db, id: string) {
 }
 
 export async function addMember(db: Db, groupId: string, imageId: string, position?: number) {
-  await requireSet(db, groupId);
-  const [image] = await db.select().from(items).where(eq(items.id, imageId));
-  if (!image || image.kind !== "image") throw new GroupError("Only images can join a group");
-  if (image.groupId) throw new GroupError("Image is already in a group");
-  const size = await memberCount(db, groupId);
-  const at = position === undefined ? size : Math.min(Math.max(position, 0), size);
-  await db
-    .update(items)
-    .set({ position: sql`${items.position} + 1000000` })
-    .where(and(eq(items.groupId, groupId), gt(items.position, at - 1)));
-  await db.update(items).set({ groupId, position: at }).where(eq(items.id, imageId));
-  await renumberGroup(db, groupId);
+  if (position !== undefined && !Number.isInteger(position)) {
+    throw new GroupError("Position must be an integer");
+  }
+  await db.transaction(async (tx) => {
+    await requireSet(tx, groupId, true);
+    const [image] = await tx.select().from(items).where(eq(items.id, imageId));
+    if (!image || image.kind !== "image") throw new GroupError("Only images can join a group");
+    if (image.groupId) throw new GroupError("Image is already in a group");
+    const size = await memberCount(tx, groupId);
+    const at = position === undefined ? size : Math.min(Math.max(position, 0), size);
+    await tx
+      .update(items)
+      .set({ position: sql`${items.position} + 1000000` })
+      .where(and(eq(items.groupId, groupId), gt(items.position, at - 1)));
+    await tx.update(items).set({ groupId, position: at }).where(eq(items.id, imageId));
+    await renumberGroup(tx, groupId);
+  });
 }
 
 export async function removeMember(db: Db, imageId: string) {
-  const [image] = await db.select().from(items).where(eq(items.id, imageId));
-  if (!image?.groupId) return;
-  await db.update(items).set({ groupId: null, position: null }).where(eq(items.id, imageId));
-  await renumberGroup(db, image.groupId);
+  await db.transaction(async (tx) => {
+    const [image] = await tx.select().from(items).where(eq(items.id, imageId));
+    if (!image?.groupId) return;
+    await requireSet(tx, image.groupId, true);
+    await tx.update(items).set({ groupId: null, position: null }).where(eq(items.id, imageId));
+    await renumberGroup(tx, image.groupId);
+  });
 }
 
 export async function deleteGroup(db: Db, id: string) {
-  await requireSet(db, id);
-  await db.update(items).set({ groupId: null, position: null }).where(eq(items.groupId, id));
-  await db.delete(items).where(eq(items.id, id));
+  await db.transaction(async (tx) => {
+    await requireSet(tx, id, true);
+    await tx.update(items).set({ groupId: null, position: null }).where(eq(items.groupId, id));
+    await tx.delete(items).where(eq(items.id, id));
+  });
 }

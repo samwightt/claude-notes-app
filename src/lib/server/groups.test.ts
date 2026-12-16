@@ -100,6 +100,19 @@ describe("groups", () => {
     expect(await getGroup(db, crypto.randomUUID())).toBeNull();
   });
 
+  it("rejects non-integer positions", async () => {
+    const { db, group, images } = await setup(1);
+    await expect(addMember(db, group.id, images[0].id, 1.5)).rejects.toThrow(GroupError);
+    await expect(addMember(db, group.id, images[0].id, NaN)).rejects.toThrow(GroupError);
+  });
+
+  it("keeps positions consistent when adds run concurrently", async () => {
+    const { db, group, images } = await setup(4);
+    await Promise.allSettled(images.map((image) => addMember(db, group.id, image.id)));
+    const result = await getGroup(db, group.id);
+    expect(result!.members.map((m) => m.position)).toEqual([0, 1, 2, 3]);
+  });
+
   it("keeps an image out of two groups", async () => {
     const { db, group, images } = await setup(1);
     const other = await createGroup(db);
