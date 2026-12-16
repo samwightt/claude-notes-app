@@ -8,7 +8,7 @@ const png = Buffer.from(
 
 async function signUp(page: Page) {
   await addAuthenticator(page);
-  await createAccount(page, "Sam");
+  await createAccount(page, "Alice");
 }
 
 test.beforeEach(resetUsers);
@@ -68,8 +68,10 @@ test("uploads pasted and dropped images and reports a rejected file", async ({ p
 });
 
 test("choosing files with the u shortcut opens the picker", async ({ page }) => {
-  await signUp(page);
+  // Playwright turns on file chooser interception asynchronously after the listener is added.
+  // Subscribing before sign-up gives it time to take effect before `u` is pressed.
   const chooser = page.waitForEvent("filechooser");
+  await signUp(page);
   await page.keyboard.press("u");
   expect(await chooser).toBeTruthy();
 });

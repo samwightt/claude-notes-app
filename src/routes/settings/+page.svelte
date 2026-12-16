@@ -1,5 +1,8 @@
 <script lang="ts">
   import SettingsSection from "./SettingsSection.svelte";
+  import ThemeSetting from "./ThemeSetting.svelte";
+
+  let { data } = $props();
 
   const sections = [
     { id: "appearance", title: "Appearance" },
@@ -19,7 +22,13 @@
 
 <div class="sections">
   {#each sections as section (section.id)}
-    <SettingsSection id={section.id} title={section.title} />
+    {#if section.id === "appearance"}
+      <SettingsSection id={section.id} title={section.title}>
+        <ThemeSetting data={data.themeForm} />
+      </SettingsSection>
+    {:else}
+      <SettingsSection id={section.id} title={section.title} />
+    {/if}
   {/each}
 </div>
 

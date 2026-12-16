@@ -3,7 +3,14 @@ import type { RequestHandler } from "./$types";
 import { db } from "../../../lib/server/db";
 import { enqueueHash, enqueueOcr, enqueueThumbnail } from "../../../lib/server/jobs/queue";
 import { getStorage } from "../../../lib/server/storage";
-import { maxUploadBytes, saveImageUpload, UploadError } from "../../../lib/server/uploads";
+import { asId } from "../../../lib/server/groups-http";
+import { GroupError } from "../../../lib/server/groups";
+import {
+  maxUploadBytes,
+  saveImageUpload,
+  saveImageUploadIntoGroup,
+  UploadError,
+} from "../../../lib/server/uploads";
 
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 
@@ -32,13 +39,36 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   if (!(file instanceof File)) error(400, 'Send the image as a multipart "file" field.');
 
   try {
-    const { id, exactDuplicates } = await saveImageUpload({
-      db,
+    const common = {
       userId: locals.user.id,
       storage: getStorage(),
       file,
       lastModified: parseLastModified(form?.get("lastModified")),
-    });
+    };
+    const groupId = form?.get("groupId");
+    const afterItemId = form?.get("afterItemId");
+    if (groupId !== null && groupId !== undefined) asId(groupId, "groupId");
+    if (afterItemId !== null && afterItemId !== undefined) {
+      asId(afterItemId, "afterItemId");
+      if (!groupId) error(400, "afterItemId needs groupId.");
+    }
+    let id: string;
+    let exactDuplicates: Awaited<ReturnType<typeof saveImageUpload>>["exactDuplicates"];
+    let resultGroupId: string | undefined;
+    if (typeof groupId === "string" && groupId) {
+      ({
+        id,
+        exactDuplicates,
+        groupId: resultGroupId,
+      } = await saveImageUploadIntoGroup({
+        ...common,
+        db,
+        targetId: groupId,
+        afterItemId: typeof afterItemId === "string" ? afterItemId : null,
+      }));
+    } else {
+      ({ id, exactDuplicates } = await saveImageUpload({ ...common, db }));
+    }
     await enqueueThumbnail(id, locals.user.id).catch((e: unknown) => {
       console.error(`Could not enqueue thumbnail for ${id}`, e);
     });
@@ -48,9 +78,13 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     await enqueueHash(id, locals.user.id).catch((e: unknown) => {
       console.error(`Could not enqueue hashing for ${id}`, e);
     });
-    return json({ id, exactDuplicates }, { status: 201 });
+    return json(
+      resultGroupId ? { id, exactDuplicates, groupId: resultGroupId } : { id, exactDuplicates },
+      { status: 201 },
+    );
   } catch (e: unknown) {
     if (e instanceof UploadError) error(e.status, e.message);
+    if (e instanceof GroupError) error(e.status, e.message);
     throw e;
   }
 };
