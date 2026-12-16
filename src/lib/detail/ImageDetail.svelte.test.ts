@@ -6,6 +6,8 @@ import type { DetailData, DetailItem } from "./types.js";
 import UploadToast from "#lib/upload/UploadToast.svelte";
 import type { UploadEntry } from "#lib/upload/upload-queue.svelte.js";
 import Page from "./ImageDetail.svelte";
+import "../../app.css";
+import { emulatePointer, touchTarget } from "../../test/pointer";
 
 const mocks = vi.hoisted(() => ({
   goto: vi.fn<(href: string) => Promise<void>>(),
@@ -131,6 +133,22 @@ describe("image detail page", () => {
     press("l");
     expect(mocks.goto).not.toHaveBeenCalled();
     await expect.element(page.getByRole("link", { name: "← Newer" })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "← Newer" })).toBeDisabled();
+    await expect.element(page.getByRole("button", { name: "Older →" })).toBeDisabled();
+  });
+
+  it("renders the navigation as secondary buttons with shortcut titles", async () => {
+    render(Page, { data: data() });
+    for (const [name, title] of [
+      ["← Newer", "Newer image (← or h)"],
+      ["Board", "Back to the board (Esc)"],
+      ["Older →", "Older image (→ or l)"],
+    ]) {
+      const link = page.getByRole("link", { name });
+      await expect.element(link).toHaveClass("button");
+      await expect.element(link).toHaveClass("secondary");
+      await expect.element(link).toHaveAttribute("title", title);
+    }
   });
 
   it("moves the image to the trash from the button and returns to the board", async () => {
@@ -161,5 +179,43 @@ describe("image detail page", () => {
     await page.getByRole("button", { name: "Move to trash" }).click();
     expect(mocks.setTrashed).toHaveBeenCalled();
     expect(mocks.goto).not.toHaveBeenCalled();
+  });
+
+  it("titles the disabled ends and keeps their space", async () => {
+    render(Page, { data: data({}, { newerId: null }) });
+    const newer = page.getByRole("button", { name: "← Newer" });
+    await expect.element(newer).toHaveAttribute("title", "This is the newest image");
+    const older = page.getByRole("link", { name: "Older →" });
+    expect(newer.element().getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(older.element().getBoundingClientRect().width).toBeGreaterThan(0);
+  });
+
+  it("titles a disabled Older button when there is no older image", async () => {
+    render(Page, { data: data({}, { olderId: null }) });
+    await expect
+      .element(page.getByRole("button", { name: "Older →" }))
+      .toHaveAttribute("title", "This is the oldest image");
+  });
+
+  it("makes every navigation control a touch target on coarse pointers", async () => {
+    await emulatePointer("coarse");
+    try {
+      render(Page, { data: data({}, { olderId: null }) });
+      const nav = page.getByRole("navigation", { name: "Image navigation" }).element();
+      for (const control of nav.children) {
+        const box = control.getBoundingClientRect();
+        expect(box.width).toBeGreaterThanOrEqual(touchTarget());
+        expect(box.height).toBeGreaterThanOrEqual(touchTarget());
+      }
+    } finally {
+      await emulatePointer("fine");
+    }
+  });
+
+  it("fits the toolbar in a 320px column without horizontal overflow", async () => {
+    render(Page, { data: data() });
+    const header = document.querySelector("header")!;
+    (header.parentElement as HTMLElement).style.width = "320px";
+    expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
   });
 });
