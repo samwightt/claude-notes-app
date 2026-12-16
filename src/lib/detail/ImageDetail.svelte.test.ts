@@ -6,6 +6,8 @@ import type { DetailData, DetailItem } from "./types.js";
 import UploadToast from "#lib/upload/UploadToast.svelte";
 import type { UploadEntry } from "#lib/upload/upload-queue.svelte.js";
 import Page from "./ImageDetail.svelte";
+import "../../app.css";
+import { emulatePointer, touchTarget } from "../../test/pointer";
 
 const mocks = vi.hoisted(() => ({
   goto: vi.fn<(href: string) => Promise<void>>(),
@@ -177,5 +179,43 @@ describe("image detail page", () => {
     await page.getByRole("button", { name: "Move to trash" }).click();
     expect(mocks.setTrashed).toHaveBeenCalled();
     expect(mocks.goto).not.toHaveBeenCalled();
+  });
+
+  it("titles the disabled ends and keeps their space", async () => {
+    render(Page, { data: data({}, { newerId: null }) });
+    const newer = page.getByRole("button", { name: "← Newer" });
+    await expect.element(newer).toHaveAttribute("title", "This is the newest image");
+    const older = page.getByRole("link", { name: "Older →" });
+    expect(newer.element().getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(older.element().getBoundingClientRect().width).toBeGreaterThan(0);
+  });
+
+  it("titles a disabled Older button when there is no older image", async () => {
+    render(Page, { data: data({}, { olderId: null }) });
+    await expect
+      .element(page.getByRole("button", { name: "Older →" }))
+      .toHaveAttribute("title", "This is the oldest image");
+  });
+
+  it("makes every navigation control a touch target on coarse pointers", async () => {
+    await emulatePointer("coarse");
+    try {
+      render(Page, { data: data({}, { olderId: null }) });
+      const nav = page.getByRole("navigation", { name: "Image navigation" }).element();
+      for (const control of nav.children) {
+        const box = control.getBoundingClientRect();
+        expect(box.width).toBeGreaterThanOrEqual(touchTarget());
+        expect(box.height).toBeGreaterThanOrEqual(touchTarget());
+      }
+    } finally {
+      await emulatePointer("fine");
+    }
+  });
+
+  it("fits the toolbar in a 320px column without horizontal overflow", async () => {
+    render(Page, { data: data() });
+    const header = document.querySelector("header")!;
+    (header.parentElement as HTMLElement).style.width = "320px";
+    expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
   });
 });
