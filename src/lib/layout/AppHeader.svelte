@@ -1,14 +1,24 @@
 <script lang="ts">
+  import type { ComponentProps } from "svelte";
   import { goto } from "$app/navigation";
   import NotificationBell from "#lib/toast/NotificationBell.svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
+  import { authClient } from "#lib/auth-client.js";
+  import AccountMenu from "./AccountMenu.svelte";
 
   type Props = {
     signedIn: boolean;
-    navigate?: (path: string) => unknown;
+    account?: { name: string; entries: ComponentProps<typeof AccountMenu>["entries"] } | null;
+    navigate?: (path: string, options?: { invalidateAll: boolean }) => unknown;
+    signOut?: () => ReturnType<typeof authClient.signOut>;
   };
 
-  let { signedIn, navigate = (path) => goto(path) }: Props = $props();
+  let {
+    signedIn,
+    account = null,
+    navigate = (path, options) => goto(path, options),
+    signOut = () => authClient.signOut(),
+  }: Props = $props();
 
   useActions(() => [
     {
@@ -40,10 +50,11 @@
   {#if signedIn}
     <nav aria-label="Main">
       <a href="/trash">Trash</a>
-      <a href="/invites">Invite</a>
-      <a href="/settings">Settings</a>
       <NotificationBell />
     </nav>
+    {#if account}
+      <AccountMenu name={account.name} entries={account.entries} {signOut} {navigate} />
+    {/if}
   {/if}
 </header>
 
@@ -84,6 +95,11 @@
   a:focus-visible {
     outline: 1px solid var(--color-accent);
     outline-offset: -2px;
+  }
+
+  nav {
+    display: flex;
+    margin-left: auto;
   }
 
   .brand {

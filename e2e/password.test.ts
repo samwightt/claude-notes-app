@@ -48,7 +48,8 @@ test("keeps signup invite-only for password accounts too", async ({ page, browse
   });
   expect(direct.status()).toBe(403);
 
-  await page.getByRole("link", { name: "Invite" }).click();
+  await page.getByRole("button", { name: "Account menu for Alice" }).click();
+  await page.getByRole("menuitem", { name: "Invite" }).click();
   await page.getByRole("button", { name: "Create invite link" }).click();
   const link = await page.getByRole("textbox").inputValue();
 
