@@ -1,3 +1,5 @@
+import { boardHref } from "./board-href.js";
+
 export const PAGE_SIZE = 60;
 
 export type PageLink = number | "gap";
@@ -13,11 +15,7 @@ export function pageCount(total: number, pageSize = PAGE_SIZE) {
 }
 
 export function pageHref(page: number, params?: URLSearchParams) {
-  const next = new URLSearchParams(params);
-  next.delete("page");
-  if (page > 1) next.set("page", String(page));
-  const query = next.toString();
-  return query ? `/?${query}` : "/";
+  return boardHref(params, { page });
 }
 
 export function pageWindow(current: number, total: number, radius = 2): PageLink[] {
