@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { createTestUser, imageFile } from "../../../lib/server/db/test-helpers";
+import { eq } from "drizzle-orm";
 import { itemLinks, items } from "../../../lib/server/db/schema";
 import { library } from "../../../lib/server/library";
 
@@ -62,6 +63,17 @@ describe("/items/[id] load", () => {
       .insert(items)
       .values({ userId: "bob", kind: "image", ...imageFile() })
       .returning({ id: items.id });
+  });
+
+  it("returns the image title and description", async () => {
+    await db
+      .update(items)
+      .set({ title: "Sunset", body: "Over the bay" })
+      .where(eq(items.id, ids[5]));
+    expect((await run("alice", ids[5])).item).toMatchObject({
+      title: "Sunset",
+      description: "Over the bay",
+    });
   });
 
   it("links to the newer and older images in board order", async () => {

@@ -8,7 +8,7 @@ export const SIGN_IN_EVENT_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 export const ACTIVITY_LIMIT = 50;
 export const MAX_FAILURES_PER_DAY = 20;
 
-type Method = "passkey" | "password";
+type Method = "passkey" | "password" | "link";
 
 const browsers: [RegExp, string][] = [
   [/Edg\//, "Edge"],

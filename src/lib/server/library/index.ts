@@ -56,22 +56,17 @@ export function searchTerms(query: string) {
     .slice(0, MAX_SEARCH_TERMS);
 }
 
-export const trashableKinds = ["image", "note", "link"] as const;
-export const isTrashableKind = (kind: string): kind is (typeof trashableKinds)[number] =>
-  (trashableKinds as readonly string[]).includes(kind);
+export const libraryKinds = ["image", "note", "link"] as const;
+export const isLibraryKind = (kind: string): kind is (typeof libraryKinds)[number] =>
+  (libraryKinds as readonly string[]).includes(kind);
 
-export const boardItemKinds = ["image", "note", "link"] as const;
-export const isBoardKind = (kind: string): kind is (typeof boardItemKinds)[number] =>
-  (boardItemKinds as readonly string[]).includes(kind);
-
-const boardKinds = inArray(items.kind, boardItemKinds);
+const libraryKind = inArray(items.kind, libraryKinds);
 const liveMemberExists = sql`exists (select 1 from "items" "member" where "member"."groupId" = ${items.id} and "member"."userId" = ${items.userId} and "member"."deletedAt" is null)`;
 const boardCells = and(
-  inArray(items.kind, [...boardItemKinds, "set"]),
+  inArray(items.kind, [...libraryKinds, "set"]),
   isNull(items.groupId),
   or(ne(items.kind, "set"), liveMemberExists),
 );
-const trashKinds = inArray(items.kind, trashableKinds);
 
 const dateColumns = {
   uploaded: items.createdAt,
@@ -101,6 +96,8 @@ function dateOrder({ field, sort }: DateFilter) {
 export function library(db: Executor, userId: string) {
   if (!userId) throw new Error("A library needs a user id");
   const live = isNull(items.deletedAt);
+  const ownedLive = (...extra: (SQL | undefined)[]) =>
+    and(eq(items.userId, userId), live, ...extra);
   const hasTag = (name: string) =>
     exists(
       db
@@ -151,10 +148,8 @@ export function library(db: Executor, userId: string) {
     return viaAlias?.tag ?? null;
   };
   const boardCondition = (filter?: DateFilter, tag?: string | null, cells = false) =>
-    and(
-      eq(items.userId, userId),
-      cells && !tag ? boardCells : boardKinds,
-      live,
+    ownedLive(
+      cells && !tag ? boardCells : libraryKind,
       ...(filter ? dateConditions(filter) : []),
       ...(tag ? [hasTag(tag)] : []),
     );
@@ -185,7 +180,7 @@ export function library(db: Executor, userId: string) {
     const [row] = await db
       .select({ id: items.id })
       .from(items)
-      .where(and(eq(items.userId, userId), eq(items.id, id), live))
+      .where(ownedLive(eq(items.id, id)))
       .limit(1);
     return Boolean(row);
   };
@@ -227,14 +222,9 @@ export function library(db: Executor, userId: string) {
         return db
           .select()
           .from(items)
-          .where(and(eq(items.userId, userId), live, inArray(items.id, valid)));
+          .where(ownedLive(inArray(items.id, valid)));
       },
-      list: () =>
-        db
-          .select()
-          .from(items)
-          .where(and(eq(items.userId, userId), live))
-          .orderBy(desc(items.createdAt)),
+      list: () => db.select().from(items).where(ownedLive()).orderBy(desc(items.createdAt)),
       findLinksByUrl: (normalizedUrl: string) =>
         db
           .select()
@@ -278,7 +268,7 @@ export function library(db: Executor, userId: string) {
           .where(and(eq(tags.userId, userId), tagCondition));
         const where = and(
           eq(items.userId, userId),
-          boardKinds,
+          libraryKind,
           live,
           inArray(items.id, textIds.union(tagIds)),
         );
@@ -395,7 +385,7 @@ export function library(db: Executor, userId: string) {
         };
       },
       async imageStrip(id: string, radius = 5) {
-        const images = and(eq(items.userId, userId), eq(items.kind, "image"), live);
+        const images = ownedLive(eq(items.kind, "image"));
         const [current] = await db
           .select({ id: items.id })
           .from(items)
@@ -413,7 +403,7 @@ export function library(db: Executor, userId: string) {
             and(
               eq(items.userId, userId),
               eq(items.id, id),
-              trashKinds,
+              libraryKind,
               live,
               isNull(items.groupId),
             ),
@@ -426,7 +416,7 @@ export function library(db: Executor, userId: string) {
         const rows = await db
           .update(items)
           .set({ body })
-          .where(and(eq(items.userId, userId), eq(items.id, id), eq(items.kind, "note"), live))
+          .where(ownedLive(eq(items.id, id), eq(items.kind, "note")))
           .returning({ id: items.id });
         return rows.length > 0;
       },
@@ -435,7 +425,16 @@ export function library(db: Executor, userId: string) {
         const rows = await db
           .update(items)
           .set(text)
-          .where(and(eq(items.userId, userId), eq(items.id, id), eq(items.kind, "link"), live))
+          .where(ownedLive(eq(items.id, id), eq(items.kind, "link")))
+          .returning({ id: items.id });
+        return rows.length > 0;
+      },
+      async updateImageText(id: string, text: { title: string | null; body: string | null }) {
+        if (!isUuid(id)) return false;
+        const rows = await db
+          .update(items)
+          .set(text)
+          .where(and(eq(items.userId, userId), eq(items.id, id), eq(items.kind, "image"), live))
           .returning({ id: items.id });
         return rows.length > 0;
       },
@@ -445,7 +444,12 @@ export function library(db: Executor, userId: string) {
           .update(items)
           .set({ deletedAt: null })
           .where(
-            and(eq(items.userId, userId), eq(items.id, id), trashKinds, isNotNull(items.deletedAt)),
+            and(
+              eq(items.userId, userId),
+              eq(items.id, id),
+              libraryKind,
+              isNotNull(items.deletedAt),
+            ),
           )
           .returning({ id: items.id });
         return rows.length > 0;
@@ -454,12 +458,12 @@ export function library(db: Executor, userId: string) {
         db
           .select()
           .from(items)
-          .where(and(eq(items.userId, userId), trashKinds, isNotNull(items.deletedAt)))
+          .where(and(eq(items.userId, userId), libraryKind, isNotNull(items.deletedAt)))
           .orderBy(desc(items.deletedAt), desc(items.id)),
       purgeTrashedBefore: (cutoff: Date) =>
         db
           .delete(items)
-          .where(and(eq(items.userId, userId), trashKinds, lt(items.deletedAt, cutoff)))
+          .where(and(eq(items.userId, userId), libraryKind, lt(items.deletedAt, cutoff)))
           .returning(),
       async insert(values: NewItem) {
         const [row] = await db
@@ -596,7 +600,7 @@ export function library(db: Executor, userId: string) {
               or(eq(itemLinks.itemA, id), eq(itemLinks.itemB, id)),
               eq(items.userId, userId),
               live,
-              boardKinds,
+              libraryKind,
               exists(
                 db
                   .select({ one: sql`1` })
@@ -608,7 +612,7 @@ export function library(db: Executor, userId: string) {
           .orderBy(desc(itemLinks.createdAt), desc(items.id));
         return rows.map((row) => ({
           id: row.id,
-          kind: row.kind as (typeof boardItemKinds)[number],
+          kind: row.kind as (typeof libraryKinds)[number],
           name:
             row.title?.trim() ||
             (row.kind === "note"
@@ -683,7 +687,7 @@ export function library(db: Executor, userId: string) {
         return removed.length > 0;
       },
       async listWithCounts() {
-        const liveBoardItem = and(eq(items.userId, userId), live, boardKinds);
+        const liveBoardItem = ownedLive(libraryKind);
         return db
           .select({ id: tags.id, name: tags.name, count: count(items.id) })
           .from(tags)

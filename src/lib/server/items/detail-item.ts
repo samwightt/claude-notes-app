@@ -5,6 +5,7 @@ export function toDetailItem(item: typeof items.$inferSelect): DetailItem {
   return {
     id: item.id,
     title: item.title,
+    description: item.body,
     originalName: item.originalName,
     mimeType: item.mimeType,
     sizeBytes: item.sizeBytes,
