@@ -146,4 +146,12 @@ export const appSetup = pgTable(
   },
   (table) => [check("app_setup_singleton", sql`${table.id} = 1`)],
 );
+export const passwordThrottle = pgTable("password_throttle", {
+  key: text().primaryKey(),
+  attempts: integer().notNull().default(0),
+  windowStart: bigint({ mode: "number" }).notNull(),
+  lockedUntil: bigint({ mode: "number" }).notNull().default(0),
+  strikes: integer().notNull().default(0),
+});
+
 export * from "./auth-schema";
