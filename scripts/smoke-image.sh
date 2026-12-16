@@ -18,6 +18,8 @@ env_args=(
   -e ORIGIN=http://127.0.0.1:3000
   -e PASSKEY_RP_ID=localhost
   -e CLIENT_IP_HEADER=none
+  -e UPLOAD_MAX_BYTES=52428800
+  -e BODY_SIZE_LIMIT=53477376
 )
 
 cleanup() {
