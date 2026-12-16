@@ -3,14 +3,14 @@
   import { enhance } from "$app/forms";
   import { registry } from "#lib/actions/registry.js";
   import {
-    captureKey,
     completePair,
     effectiveKeys,
     findConflict,
-    keyLabel,
     type KnownAction,
     type Overrides,
   } from "#lib/actions/overrides.js";
+  import { captureKey } from "#lib/actions/capture-key.js";
+  import { keyName } from "#lib/actions/key-names.js";
 
   type Props = { overrides: Overrides; known?: () => KnownAction[] };
   let { overrides, known = () => registry.known() }: Props = $props();
@@ -36,6 +36,7 @@
     filmstrip: "Filmstrip",
     trash: "Trash",
     account: "Account",
+    tags: "Tags",
     invites: "Invites",
     "name-form": "Settings",
   };
@@ -78,7 +79,7 @@
     const keys = completePair([key]);
     const conflict = findConflict(actions, overrides, recording, keys);
     if (conflict) {
-      problem = `${keys.map(keyLabel).join(" / ")} is already used by "${conflict.label}". Choose another key or rebind that action first.`;
+      problem = `${keys.map(keyName).join(" / ")} is already used by "${conflict.label}". Choose another key or rebind that action first.`;
       recording = undefined;
       return;
     }
@@ -112,7 +113,7 @@
       <span class="scope">{scopeOf(action.id)}</span>
       <span class="label">{action.label}</span>
       <span class="keys">
-        {#each keys as key (key)}<kbd>{keyLabel(key)}</kbd>{/each}
+        {#each keys as key (key)}<kbd>{keyName(key)}</kbd>{/each}
       </span>
       <button
         type="button"

@@ -24,14 +24,23 @@ describe("LibraryHeader", () => {
   it("shows the drop hint on fine pointers", async () => {
     await emulatePointer("fine");
     render(LibraryHeader, { onupload: () => {} });
-    await expect.element(page.getByText(/drop files anywhere/)).toBeVisible();
+    await expect.element(page.getByText(/Paste or drop files anywhere/)).toBeVisible();
+  });
+
+  it("puts the hint after the Upload button so it reads as a complete phrase", async () => {
+    await emulatePointer("fine");
+    render(LibraryHeader, { onupload: () => {} });
+    const button = page.getByRole("button", { name: "Upload images" }).element();
+    const hint = page.getByText(/Paste or drop files anywhere/).element();
+    expect(button.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(hint.textContent).toBe("Paste or drop files anywhere");
   });
 
   it("hides the drop hint by CSS on touch devices but keeps Upload", async () => {
     await emulatePointer("coarse");
     render(LibraryHeader, { onupload: () => {} });
     await expect.element(page.getByRole("button", { name: "Upload images" })).toBeVisible();
-    await expect.element(page.getByText(/drop files anywhere/)).not.toBeVisible();
+    await expect.element(page.getByText(/Paste or drop files anywhere/)).not.toBeVisible();
   });
 
   it("has no Upload button or hint without onupload", async () => {

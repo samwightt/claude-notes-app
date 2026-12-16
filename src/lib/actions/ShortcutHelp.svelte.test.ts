@@ -31,7 +31,7 @@ describe("ShortcutHelp", () => {
     registry.dispatch("?");
 
     await expect.element(page.getByText("Next image")).toBeVisible();
-    await expect.element(page.getByText("Right arrow")).toBeVisible();
+    await expect.element(page.getByText("→")).toBeVisible();
     await expect.element(page.getByText("l", { exact: true })).toBeVisible();
   });
 

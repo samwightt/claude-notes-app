@@ -1,3 +1,4 @@
+import { publicReason } from "./public-error";
 import { eq, sql } from "drizzle-orm";
 import { items } from "../db/schema";
 import { openImage } from "../images/decode";
@@ -61,7 +62,7 @@ export async function fetchLink(
       .update(items)
       .set({
         fetchStatus: "failed",
-        fetchError: error instanceof Error ? error.message : String(error),
+        fetchError: publicReason(error),
         fetchedAt: new Date(),
       })
       .where(owned.items.owned(eq(items.id, item.id)));
