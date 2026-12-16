@@ -32,6 +32,7 @@
   let selectedId = $state<string | null>(null);
   let confirmingUngroup = $state(false);
   let draggingId = $state<string | null>(null);
+  let announcement = $state("");
   const selected = $derived(
     selectedId && data.memberIds.includes(selectedId) ? selectedId : null,
   );
@@ -44,15 +45,20 @@
 
   async function move(id: string, position: number | null) {
     if (position === null) return;
-    if (await moveMember(id, position)) await invalidateAll();
-    else toasts.error("Could not reorder the group");
+    if (await moveMember(id, position)) {
+      announcement = `Moved to position ${position + 1} of ${count}`;
+      await invalidateAll();
+    } else toasts.error("Could not reorder the group");
   }
 
   async function remove(id: string) {
     const wasLast = count === 1;
     if (!(await removeMember(id))) return toasts.error("Could not remove the image");
-    if (wasLast) await goto(pageHref(1));
-    else await invalidateAll();
+    if (wasLast) return goto(pageHref(1));
+    const index = data.memberIds.indexOf(id);
+    selectedId = data.memberIds[index + 1] ?? data.memberIds[index - 1];
+    announcement = "Removed from the group";
+    await invalidateAll();
   }
 
   async function dissolve() {
@@ -205,6 +211,7 @@
             >
           {/if}
         </div>
+        <p class="visually-hidden" role="status">{announcement}</p>
         <ol class="edit" aria-label="Images in the group">
           {#each data.memberIds as id, i (id)}
             <li

@@ -201,6 +201,17 @@ describe("group detail", () => {
       expect(mocks.removeMember).toHaveBeenLastCalledWith("b");
     });
 
+    it("selects the next image after a removal and announces moves", async () => {
+      await edit();
+      press("x");
+      await vi.waitFor(() => expect(mocks.invalidateAll).toHaveBeenCalled());
+      await expect
+        .element(page.getByRole("button", { name: "Image 3", exact: true }))
+        .toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("button", { name: "Move image 2 later" }).click();
+      await expect.element(page.getByRole("status")).toHaveTextContent("Moved to position 3 of 3");
+    });
+
     it("leaves the group page when the last image is removed", async () => {
       render(GroupDetail, { data: data(1, { memberIds: ["a"] }) });
       await page.getByRole("button", { name: "Edit group" }).click();
