@@ -21,6 +21,7 @@ const {
   enqueueThumbnail,
   OCR_MAX_ATTEMPTS,
   OCR_TASK,
+  repairOcr,
   repairThumbnail,
   FETCH_LINK_MAX_ATTEMPTS,
   FETCH_LINK_TASK,
@@ -126,10 +127,18 @@ describe("enqueueOcr", () => {
   beforeEach(() => {
     addJob.mockReset().mockResolvedValue();
     makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
+    stubConfigEnv({ OCR_URL: "http://ocr:8866" });
+  });
+
+  it("adds nothing when OCR is not configured", async () => {
+    vi.unstubAllEnvs();
+    stubConfigEnv();
+    expect(await enqueueOcr("a", "u1")).toBe(false);
+    expect(addJob).not.toHaveBeenCalled();
   });
 
   it("adds a keyed, retried OCR job", async () => {
-    await enqueueOcr("a", "u1");
+    expect(await enqueueOcr("a", "u1")).toBe(true);
     expect(addJob).toHaveBeenCalledWith(
       OCR_TASK,
       { itemId: "a", userId: "u1" },
@@ -140,5 +149,37 @@ describe("enqueueOcr", () => {
   it("propagates queue failures to the caller", async () => {
     addJob.mockRejectedValue(new Error("db down"));
     await expect(enqueueOcr("a", "u1")).rejects.toThrow("db down");
+  });
+});
+
+describe("repairOcr", () => {
+  beforeEach(() => {
+    addJob.mockReset().mockResolvedValue();
+    query.mockReset();
+    makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
+    stubConfigEnv({ OCR_URL: "http://ocr:8866" });
+  });
+
+  it("leaves a live OCR job alone", async () => {
+    query.mockResolvedValue({ rowCount: 1 });
+    expect(await repairOcr("a", "u")).toBe(false);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("attempts < max_attempts"), [
+      `${OCR_TASK}:a`,
+    ]);
+    expect(addJob).not.toHaveBeenCalled();
+  });
+
+  it("re-enqueues when the job is gone or exhausted", async () => {
+    query.mockResolvedValue({ rowCount: 0 });
+    expect(await repairOcr("a", "u")).toBe(true);
+    expect(addJob).toHaveBeenCalledWith(OCR_TASK, { itemId: "a", userId: "u" }, expect.anything());
+  });
+
+  it("enqueues nothing when OCR is not configured", async () => {
+    vi.unstubAllEnvs();
+    stubConfigEnv();
+    query.mockResolvedValue({ rowCount: 0 });
+    expect(await repairOcr("a", "u")).toBe(false);
+    expect(addJob).not.toHaveBeenCalled();
   });
 });

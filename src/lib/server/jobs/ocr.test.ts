@@ -7,6 +7,7 @@ import { createTestDb, createTestUser } from "../db/test-helpers";
 import { createMemoryOcr } from "../ocr/memory";
 import { createMemoryStorage } from "../storage/test-helpers";
 import { OCR_INPUT_SIZE, recognizeItemText } from "./ocr";
+import { UnprocessableImageError } from "./thumbnail";
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
 
@@ -43,6 +44,24 @@ async function row(db: Awaited<ReturnType<typeof createTestDb>>, id: string) {
 }
 
 describe("recognizeItemText", () => {
+  it("marks an undecodable image as permanently failed without calling the engine", async () => {
+    const { db, storage, item } = await setup({}, new Uint8Array([1, 2, 3]));
+    const ocr = createMemoryOcr();
+    await expect(recognizeItemText(item.id, "u1", { db, storage, ocr })).rejects.toBeInstanceOf(
+      UnprocessableImageError,
+    );
+    expect(ocr.calls).toHaveLength(0);
+    const saved = await row(db, item.id);
+    expect(saved.ocrError).toBeTruthy();
+    expect(saved.ocrAt).toBeNull();
+  });
+
+  it("clears an earlier error once text is recognized", async () => {
+    const { db, storage, item } = await setup({ ocrError: "old" });
+    await recognizeItemText(item.id, "u1", { db, storage, ocr: createMemoryOcr(() => "hi") });
+    expect((await row(db, item.id)).ocrError).toBeNull();
+  });
+
   it("stores the recognized text on the item", async () => {
     const { db, storage, item } = await setup();
     const ocr = createMemoryOcr(() => " hello\nworld \n");

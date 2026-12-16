@@ -1,5 +1,5 @@
 import { makeWorkerUtils, type WorkerUtils } from "graphile-worker";
-import { getDatabaseConfig } from "../config";
+import { getDatabaseConfig, getWorkerConfig } from "../config";
 
 export const THUMBNAIL_TASK = "generate-thumbnail";
 export const SWEEP_TASK = "sweep-thumbnails";
@@ -8,6 +8,7 @@ export const PURGE_TRASH_TASK = "purge-trash";
 export const THUMBNAIL_MAX_ATTEMPTS = 5;
 export const HASH_TASK = "hash-image";
 export const HASH_MAX_ATTEMPTS = 5;
+export const OCR_SWEEP_TASK = "sweep-ocr";
 export const OCR_TASK = "recognize-text";
 export const OCR_MAX_ATTEMPTS = 12;
 export const FETCH_LINK_TASK = "fetch-link";
@@ -51,6 +52,7 @@ export async function enqueueHash(itemId: string, userId: string) {
 }
 
 export async function enqueueOcr(itemId: string, userId: string) {
+  if (!getWorkerConfig().ocrUrl) return false;
   const payload: ThumbnailPayload = { itemId, userId };
   await (
     await getWorkerUtils()
@@ -58,6 +60,7 @@ export async function enqueueOcr(itemId: string, userId: string) {
     jobKey: `${OCR_TASK}:${itemId}`,
     maxAttempts: OCR_MAX_ATTEMPTS,
   });
+  return true;
 }
 
 export async function enqueueFetchLink(itemId: string, userId: string) {
@@ -70,8 +73,7 @@ export async function enqueueFetchLink(itemId: string, userId: string) {
   });
 }
 
-export async function repairThumbnail(itemId: string, userId: string) {
-  const jobKey = `${THUMBNAIL_TASK}:${itemId}`;
+async function hasLiveJob(jobKey: string) {
   const live = await (
     await getWorkerUtils()
   ).withPgClient((client) =>
@@ -80,7 +82,16 @@ export async function repairThumbnail(itemId: string, userId: string) {
       [jobKey],
     ),
   );
-  if (live.rowCount) return false;
+  return Boolean(live.rowCount);
+}
+
+export async function repairThumbnail(itemId: string, userId: string) {
+  if (await hasLiveJob(`${THUMBNAIL_TASK}:${itemId}`)) return false;
   await enqueueThumbnail(itemId, userId);
   return true;
+}
+
+export async function repairOcr(itemId: string, userId: string) {
+  if (await hasLiveJob(`${OCR_TASK}:${itemId}`)) return false;
+  return enqueueOcr(itemId, userId);
 }

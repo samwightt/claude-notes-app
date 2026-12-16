@@ -14,6 +14,7 @@ vi.mock("./lib/server/jobs/tasks", () => ({ taskList }));
 vi.mock("./lib/server/jobs/queue", () => ({
   enqueueHash,
   SWEEP_TASK: "sweep-thumbnails",
+  OCR_SWEEP_TASK: "sweep-ocr",
   PURGE_INVITES_TASK: "purge-invites",
   PURGE_TRASH_TASK: "purge-trash",
 }));
@@ -30,7 +31,8 @@ describe("worker", () => {
       connectionString: "postgres://example/db",
       concurrency: 2,
       taskList,
-      crontab: "*/15 * * * * sweep-thumbnails\n17 3 * * * purge-invites\n29 3 * * * purge-trash",
+      crontab:
+        "*/15 * * * * sweep-thumbnails\n*/15 * * * * sweep-ocr\n17 3 * * * purge-invites\n29 3 * * * purge-trash",
     });
     expect(enqueueMissingHashes).toHaveBeenCalledWith(db, enqueueHash);
   });

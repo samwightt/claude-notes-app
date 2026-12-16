@@ -2,11 +2,15 @@
   import Uploader from "#lib/upload/Uploader.svelte";
   import ImageGrid from "#lib/grid/ImageGrid.svelte";
   import Pagination from "#lib/grid/Pagination.svelte";
+  import EmptyLibrary from "#lib/upload/EmptyLibrary.svelte";
 
   let { data } = $props();
+  let uploader = $state<ReturnType<typeof Uploader>>();
+  let dragging = $state(false);
+  const empty = $derived(data.images.length === 0);
 </script>
 
-<Uploader />
+<Uploader bind:this={uploader} bind:dragging overlay={!empty} toolbar={!empty} />
 
 <section class="panel" data-wide>
   <h2>
@@ -15,8 +19,8 @@
       <span class="count">{data.total} {data.total === 1 ? "image" : "images"}</span>
     {/if}
   </h2>
-  {#if data.images.length === 0}
-    <p>Nothing saved yet.</p>
+  {#if empty}
+    <EmptyLibrary {dragging} onchoose={() => uploader?.choose()} />
   {:else}
     <ImageGrid images={data.images} page={data.page} pages={data.pages} />
     <Pagination page={data.page} pages={data.pages} />
@@ -44,10 +48,5 @@
   .count {
     font-weight: normal;
     color: var(--color-text-muted);
-  }
-
-  p {
-    margin: 0;
-    padding: var(--space-3);
   }
 </style>

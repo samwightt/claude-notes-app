@@ -125,6 +125,12 @@ describe("Uploader", () => {
     await expect.element(page.getByText("Drop images to upload")).not.toBeInTheDocument();
   });
 
+  it("skips the overlay when the page shows its own drop zone", async () => {
+    render(Uploader, { overlay: false });
+    fire(document.body, "dragenter", transfer([image()]));
+    await expect.element(page.getByText("Drop images to upload")).not.toBeInTheDocument();
+  });
+
   it("opens the file picker from the u action", async () => {
     render(Uploader);
     const input = page.getByTestId("upload-input").element() as HTMLInputElement;
