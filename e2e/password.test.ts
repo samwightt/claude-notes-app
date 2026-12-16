@@ -89,7 +89,10 @@ test("refuses to remove the last sign-in method", async ({ page }) => {
 test("rate limits repeated wrong passwords", async ({ page }) => {
   await createPasswordAccount(page, "Alice");
   await page.context().clearCookies();
-  for (let i = 0; i < 5; i++) await signInWithPassword(page, "alice", "wrong wrong wrong");
+  for (let i = 0; i < 5; i++) {
+    await signInWithPassword(page, "alice", "wrong wrong wrong");
+    await expect(page.getByText("Wrong username or password")).toBeVisible();
+  }
   await signInWithPassword(page, "alice", testPassword);
   await expect(page.getByText("Too many requests")).toBeVisible();
 });
