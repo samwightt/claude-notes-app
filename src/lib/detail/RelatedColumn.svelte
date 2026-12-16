@@ -7,6 +7,7 @@
 
   let { items }: { items: RelatedItem[] } = $props();
 
+  const listId = $props.id();
   let list = $state<HTMLElement>();
   let open = $state(false);
 
@@ -54,26 +55,26 @@
   ]);
 </script>
 
-<section aria-label="Related items" class:open>
-  <h3>
+<section aria-labelledby={`${listId}-title`} class:open>
+  <h3 id={`${listId}-title`}>
     <button
       type="button"
       class="toggle"
       aria-expanded={open}
-      aria-controls="related-list"
+      aria-controls={listId}
       onclick={() => (open = !open)}
     >
       Related ({items.length})
     </button>
     <span class="heading">Related</span>
   </h3>
-  <div id="related-list" class="content">
+  <div id={listId} class="content">
     {#if items.length}
-      <ul bind:this={list}>
+      <ul bind:this={list} aria-label="Related items">
         {#each items as item (item.id)}
           <li>
             <a href={`/items/${item.id}`}>
-              <span class="preview">
+              <span class="preview" aria-hidden="true">
                 {#if item.kind === "image"}
                   <Thumbnail id={item.id} />
                 {:else}
@@ -111,12 +112,17 @@
     display: none;
     width: 100%;
     text-align: left;
+    min-height: var(--filmstrip-size);
     padding: 0;
     border: 0;
     background: none;
     font: inherit;
     color: inherit;
     text-transform: inherit;
+  }
+
+  .toggle:focus-visible {
+    outline: var(--focus-ring);
   }
 
   ul {

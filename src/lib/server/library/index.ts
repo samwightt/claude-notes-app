@@ -478,7 +478,7 @@ export function library(db: Executor, userId: string) {
           id: row.id,
           kind: row.kind as (typeof boardItemKinds)[number],
           name:
-            row.title ??
+            row.title?.trim() ||
             (row.kind === "note"
               ? noteName(row.body)
               : row.kind === "link"
