@@ -190,9 +190,6 @@
         <div class="notice error" role="alert">
           <strong>Could not fetch this page.</strong>
           {#if link.fetchError}<span>{link.fetchError}</span>{/if}
-          <button type="button" onclick={refetch} disabled={refetching} aria-busy={refetching}
-            >Refetch</button
-          >
         </div>
       {/if}
       <form onsubmit={save}>
@@ -233,15 +230,13 @@
           >Open link ↗</a
         >
         <button type="button" class="secondary" onclick={copyUrl}>Copy URL</button>
-        {#if link.status !== "failed"}
-          <button
-            type="button"
-            class="secondary"
-            onclick={refetch}
-            disabled={pending || refetching}
-            aria-busy={refetching}>Refetch</button
-          >
-        {/if}
+        <button
+          type="button"
+          class="secondary"
+          onclick={refetch}
+          disabled={pending || refetching}
+          aria-busy={refetching}>Refetch</button
+        >
       </div>
     </aside>
   </div>
@@ -332,10 +327,16 @@
     align-items: flex-start;
     gap: var(--space-1);
     margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--color-text) 5%, transparent);
     color: var(--color-text-muted);
   }
 
   .notice.error {
+    border-color: var(--color-error);
+    background: color-mix(in srgb, var(--color-error) 12%, transparent);
     color: var(--color-error);
   }
 
