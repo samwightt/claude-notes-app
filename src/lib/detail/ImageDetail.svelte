@@ -49,8 +49,8 @@
 <svelte:head><title>{name}</title></svelte:head>
 
 <section class="panel">
-  <h2>
-    <span class="name">{name}</span>
+  <header>
+    <h2>{name}</h2>
     <nav aria-label="Image navigation">
       {#if data.newerId}
         <a href={`/items/${data.newerId}`}>← Newer</a>
@@ -64,12 +64,12 @@
         <span class="off" aria-hidden="true">Older →</span>
       {/if}
     </nav>
-  </h2>
+  </header>
   <div class="body">
     <div class="stage">
       <img src={`/items/${item.id}/display`} alt={name} />
     </div>
-    <dl aria-label="Image details">
+    <aside aria-label="Image details"><dl>
       <dt>Date</dt>
       <dd>
         <time datetime={when.date.toISOString()}>{dateFormat.format(when.date)}</time>
@@ -95,7 +95,7 @@
         <dt>Size</dt>
         <dd>{formatBytes(item.sizeBytes)}</dd>
       {/if}
-    </dl>
+    </dl></aside>
   </div>
 </section>
 
@@ -106,7 +106,7 @@
     background: var(--color-surface);
   }
 
-  h2 {
+  header {
     display: flex;
     gap: var(--space-2);
     align-items: center;
@@ -116,10 +116,11 @@
     background: var(--gradient-bar);
     border-bottom: 1px solid var(--color-border);
     border-radius: var(--radius) var(--radius) 0 0;
-    font-size: var(--font-size);
   }
 
-  .name {
+  h2 {
+    margin: 0;
+    font-size: var(--font-size);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -159,10 +160,13 @@
     object-fit: contain;
   }
 
-  dl {
-    margin: 0;
+  aside {
     padding: var(--space-2);
     border-left: 1px solid var(--color-border);
+  }
+
+  dl {
+    margin: 0;
   }
 
   dt {
@@ -194,7 +198,7 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
-    dl {
+    aside {
       border-left: 0;
       border-top: 1px solid var(--color-border);
     }

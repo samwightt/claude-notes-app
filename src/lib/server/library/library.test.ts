@@ -92,6 +92,7 @@ describe("library image listing", () => {
     expect(paged.map((row) => row.id)).toEqual(all.map((row) => row.id));
   });
 });
+
 const at = (n: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, n));
 
 describe("library image neighbours", () => {
@@ -121,5 +122,21 @@ describe("library image neighbours", () => {
       olderId: null,
       index: 0,
     });
+  });
+});
+
+describe("library image neighbours with equal timestamps", () => {
+  it("breaks ties by id, consistent with the board order", async () => {
+    const { alice } = await setup();
+    const same = at(5);
+    for (let i = 0; i < 4; i++) await alice.items.insert({ kind: "image", createdAt: same });
+    const board = (await alice.items.listImages({ limit: 10, offset: 0 })).map((r) => r.id);
+    for (const [i, id] of board.entries()) {
+      expect(await alice.items.imageNeighbours(id)).toEqual({
+        newerId: board[i - 1] ?? null,
+        olderId: board[i + 1] ?? null,
+        index: i,
+      });
+    }
   });
 });

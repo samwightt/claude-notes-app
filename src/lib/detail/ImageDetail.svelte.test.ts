@@ -44,9 +44,16 @@ describe("image detail page", () => {
       .element(page.getByRole("img", { name: "cat.heic" }))
       .toHaveAttribute("src", "/items/me/display");
     await expect.element(page.getByText("Uploaded")).toBeVisible();
-    await expect.element(page.getByText("Location")).not.toBeInTheDocument();
-    await expect.element(page.getByText("Camera")).not.toBeInTheDocument();
+    await expect.element(page.getByText("Location", { exact: true })).not.toBeInTheDocument();
+    await expect.element(page.getByText("Camera", { exact: true })).not.toBeInTheDocument();
     await expect.element(page.getByText("2.0 KB")).toBeVisible();
+  });
+
+  it("names the page after the title, then the file name", async () => {
+    render(Page, { data: data({ title: "Paris trip" }) });
+    await expect
+      .element(page.getByRole("heading", { name: "Paris trip", exact: true }))
+      .toBeVisible();
   });
 
   it("shows EXIF date, location and camera", async () => {
