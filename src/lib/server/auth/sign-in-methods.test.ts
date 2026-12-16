@@ -167,6 +167,45 @@ describe("passkey management endpoints", () => {
     expect(await remaining("u2")).toBe(2);
   });
 
+  it("rejects an unauthenticated passkey delete", async () => {
+    const { auth, addUser, remaining } = await setup();
+    await addUser("u1", ["p1", "p2"]);
+    await expect(
+      auth.api.deletePasskey({ headers: new Headers(), body: { id: "p1" } }),
+    ).rejects.toMatchObject({ statusCode: 401 });
+    expect(await remaining("u1")).toBe(2);
+  });
+
+  it("answers the friendly error when two deletes race for the last two passkeys", async () => {
+    const { auth, addUser, headersFor, remaining } = await setup();
+    await addUser("u1", ["p1", "p2"]);
+    const headers = await headersFor("u1");
+    const results = await Promise.allSettled([
+      auth.api.deletePasskey({ headers, body: { id: "p1" } }),
+      auth.api.deletePasskey({ headers, body: { id: "p2" } }),
+    ]);
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]).toMatchObject({
+      reason: { statusCode: 400, body: { message: lastMethodMessage } },
+    });
+    expect(await remaining("u1")).toBe(1);
+  });
+
+  it("answers the friendly error when the password disappears before the delete lands", async () => {
+    const { adapter, addUser, addPassword } = await setup({ passwordAuth: true });
+    await addUser("u1", ["p1"]);
+    await addPassword("u1", "alice", "correct horse battery");
+    await adapter.deleteMany({
+      model: "account",
+      where: [{ field: "userId", value: "u1" }],
+    });
+    await expect(
+      adapter.delete({ model: "passkey", where: [{ field: "id", value: "p1" }] }),
+    ).rejects.toMatchObject({ statusCode: 400, body: { message: lastMethodMessage } });
+  });
+
   it("lists only the signed-in user's passkeys", async () => {
     const { auth, addUser, headersFor } = await setup();
     await addUser("u1", ["p1"]);

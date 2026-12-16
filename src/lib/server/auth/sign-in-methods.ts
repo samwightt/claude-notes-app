@@ -42,6 +42,28 @@ export function asLastMethodError(error: unknown) {
   return error;
 }
 
+export function mapLastMethodErrors<T extends (options: never) => DBAdapter>(factory: T): T {
+  const wrapped = (options: never) => {
+    const adapter = factory(options);
+    const mapped =
+      <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
+      async (...args: A) => {
+        try {
+          return await fn(...args);
+        } catch (error) {
+          throw asLastMethodError(error);
+        }
+      };
+    return {
+      ...adapter,
+      delete: mapped(adapter.delete),
+      deleteMany: mapped(adapter.deleteMany),
+      transaction: mapped(adapter.transaction),
+    } as DBAdapter;
+  };
+  return wrapped as T;
+}
+
 export async function assertCanRemovePassword(adapter: DBAdapter, userId: string) {
   if ((await listPasskeyIds(adapter, userId)).length === 0) {
     throw new APIError("BAD_REQUEST", { message: lastMethodMessage });

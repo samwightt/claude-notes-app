@@ -10,7 +10,7 @@ import { passkey } from "@better-auth/passkey";
 import * as schema from "../db/schema";
 import { passkeyOptions } from "../passkey-config";
 import { passwordAuth as passwordPlugin } from "./password";
-import { signInMethodGuard } from "./sign-in-methods";
+import { mapLastMethodErrors, signInMethodGuard } from "./sign-in-methods";
 import { completeRegistration, inviteFromHeaders, resolveNewUser } from "./registration";
 
 const authModels = {
@@ -78,7 +78,9 @@ export function createAuth({
   return betterAuth({
     baseURL,
     secret,
-    database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
+    database: mapLastMethodErrors(
+      drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
+    ),
     rateLimit: { enabled: true, storage: "database" },
     plugins: [
       passkey({

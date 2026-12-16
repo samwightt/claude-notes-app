@@ -10,7 +10,7 @@ import {
   usernameSchema,
 } from "../../password-policy";
 import { passwordPaths } from "../../password-client";
-import { asLastMethodError, assertCanRemovePassword } from "./sign-in-methods";
+import { assertCanRemovePassword } from "./sign-in-methods";
 import { completeRegistration, inviteFromHeaders, resolveNewUser } from "./registration";
 
 const disabled = () => new APIError("NOT_FOUND", { message: "Password sign-in is turned off." });
@@ -229,11 +229,7 @@ export function passwordAuth({ enabled }: { enabled: boolean }) {
             }));
           if (!ok) throw wrongCurrent();
           await assertCanRemovePassword(ctx.context.adapter, userId);
-          try {
-            await ctx.context.internalAdapter.deleteAccount(account.id);
-          } catch (error) {
-            throw asLastMethodError(error);
-          }
+          await ctx.context.internalAdapter.deleteAccount(account.id);
           await ctx.context.internalAdapter.updateUser(userId, { username: null });
           return ctx.json({ ok: true });
         },
