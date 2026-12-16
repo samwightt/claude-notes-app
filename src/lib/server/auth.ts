@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { getRequestEvent } from "$app/server";
 import { db } from "./db";
 import * as schema from "./db/schema";
+import { passkeyOptions } from "./passkey-config";
 
 async function resolveNewUser(context: string | null | undefined) {
   const [id, ...nameParts] = (context ?? "").split(":");
@@ -33,8 +34,7 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
   plugins: [
     passkey({
-      rpID: process.env.PASSKEY_RP_ID ?? "localhost",
-      rpName: "Magpie",
+      ...passkeyOptions(process.env.PASSKEY_RP_ID ?? "localhost"),
       registration: {
         requireSession: false,
         resolveUser: ({ context }) => resolveNewUser(context),
