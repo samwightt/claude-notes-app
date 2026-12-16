@@ -1,7 +1,5 @@
-import { eq } from "drizzle-orm";
-import * as v from "valibot";
 import type { Database } from "../db/types";
-import { items } from "../db/schema";
+import { library } from "../library";
 import { needsDisplayCopy } from "../images/decode";
 import { displayKey, thumbnailKey } from "../jobs/keys";
 import type { ObjectStorage } from "../storage";
@@ -10,11 +8,11 @@ export type ItemVariant = "original" | "thumbnail" | "display";
 
 export async function serveItemImage(
   { db, storage }: { db: Database; storage: ObjectStorage },
+  userId: string,
   itemId: string,
   variant: ItemVariant,
 ) {
-  if (!v.is(v.pipe(v.string(), v.uuid()), itemId)) return null;
-  const [item] = await db.select().from(items).where(eq(items.id, itemId)).limit(1);
+  const item = await library(db, userId).items.find(itemId);
   if (item?.kind !== "image" || !item.storageKey) return null;
   const derived =
     variant === "thumbnail" || (variant === "display" && needsDisplayCopy(item.mimeType));

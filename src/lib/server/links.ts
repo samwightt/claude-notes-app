@@ -1,4 +1,4 @@
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { itemLinks, items } from "./db/schema";
 
@@ -16,16 +16,27 @@ function ordered(rawA: string, rawB: string) {
   return a < b ? { itemA: a, itemB: b } : { itemA: b, itemB: a };
 }
 
-export async function addLink(db: Db, a: string, b: string) {
-  await db.insert(itemLinks).values(ordered(a, b)).onConflictDoNothing();
+async function ownsBoth(db: Db, userId: string, itemA: string, itemB: string) {
+  const owned = await db
+    .select({ id: items.id })
+    .from(items)
+    .where(and(eq(items.userId, userId), inArray(items.id, [itemA, itemB])));
+  return owned.length === 2;
 }
 
-export async function removeLink(db: Db, a: string, b: string) {
+export async function addLink(db: Db, userId: string, a: string, b: string) {
+  const pair = ordered(a, b);
+  if (!(await ownsBoth(db, userId, pair.itemA, pair.itemB))) throw new LinkError("Item not found");
+  await db.insert(itemLinks).values(pair).onConflictDoNothing();
+}
+
+export async function removeLink(db: Db, userId: string, a: string, b: string) {
   const { itemA, itemB } = ordered(a, b);
+  if (!(await ownsBoth(db, userId, itemA, itemB))) return;
   await db.delete(itemLinks).where(and(eq(itemLinks.itemA, itemA), eq(itemLinks.itemB, itemB)));
 }
 
-export async function getRelatedItems(db: Db, id: string) {
+export async function getRelatedItems(db: Db, userId: string, id: string) {
   return db
     .select({
       id: items.id,
@@ -36,9 +47,12 @@ export async function getRelatedItems(db: Db, id: string) {
     .from(itemLinks)
     .innerJoin(
       items,
-      or(
-        and(eq(itemLinks.itemA, id), eq(items.id, itemLinks.itemB)),
-        and(eq(itemLinks.itemB, id), eq(items.id, itemLinks.itemA)),
+      and(
+        eq(items.userId, userId),
+        or(
+          and(eq(itemLinks.itemA, id), eq(items.id, itemLinks.itemB)),
+          and(eq(itemLinks.itemB, id), eq(items.id, itemLinks.itemA)),
+        ),
       ),
     )
     .orderBy(desc(itemLinks.createdAt), desc(items.id));

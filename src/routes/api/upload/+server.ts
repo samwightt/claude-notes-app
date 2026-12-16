@@ -23,7 +23,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   if (!locals.user) error(401, "Sign in to upload.");
 
   const declared = declaredLength(request);
-  if (declared === null) error(411, "Send a Content-Length header; chunked uploads are not accepted.");
+  if (declared === null)
+    error(411, "Send a Content-Length header; chunked uploads are not accepted.");
   if (declared > maxUploadBytes() + MULTIPART_OVERHEAD_BYTES) error(413, "The file is too large.");
 
   const form = await request.formData().catch(() => null);
@@ -33,14 +34,15 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   try {
     const { id, exactDuplicates } = await saveImageUpload({
       db,
+      userId: locals.user.id,
       storage: getStorage(),
       file,
       lastModified: parseLastModified(form?.get("lastModified")),
     });
-    await enqueueThumbnail(id).catch((e: unknown) => {
+    await enqueueThumbnail(id, locals.user.id).catch((e: unknown) => {
       console.error(`Could not enqueue thumbnail for ${id}`, e);
     });
-    await enqueueHash(id).catch((e: unknown) => {
+    await enqueueHash(id, locals.user.id).catch((e: unknown) => {
       console.error(`Could not enqueue hashing for ${id}`, e);
     });
     return json({ id, exactDuplicates }, { status: 201 });

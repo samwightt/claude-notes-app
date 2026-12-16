@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { items } from "../db/schema";
-import { createTestDb } from "../db/test-helpers";
+import { items, user } from "../db/schema";
+import { createTestDb, createTestUser } from "../db/test-helpers";
 import {
   DEFAULT_DUPLICATE_DISTANCE,
   duplicateDistance,
@@ -13,10 +13,15 @@ async function add(
   db: Awaited<ReturnType<typeof createTestDb>>,
   sha: string | null,
   hash: string | null,
+  userId = "u1",
 ) {
+  await db
+    .insert(user)
+    .values({ id: userId, name: userId, email: `${userId}@x` })
+    .onConflictDoNothing();
   const [row] = await db
     .insert(items)
-    .values({ kind: "image", contentSha256: sha, perceptualHash: hash })
+    .values({ userId, kind: "image", contentSha256: sha, perceptualHash: hash })
     .returning({ id: items.id });
   return row.id;
 }
@@ -93,7 +98,8 @@ describe("findDuplicates", () => {
       exact: [],
       near: [],
     });
-    const [note] = await db.insert(items).values({ kind: "note" }).returning();
+    await createTestUser(db, "u1");
+    const [note] = await db.insert(items).values({ userId: "u1", kind: "note" }).returning();
     expect(await findDuplicates(db, note.id)).toEqual({ exact: [], near: [] });
   });
 
@@ -104,5 +110,15 @@ describe("findDuplicates", () => {
     const result = await findDuplicates(db, item, { scope: eq(items.id, item) });
     expect(result).toEqual({ exact: [], near: [] });
     expect(hidden).toBeTruthy();
+  });
+
+  it("never matches another user's images when scoped to the owner", async () => {
+    const db = await createTestDb();
+    const mine = await add(db, "s1", ZERO, "u1");
+    const theirs = await add(db, "s1", ZERO, "u2");
+    const scope = eq(items.userId, "u1");
+    expect(await findDuplicates(db, mine, { scope })).toEqual({ exact: [], near: [] });
+    expect(await findDuplicates(db, theirs, { scope })).toEqual({ exact: [], near: [] });
+    expect(await findExactDuplicates(db, "s1", { scope })).toEqual([mine]);
   });
 });
