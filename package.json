@@ -20,7 +20,8 @@
     "test": "vp test run",
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "auth:schema": "pnpm dlx auth@$(node -p \"require('./package.json').dependencies['better-auth'].replace(/^[^0-9]*/, '')\") generate --config src/lib/server/auth.ts --output src/lib/server/db/auth-schema.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1191.0",
@@ -36,7 +37,6 @@
     "valibot": "^1.6.0"
   },
   "devDependencies": {
-    "@better-auth/cli": "^1.4.21",
     "@electric-sql/pglite": "^0.6.3",
     "@electric-sql/pglite-socket": "^0.3.4",
     "@playwright/test": "1.66.0",
@@ -56,5 +56,9 @@
     "vite-plus": "catalog:",
     "vitest-browser-svelte": "^3.1.0",
     "yaml": "^2.9.1"
-  }
+  },
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "packageManager": "pnpm@10.34.10"
 }
