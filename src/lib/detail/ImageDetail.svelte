@@ -64,18 +64,26 @@
     <h2>{name}</h2>
     <nav aria-label="Image navigation">
       {#if data.newerId}
-        <a href={`/items/${data.newerId}`}>← Newer</a>
+        <a class="button secondary" href={`/items/${data.newerId}`} title="Newer image (← or h)"
+          >← Newer</a
+        >
       {:else}
-        <span class="off" aria-hidden="true">← Newer</span>
+        <button type="button" class="secondary" disabled title="This is the newest image"
+          >← Newer</button
+        >
       {/if}
-      <a href={boardHref}>Board</a>
+      <a class="button secondary" href={boardHref} title="Back to the board (Esc)">Board</a>
       {#if data.olderId}
-        <a href={`/items/${data.olderId}`}>Older →</a>
+        <a class="button secondary" href={`/items/${data.olderId}`} title="Older image (→ or l)"
+          >Older →</a
+        >
       {:else}
-        <span class="off" aria-hidden="true">Older →</span>
+        <button type="button" class="secondary" disabled title="This is the oldest image"
+          >Older →</button
+        >
       {/if}
-      <button type="button" onclick={moveToTrash}>Move to trash</button>
     </nav>
+    <button type="button" class="danger" onclick={moveToTrash}>Move to trash</button>
   </header>
   <div class="body">
     <div class="stage">
@@ -141,26 +149,17 @@
   nav {
     display: flex;
     flex: none;
-    gap: var(--space-3);
-    font-weight: normal;
+    gap: var(--space-1);
   }
 
-  nav button {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-accent);
-    font: inherit;
-    cursor: pointer;
+  nav > * {
+    min-width: 4.5em;
   }
 
-  nav button:hover {
-    text-decoration: underline;
-  }
-
-  .off {
-    color: var(--color-text-muted);
-    opacity: 0.5;
+  @media (pointer: coarse) {
+    nav > * {
+      min-width: var(--touch-target);
+    }
   }
 
   .body {
@@ -197,7 +196,7 @@
   dt {
     margin-top: var(--space-2);
     color: var(--color-text-muted);
-    font-size: 10px;
+    font-size: var(--font-size-small);
     text-transform: uppercase;
   }
 
@@ -219,6 +218,22 @@
   }
 
   @media (max-width: 640px) {
+    header {
+      flex-wrap: wrap;
+    }
+
+    h2 {
+      flex: 1 1 100%;
+    }
+
+    nav {
+      flex: 1;
+    }
+
+    nav > * {
+      flex: 1;
+    }
+
     .body {
       grid-template-columns: minmax(0, 1fr);
     }

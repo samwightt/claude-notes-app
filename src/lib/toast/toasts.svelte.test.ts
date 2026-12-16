@@ -20,4 +20,26 @@ describe("toasts", () => {
     vi.advanceTimersByTime(1000);
     expect(toasts.items.map((t) => t.message)).toEqual(["Failed"]);
   });
+
+  it("runs a toast action once and dismisses the toast", () => {
+    const toasts = createToasts();
+    const run = vi.fn<() => void>();
+    const id = toasts.success("Moved", { action: { label: "Undo", run } });
+    expect(toasts.undoable?.id).toBe(id);
+    toasts.runAction(id);
+    toasts.runAction(id);
+    expect(run).toHaveBeenCalledOnce();
+    expect(toasts.items).toEqual([]);
+    expect(toasts.undoable).toBeUndefined();
+  });
+
+  it("keeps a toast for a custom time", () => {
+    vi.useFakeTimers();
+    const toasts = createToasts(1000);
+    toasts.success("Moved", { hideAfter: 8000 });
+    vi.advanceTimersByTime(7999);
+    expect(toasts.items).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(toasts.items).toEqual([]);
+  });
 });

@@ -11,7 +11,7 @@ import {
 } from "../../password-policy";
 import { passwordPaths } from "../../password-client";
 import type { Database } from "../db/types";
-import { clearAttempts, reserveAttempt } from "./password-throttle";
+import { clearAttempts, reserveAttempt, userThrottleKey } from "./password-throttle";
 import { assertCanRemovePassword } from "./sign-in-methods";
 import { completeRegistration, inviteFromHeaders, resolveNewUser } from "./registration";
 
@@ -89,6 +89,20 @@ async function verifyCurrentPassword(context: AuthContext, hash: string, passwor
   );
 }
 
+async function checkCurrentPassword(
+  db: Database,
+  context: AuthContext,
+  userId: string,
+  hash: string,
+  password: string,
+) {
+  const key = userThrottleKey(userId);
+  const reservation = await reserveAttempt(db, key);
+  if (!reservation.allowed) throw throttled(reservation.retryAfterSeconds);
+  if (!(await verifyCurrentPassword(context, hash, password))) throw wrongCurrent();
+  await clearAttempts(db, key);
+}
+
 async function revokeOtherSessions(ctx: AuthContext, userId: string, keepToken: string) {
   const sessions = await ctx.internalAdapter.listSessions(userId);
   for (const session of sessions) {
@@ -123,7 +137,11 @@ export function passwordAuth({ enabled, db }: { enabled: boolean; db: Database }
         async (ctx) => {
           if (!enabled) throw disabled();
           const parsed = v.safeParse(signInBody, ctx.body);
-          if (!parsed.success || parsed.output.password.length > MAX_PASSWORD_LENGTH) {
+          if (
+            !parsed.success ||
+            parsed.output.password.length > MAX_PASSWORD_LENGTH ||
+            parsed.output.username.includes(":")
+          ) {
             throw wrongSignIn();
           }
           const { username, password, rememberMe } = parsed.output;
@@ -192,14 +210,13 @@ export function passwordAuth({ enabled, db }: { enabled: boolean; db: Database }
           const hash = await ctx.context.password.hash(body.newPassword);
 
           if (account?.password) {
-            if (
-              !(await verifyCurrentPassword(
-                ctx.context,
-                account.password,
-                body.currentPassword ?? "",
-              ))
-            )
-              throw wrongCurrent();
+            await checkCurrentPassword(
+              db,
+              ctx.context,
+              userId,
+              account.password,
+              body.currentPassword ?? "",
+            );
             await ctx.context.internalAdapter.updatePassword(userId, hash);
             await revokeOtherSessions(ctx.context, userId, session.session.token);
             return ctx.json({ ok: true });
@@ -241,8 +258,7 @@ export function passwordAuth({ enabled, db }: { enabled: boolean; db: Database }
           const account = await ctx.context.internalAdapter.findCredentialAccount(userId);
           if (!account?.password)
             throw new APIError("BAD_REQUEST", { message: "No password is set." });
-          if (!(await verifyCurrentPassword(ctx.context, account.password, currentPassword)))
-            throw wrongCurrent();
+          await checkCurrentPassword(db, ctx.context, userId, account.password, currentPassword);
           await assertCanRemovePassword(ctx.context.adapter, userId);
           await ctx.context.internalAdapter.deleteAccount(account.id);
           await ctx.context.internalAdapter.updateUser(userId, { username: null });

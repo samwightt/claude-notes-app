@@ -10,6 +10,8 @@ const MAX_KEY_LENGTH = 64;
 
 export type Reservation = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
+export const userThrottleKey = (userId: string) => `user:${userId}`;
+
 const keyFor = (username: string) => username.slice(0, MAX_KEY_LENGTH);
 
 async function prune(db: Executor, now: number, keep: string) {

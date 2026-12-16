@@ -1,6 +1,8 @@
 <script lang="ts">
-  type Props = { dragging?: boolean; onchoose: () => void };
-  let { dragging = false, onchoose }: Props = $props();
+  import type { Snippet } from "svelte";
+
+  type Props = { dragging?: boolean; onchoose: () => void; children?: Snippet };
+  let { dragging = false, onchoose, children }: Props = $props();
 </script>
 
 <div class="wrap">
@@ -17,9 +19,12 @@
     </svg>
     <p class="title">Nothing saved yet.</p>
     <p class="ways">
-      Drop images here, paste them, or press <kbd>u</kbd> to choose files.
+      Drop images here, paste them, or press <kbd>u</kbd> to choose files. Press <kbd>a</kbd> to add a link.
     </p>
-    <button type="button" onclick={onchoose}>Upload images</button>
+    <div class="actions">
+      <button type="button" onclick={onchoose}>Upload images</button>
+      {@render children?.()}
+    </div>
   </div>
 </div>
 
@@ -70,7 +75,12 @@
     font-weight: bold;
   }
 
-  button {
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+    width: 100%;
     margin-top: var(--space-1);
   }
 
@@ -79,7 +89,7 @@
       display: none;
     }
 
-    button {
+    .actions :global(button) {
       min-height: var(--touch-target);
     }
   }

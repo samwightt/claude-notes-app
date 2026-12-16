@@ -142,37 +142,40 @@
             bind:value={$removeData.currentPassword}
           />
         </label>
-        <button>Remove password</button>
-        <button type="button" class="plain" onclick={() => (removing = false)}>Cancel</button>
+        <button class="danger">Remove password</button>
+        <button type="button" class="secondary" onclick={() => (removing = false)}>Cancel</button>
         {#if $removeErrors.currentPassword}
           <p class="error" role="alert">{$removeErrors.currentPassword}</p>
         {/if}
       </form>
     {:else}
+      {#if !canRemove}
+        <p id="last-method-note" class="note">
+          This is your only way to sign in. Add a passkey before removing the password.
+        </p>
+      {:else}
+        <p class="note">Removing the password leaves your passkeys as the only way to sign in.</p>
+      {/if}
       <button
         type="button"
+        class="danger"
         disabled={!canRemove}
         aria-describedby={canRemove ? undefined : "last-method-note"}
         onclick={() => (removing = true)}
       >
         Remove password
       </button>
-      {#if !canRemove}
-        <p id="last-method-note" class="note">
-          This is your only way to sign in. Add a passkey before removing the password.
-        </p>
-      {/if}
     {/if}
   </div>
 {/if}
 
 <style>
   form {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
     align-items: end;
-    gap: var(--space-2);
-    margin-bottom: var(--space-2);
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
   }
 
   label {
@@ -181,26 +184,27 @@
     gap: var(--space-1);
   }
 
-  button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+  form > button,
+  .remove form > .secondary {
+    justify-self: start;
   }
 
-  .plain {
-    background: none;
-    border: none;
-    color: inherit;
-    font-weight: normal;
-    text-decoration: underline;
+  .remove {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .remove form {
+    margin-bottom: 0;
   }
 
   .note {
-    margin: 0 0 var(--space-2);
+    margin: 0 0 var(--space-3);
     color: var(--color-text-muted);
   }
 
   .error {
-    flex-basis: 100%;
+    grid-column: 1 / -1;
     margin: 0;
     color: var(--color-error);
   }

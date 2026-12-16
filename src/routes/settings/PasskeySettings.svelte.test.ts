@@ -118,6 +118,17 @@ describe("PasskeySettings escape from a form", () => {
   });
 });
 
+describe("PasskeySettings danger buttons", () => {
+  it("styles the remove actions as danger", async () => {
+    setup([row("p1", "Old"), row("p2", "Other")]);
+    await expect.element(page.getByRole("button", { name: "Remove Old" })).toHaveClass("danger");
+    await page.getByRole("button", { name: "Remove Old" }).click();
+    await expect
+      .element(page.getByRole("button", { name: "Remove passkey" }))
+      .toHaveClass("danger");
+  });
+});
+
 describe("PasskeySettings rename", () => {
   it("renames a passkey", async () => {
     const { client, toasts } = setup([row("p1", "Old"), row("p2", "Other")]);

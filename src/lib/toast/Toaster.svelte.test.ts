@@ -1,6 +1,7 @@
 import { page } from "vite-plus/test/browser";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
+import { registry } from "#lib/actions/registry.js";
 import Toaster from "./Toaster.svelte";
 import { createToasts } from "./toasts.svelte.js";
 
@@ -14,5 +15,28 @@ describe("Toaster", () => {
     await expect.element(page.getByRole("alert").getByText("Could not remove")).toBeVisible();
     await page.getByRole("button", { name: "Dismiss" }).first().click();
     await expect.element(page.getByText("Passkey added")).not.toBeInTheDocument();
+  });
+
+  it("runs Undo from the button and from the registered shortcut", async () => {
+    const toasts = createToasts();
+    render(Toaster, { toasts });
+    const run = vi.fn<() => void>();
+    toasts.success("Moved to trash", { action: { label: "Undo", run } });
+    await page.getByRole("button", { name: "Undo" }).click();
+    expect(run).toHaveBeenCalledOnce();
+    await expect.element(page.getByText("Moved to trash")).not.toBeInTheDocument();
+
+    toasts.success("Moved to trash", { action: { label: "Undo", run } });
+    await expect.poll(() => registry.list().some((a) => a.id === "toast.undo")).toBe(true);
+    expect(registry.dispatch("z")).toBe(true);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(registry.list().some((a) => a.id === "toast.undo")).toBe(false);
+  });
+
+  it("does not register Undo when no toast has an action", async () => {
+    const toasts = createToasts();
+    render(Toaster, { toasts });
+    toasts.success("Passkey added");
+    expect(registry.dispatch("z")).toBe(false);
   });
 });

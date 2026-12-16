@@ -1,15 +1,20 @@
-import { redirect } from "@sveltejs/kit";
+import { fail, redirect } from "@sveltejs/kit";
+import { message, superValidate } from "sveltekit-superforms";
+import { valibot } from "sveltekit-superforms/adapters";
 import { requireUser } from "../lib/server/authz";
 import { db } from "../lib/server/db";
 import { library } from "../lib/server/library";
 import { noteExcerpt, noteName } from "../lib/notes/excerpt";
+import { enqueueFetchLink } from "../lib/server/jobs/queue";
+import { saveLink } from "../lib/server/link-items";
+import { addLinkSchema, linkHost } from "../lib/link-url";
 import { PAGE_SIZE, pageCount, pageHref, parsePage } from "../lib/grid/pagination";
-import type { PageServerLoad } from "./$types";
+import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const { items } = library(db, requireUser(locals.user).id);
   const requested = parsePage(url.searchParams.get("page"));
-  const { images, notes, total } = await items.countBoard();
+  const { images, notes, links, total } = await items.countBoard();
   const pages = pageCount(total);
   if (requested > pages) redirect(303, pageHref(pages));
   const rows = await items.listBoard({ limit: PAGE_SIZE, offset: (requested - 1) * PAGE_SIZE });
@@ -17,16 +22,49 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     page: requested,
     pages,
     total,
-    counts: { images, notes },
-    items: rows.map((row) =>
-      row.kind === "note"
-        ? {
-            id: row.id,
-            kind: "note" as const,
-            name: row.title ?? noteName(row.body),
-            excerpt: noteExcerpt(row.body),
-          }
-        : { id: row.id, kind: "image" as const, name: row.title ?? row.originalName },
-    ),
+    counts: { images, notes, links },
+    items: rows.map((row) => {
+      if (row.kind === "note") {
+        return {
+          id: row.id,
+          kind: "note" as const,
+          name: row.title ?? noteName(row.body),
+          excerpt: noteExcerpt(row.body),
+        };
+      }
+      if (row.kind === "link") {
+        const url = row.url ?? "";
+        return {
+          id: row.id,
+          kind: "link" as const,
+          url,
+          host: linkHost(url),
+          title: row.title,
+          siteName: row.siteName,
+          status: row.fetchStatus ?? ("pending" as const),
+          hasImage: !!row.imageKey,
+          hasFavicon: !!row.faviconKey,
+        };
+      }
+      return { id: row.id, kind: "image" as const, name: row.title ?? row.originalName };
+    }),
+    addLinkForm: await superValidate(valibot(addLinkSchema)),
   };
+};
+
+export const actions: Actions = {
+  addLink: async ({ request, locals }) => {
+    const user = requireUser(locals.user);
+    const form = await superValidate(request, valibot(addLinkSchema));
+    if (!form.valid) return fail(400, { form });
+    const { id } = await saveLink(db, user.id, form.data.url);
+    const queued = await enqueueFetchLink(id, user.id).then(
+      () => true,
+      (error: unknown) => {
+        console.error(`Could not queue the fetch for link ${id}`, error);
+        return false;
+      },
+    );
+    return message(form, queued ? "Link saved" : "Saved, but the preview could not be queued");
+  },
 };

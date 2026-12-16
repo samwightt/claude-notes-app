@@ -15,11 +15,38 @@ afterEach(() => {
 });
 
 describe("shared button states", () => {
-  it("dims and blocks a disabled button", () => {
-    const button = mount("<button disabled>Save</button>").querySelector("button")!;
-    const style = getComputedStyle(button);
-    expect(style.opacity).toBe("0.5");
+  it("shows a disabled button as unavailable and blocks it", () => {
+    const [primary, disabled] = mount(
+      "<button>Save</button><button disabled>Save</button>",
+    ).querySelectorAll("button");
+    const style = getComputedStyle(disabled);
+    expect(style.opacity).toBe("1");
     expect(style.cursor).toBe("not-allowed");
+    expect(style.borderTopStyle).toBe("dashed");
+    expect(style.backgroundImage).not.toBe(getComputedStyle(primary).backgroundImage);
+    expect(style.color).not.toBe(getComputedStyle(primary).color);
+  });
+
+  it("gives the danger variant its own look and keeps it while busy", () => {
+    const [primary, danger, busy] = mount(
+      '<button>A</button><button class="danger">B</button><button class="danger" disabled aria-busy="true">C</button>',
+    ).querySelectorAll("button");
+    expect(getComputedStyle(danger).backgroundImage).not.toBe(
+      getComputedStyle(primary).backgroundImage,
+    );
+    expect(getComputedStyle(danger).color).toBe("rgb(255, 255, 255)");
+    expect(getComputedStyle(busy).color).toBe("rgb(255, 255, 255)");
+    expect(getComputedStyle(busy).borderTopStyle).toBe("solid");
+  });
+
+  it("shows a disabled danger button as unavailable, not red", () => {
+    const [danger, disabled] = mount(
+      '<button class="danger">A</button><button class="danger" disabled>B</button>',
+    ).querySelectorAll("button");
+    expect(getComputedStyle(disabled).color).not.toBe("rgb(255, 255, 255)");
+    expect(getComputedStyle(disabled).backgroundImage).not.toBe(
+      getComputedStyle(danger).backgroundImage,
+    );
   });
 
   it("shows a busy button as in progress and ignores pointers", () => {
@@ -118,5 +145,28 @@ describe("control sizing by pointer type", () => {
     const sizes = heights(host);
     expect(sizes).toHaveLength(5);
     for (const height of sizes) expect(height).toBeGreaterThanOrEqual(minimum);
+  });
+});
+
+describe("form field background", () => {
+  const fieldBackground = (scheme: "light" | "dark") => {
+    document.documentElement.style.colorScheme = scheme;
+    const host = mount('<input type="text" /><textarea></textarea><select></select>');
+    const [input, textarea, select] = host.querySelectorAll("input, textarea, select");
+    const colors = [input, textarea, select].map((el) => getComputedStyle(el).backgroundColor);
+    const page = getComputedStyle(document.body).backgroundColor;
+    document.documentElement.style.colorScheme = "";
+    return { colors, page };
+  };
+
+  it("fills fields white in the light theme, distinct from the page", () => {
+    const { colors, page } = fieldBackground("light");
+    expect(colors).toEqual(Array(3).fill("rgb(255, 255, 255)"));
+    expect(page).not.toBe("rgb(255, 255, 255)");
+  });
+
+  it("keeps fields darker than the panel in the dark theme", () => {
+    const { colors } = fieldBackground("dark");
+    expect(colors).toEqual(Array(3).fill("rgb(31, 33, 36)"));
   });
 });

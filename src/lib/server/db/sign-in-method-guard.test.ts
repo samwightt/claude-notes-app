@@ -31,7 +31,7 @@ const rejection = (promise: PromiseLike<unknown>) =>
   );
 
 const lastMethodError = {
-  code: "23514",
+  code: "MG001",
   message: "cannot remove the last sign-in method",
 };
 
@@ -162,7 +162,7 @@ describe.skipIf(!realPostgresAvailable && !process.env.CI)(
         const pending = b.query(second).then(
           () => "ok",
           (error: { code?: string }) =>
-            error.code === "23514" ? "refused" : `error ${error.code}`,
+            error.code === "MG001" ? "refused" : `error ${error.code}`,
         );
         await new Promise((resolve) => setTimeout(resolve, 200));
         await a.query("commit");

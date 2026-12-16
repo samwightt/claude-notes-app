@@ -1,7 +1,11 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
+  import { goto, invalidateAll } from "$app/navigation";
+  import { onDestroy, tick, untrack } from "svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
+  import { createAutosave, putNoteBody } from "#lib/notes/autosave.svelte.js";
+  import { NOTE_MAX_LENGTH } from "#lib/notes/excerpt.js";
+  import { toasts } from "#lib/toast/toasts.svelte.js";
   import { setTrashed } from "#lib/trash/client.js";
 
   type DetailNote = { id: string; name: string; body: string; createdAt: Date };
@@ -10,11 +14,96 @@
   const boardHref = $derived(pageHref(boardPage));
   const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" });
 
+  // svelte-ignore state_referenced_locally
+  const autosave = createAutosave({
+    initial: note.body,
+    save: (body) => putNoteBody(untrack(() => note.id), body),
+  });
+  let editing = $state(false);
+  // svelte-ignore state_referenced_locally
+  let text = $state(note.body);
+  let field = $state<HTMLTextAreaElement>();
+  let reader = $state<HTMLButtonElement>();
+  let editor = $state<HTMLElement>();
+
+  const statusLabels = {
+    idle: "",
+    saving: "Saving…",
+    saved: "Saved",
+    error: "Not saved",
+    empty: "A note can't be empty",
+  } as const;
+
+  async function startEditing() {
+    if (editing) return;
+    editing = true;
+    await tick();
+    field?.focus();
+    field?.setSelectionRange(text.length, text.length);
+  }
+
+  async function finishEditing() {
+    if (!editing) return;
+    const result = await autosave.flush();
+    if (result === "error") {
+      toasts.error("Could not save the note. Your edit is still here, so try again.");
+      field?.focus();
+      return;
+    }
+    if (result === "empty") text = autosave.revert();
+    else text = text.trim();
+    editing = false;
+    await tick();
+    reader?.focus();
+    if (result === "saved" && text !== note.body) await invalidateAll();
+  }
+
+  function edit(event: Event & { currentTarget: HTMLTextAreaElement }) {
+    text = event.currentTarget.value;
+    autosave.change(text);
+  }
+
+  function outsideEditor(event: PointerEvent) {
+    if (editing && editor && !editor.contains(event.target as Node)) void finishEditing();
+  }
+
+  function leaving(event: BeforeUnloadEvent) {
+    if (autosave.dirty) event.preventDefault();
+  }
+
+  function hidden() {
+    if (document.visibilityState === "hidden" && autosave.dirty) void autosave.flush();
+  }
+
+  onDestroy(() => {
+    if (autosave.dirty) void autosave.flush();
+  });
+
   async function moveToTrash() {
+    if (editing && (await autosave.flush()) === "error") {
+      toasts.error("Could not save the note, so it was not moved to the trash.");
+      return;
+    }
     if (await setTrashed(note.id, true)) await goto(boardHref);
   }
 
   useActions(() => [
+    {
+      id: "note.edit",
+      label: "Edit note",
+      keys: ["Enter"],
+      run: () => void startEditing(),
+      enabled: () => !editing,
+    },
+    {
+      id: "note.finish-edit",
+      label: "Finish editing",
+      keys: ["Escape"],
+      run: () => void finishEditing(),
+      enabled: () => editing,
+      allowInInputs: true,
+      layer: "form",
+    },
     {
       id: "note.trash",
       label: "Move note to trash",
@@ -26,11 +115,14 @@
       label: "Back to the board",
       keys: ["Escape"],
       run: () => void goto(boardHref),
+      enabled: () => !editing,
     },
   ]);
 </script>
 
 <svelte:head><title>{note.name}</title></svelte:head>
+<svelte:window onpointerdown={outsideEditor} onbeforeunload={leaving} />
+<svelte:document onvisibilitychange={hidden} />
 
 <section class="panel">
   <header>
@@ -40,11 +132,40 @@
       <button type="button" onclick={moveToTrash}>Move to trash</button>
     </nav>
   </header>
-  <article>
-    <time datetime={new Date(note.createdAt).toISOString()}>
-      {dateFormat.format(new Date(note.createdAt))}
-    </time>
-    <p class="text">{note.body}</p>
+  <article bind:this={editor}>
+    <div class="meta">
+      <time datetime={new Date(note.createdAt).toISOString()}>
+        {dateFormat.format(new Date(note.createdAt))}
+      </time>
+      {#if editing}
+        <span class="status" role="status" data-state={autosave.status}>
+          {statusLabels[autosave.status]}
+          {#if autosave.status === "error"}
+            <button type="button" class="link" onclick={() => void autosave.flush()}>Retry</button>
+          {/if}
+        </span>
+      {/if}
+    </div>
+    {#if editing}
+      <textarea
+          bind:this={field}
+          value={text}
+          oninput={edit}
+          aria-label="Note text"
+          maxlength={NOTE_MAX_LENGTH}
+          rows="12"
+        ></textarea>
+    {:else}
+      <button
+        bind:this={reader}
+        type="button"
+        class="text"
+        aria-label="Edit note"
+        onclick={startEditing}
+      >
+        {text}
+      </button>
+    {/if}
   </article>
 </section>
 
@@ -101,16 +222,74 @@
 
   time {
     color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    text-transform: uppercase;
+  }
+
+  .meta {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+    min-height: 1.5em;
+  }
+
+  .status {
+    color: var(--color-text-muted);
     font-size: 10px;
     text-transform: uppercase;
   }
 
-  .text {
+  .status[data-state="error"],
+  .status[data-state="empty"] {
+    color: var(--color-error);
+  }
+
+  .status .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    font-weight: normal;
+    text-transform: inherit;
+    text-decoration: underline;
+  }
+
+  .text,
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
     margin: var(--space-2) 0 0;
     font-size: var(--font-size-large);
     line-height: 1.5;
+  }
+
+  .text {
+    display: block;
+    min-height: 6em;
+    padding: var(--space-1);
+    border: 1px solid transparent;
+    background: none;
+    color: inherit;
+    font-weight: normal;
+    text-align: left;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+    cursor: text;
+    transition: border-color var(--duration-fast) var(--ease);
+  }
+
+  .text:hover {
+    border-color: var(--color-border);
+    filter: none;
+  }
+
+  textarea {
+    display: block;
+    padding: var(--space-1);
+    resize: vertical;
+    min-height: 6em;
   }
 
   @media (max-width: 640px) {

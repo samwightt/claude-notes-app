@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { MediaQuery } from "svelte/reactivity";
+  import type { Snippet } from "svelte";
   import { invalidateAll } from "$app/navigation";
   import UploadToast from "./UploadToast.svelte";
   import { createDragTracker } from "./drag-tracker.js";
@@ -17,10 +17,13 @@
     onSettled: () => void invalidateAll(),
   });
 
-  const touch = new MediaQuery("(pointer: coarse)");
-
-  type Props = { dragging?: boolean; overlay?: boolean; toolbar?: boolean };
-  let { dragging = $bindable(false), overlay = true, toolbar = true }: Props = $props();
+  type Props = {
+    dragging?: boolean;
+    overlay?: boolean;
+    toolbar?: boolean;
+    children?: Snippet;
+  };
+  let { dragging = $bindable(false), overlay = true, toolbar = true, children }: Props = $props();
 
   let input = $state<HTMLInputElement>();
   const drag = createDragTracker((active) => (dragging = active));
@@ -99,9 +102,8 @@
 {#if toolbar}
 <div class="toolbar">
   <button type="button" onclick={choose}>Upload images</button>
-  {#if !touch.current}
-    <span class="hint">or paste, or drop files anywhere on the page</span>
-  {/if}
+  {@render children?.()}
+  <span class="hint">or paste, or drop files anywhere on the page</span>
 </div>
 {/if}
 
@@ -122,11 +124,18 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    flex-wrap: wrap;
     margin-bottom: var(--space-2);
   }
 
   .hint {
     color: var(--color-text-muted);
+  }
+
+  @media (pointer: coarse) {
+    .hint {
+      display: none;
+    }
   }
 
   .drop {

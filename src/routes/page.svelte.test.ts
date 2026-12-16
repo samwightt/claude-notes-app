@@ -3,9 +3,20 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import Page from "./+page.svelte";
 
-vi.mock("$app/navigation", () => ({ invalidateAll: vi.fn<() => Promise<void>>() }));
+vi.mock("$app/navigation", () => ({
+  invalidateAll: vi.fn<() => Promise<void>>(),
+  beforeNavigate: vi.fn<() => void>(),
+  afterNavigate: vi.fn<() => void>(),
+  goto: vi.fn<() => Promise<void>>(),
+}));
 
-const empty = { items: [], counts: { images: 0, notes: 0 }, total: 0, page: 1, pages: 1 };
+const empty = {
+  items: [],
+  counts: { images: 0, notes: 0, links: 0 },
+  total: 0,
+  page: 1,
+  pages: 1,
+};
 
 describe("library page", () => {
   it("shows the empty state with a single upload button", async () => {
@@ -50,5 +61,34 @@ describe("library page", () => {
     );
     await vi.waitFor(() => expect(container.querySelector(".zone.dragging")).not.toBeNull());
     await expect.element(page.getByText("Drop images to upload")).not.toBeInTheDocument();
+  });
+
+  it("offers Add link in the empty state, once", async () => {
+    render(Page, { data: empty } as never);
+    expect(page.getByRole("button", { name: "Add link" }).elements()).toHaveLength(1);
+  });
+
+  it("shows saved links in the grid instead of the empty state and keeps Add link in the toolbar", async () => {
+    const link = {
+      id: "1",
+      kind: "link",
+      url: "https://a.example/",
+      host: "a.example",
+      title: null,
+      siteName: null,
+      status: "pending",
+      hasImage: false,
+      hasFavicon: false,
+    };
+    render(Page, {
+      data: { ...empty, items: [link], total: 1, counts: { images: 0, notes: 0, links: 1 } },
+    } as never);
+    await expect
+      .element(page.getByRole("link", { name: "a.example, preview pending" }))
+      .toBeVisible();
+    await expect.element(page.getByText("1 link")).toBeVisible();
+    await expect.element(page.getByText("Nothing saved yet.")).not.toBeInTheDocument();
+    expect(page.getByRole("button", { name: "Add link" }).elements()).toHaveLength(1);
+    expect(page.getByRole("button", { name: "Upload images" }).elements()).toHaveLength(1);
   });
 });
