@@ -1,13 +1,6 @@
-import type { Layer } from "./registry.js";
+import { arrowAndVim, type Layer } from "./keys.js";
 
 export type CatalogAction = { id: string; label: string; keys: string[]; layer?: Layer };
-
-const arrowAndVim = {
-  left: ["ArrowLeft", "h"],
-  right: ["ArrowRight", "l"],
-  up: ["ArrowUp", "k"],
-  down: ["ArrowDown", "j"],
-};
 
 export const actionCatalog: CatalogAction[] = [
   { id: "note.edit", label: "Edit note", keys: ["Enter"] },
