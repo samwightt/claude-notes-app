@@ -68,7 +68,9 @@ describe("root layout", () => {
     const children = createRawSnippet(() => ({
       render: () => "<section data-centered>login</section>",
     }));
-    render(Layout, { props: { children, data: { signedIn: false, theme: "device" as const } } });
+    render(Layout, {
+      props: { children, data: { signedIn: false, account: null, theme: "device" as const } },
+    });
     const main = document.querySelector("main")!;
     expect(getComputedStyle(main).maxWidth).toBe("1800px");
     expect(getComputedStyle(main).marginLeft).not.toBe("0px");
