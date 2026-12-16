@@ -64,6 +64,16 @@ describe("JobStatus", () => {
     expect(row.element().textContent).toMatch(/^Thumbnails2134$/);
   });
 
+  it("says the worker has not started instead of showing the counts table", async () => {
+    render(JobStatus, { counts, runs, failures: [], workerStarted: false });
+    await expect
+      .element(
+        page.getByText("The background worker has not started yet, so job counts are unavailable."),
+      )
+      .toBeVisible();
+    await expect.element(page.getByRole("row", { name: /Thumbnails/ })).not.toBeInTheDocument();
+  });
+
   it("shows each sweep's last run and outcome", async () => {
     render(JobStatus, { counts, runs, failures: [] });
     await expect.element(page.getByText("1 re-enqueued of 4 checked")).toBeVisible();

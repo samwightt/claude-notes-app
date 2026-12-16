@@ -3,7 +3,12 @@
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import Thumbnail from "#lib/grid/Thumbnail.svelte";
 
-  let { ids, currentId }: { ids: string[]; currentId: string } = $props();
+  let {
+    ids,
+    currentId,
+    hrefFor = (id) => `/items/${id}`,
+  }: { ids: string[]; currentId: string; hrefFor?: (id: string, index: number) => string } =
+    $props();
 
   let strip = $state<HTMLElement>();
   let focused = $state<{ currentId: string; id: string }>();
@@ -54,7 +59,7 @@
   <nav class="strip" aria-label="Neighbouring images" bind:this={strip}>
     {#each ids as id, i (id)}
       <a
-        href={`/items/${id}`}
+        href={hrefFor(id, i)}
         data-id={id}
         aria-current={id === currentId ? "true" : undefined}
         aria-label={id === currentId ? `Image ${i + 1} (current)` : `Open image ${i + 1}`}

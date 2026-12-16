@@ -39,7 +39,7 @@
 
 <section class="panel">
   <h2>Invite a user</h2>
-  <div class="body">
+  <div class="panel-body">
     <p>An invite link lets one person create an account. It works once and expires in 7 days.</p>
     <form method="POST" action="?/create" use:enhance>
       <button>Create invite link</button>
@@ -54,7 +54,7 @@
 <section class="panel list">
   <h2>Invites</h2>
   {#if data.invites.length === 0}
-    <p class="body">No invites yet.</p>
+    <p class="panel-body">No invites yet.</p>
   {:else}
     <table>
       <thead>
@@ -199,7 +199,4 @@
     font-size: var(--font-size);
   }
 
-  .body {
-    padding: var(--space-3);
-  }
 </style>

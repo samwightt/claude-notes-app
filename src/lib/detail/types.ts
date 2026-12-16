@@ -33,3 +33,11 @@ export type DetailData = TagData & {
   strip: string[];
   boardPage: number;
 };
+
+export type GroupDetailData = {
+  kind: "group";
+  group: { id: string; title: string | null; description: string | null };
+  memberIds: string[];
+  position: number;
+  item: DetailItem | null;
+};

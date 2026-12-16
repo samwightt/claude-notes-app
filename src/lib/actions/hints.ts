@@ -1,17 +1,5 @@
+import { keyName } from "./key-names.js";
 import type { Registry } from "./registry.js";
-
-const keyNames: Record<string, string> = {
-  ArrowLeft: "←",
-  ArrowRight: "→",
-  ArrowUp: "↑",
-  ArrowDown: "↓",
-  Escape: "Esc",
-  " ": "Space",
-};
-
-export function keyName(key: string) {
-  return keyNames[key] ?? key;
-}
 
 export function hintFor(registry: Registry, id: string) {
   const action = registry.find(id);

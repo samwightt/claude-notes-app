@@ -277,3 +277,24 @@ describe("/items/[id] tag actions", () => {
     expect((await run("alice", member)).item.groupId).toBe(setId);
   });
 });
+
+describe("/items/[id] load for a group", () => {
+  it("opens the group at the position in the URL and hides it from other users", async () => {
+    const { createGroup, addMember } = await import("../../../lib/server/groups");
+    const group = await createGroup(db as never, "alice", { title: "Trip" });
+    await addMember(db as never, "alice", group.id, ids[0]);
+    await addMember(db as never, "alice", group.id, ids[1]);
+    const open = (userId: string, n?: string) =>
+      load({
+        locals: { user: { id: userId } },
+        params: { id: group.id },
+        url: new URL(`http://x/items/${group.id}${n ? `?n=${n}` : ""}`),
+      } as never) as Promise<{ kind: string; position: number; item: { id: string } }>;
+    expect(await open("alice", "2")).toMatchObject({
+      kind: "group",
+      position: 2,
+      item: { id: ids[1] },
+    });
+    await expect(open("bob")).rejects.toMatchObject({ status: 404 });
+  });
+});
