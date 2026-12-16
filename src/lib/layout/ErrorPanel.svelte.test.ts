@@ -23,6 +23,7 @@ describe("ErrorPanel", () => {
   it("offers Try again for server errors", async () => {
     const onretry = vi.fn<() => void>();
     render(ErrorPanel, { status: 500, detail: "Internal Error", onretry });
+    await expect.element(page.getByText("Internal Error")).not.toBeInTheDocument();
     await expect
       .element(page.getByRole("heading", { name: "500 Something went wrong" }))
       .toBeVisible();
