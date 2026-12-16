@@ -1,6 +1,13 @@
 import { actionCatalog, type CatalogAction } from "./catalog.js";
 
-import { arrowAndVim, keyPairs, layers, normalizeKey, shiftArrowAndVim, type Layer } from "./keys.js";
+import {
+  arrowAndVim,
+  keyPairs,
+  layers,
+  normalizeKey,
+  shiftArrowAndVim,
+  type Layer,
+} from "./keys.js";
 
 export { arrowAndVim, layers, normalizeKey, shiftArrowAndVim, type Layer };
 

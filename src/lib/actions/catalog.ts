@@ -31,7 +31,11 @@ export const actionCatalog: CatalogAction[] = [
     label: "Select the next image while editing the group",
     keys: arrowAndVim.down,
   },
-  { id: "group.move-earlier", label: "Move the selected image earlier", keys: shiftArrowAndVim.left },
+  {
+    id: "group.move-earlier",
+    label: "Move the selected image earlier",
+    keys: shiftArrowAndVim.left,
+  },
   { id: "group.move-later", label: "Move the selected image later", keys: shiftArrowAndVim.right },
   { id: "group.remove", label: "Remove the selected image from the group", keys: ["x"] },
   { id: "group.ungroup", label: "Ungroup (dissolve the group)", keys: ["U"] },
