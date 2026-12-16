@@ -26,6 +26,7 @@ Follows Svelte's recommendations (`sv add vitest`): Vitest for unit and componen
 - Components: `*.svelte.test.ts`, rendered in real headless Chromium with `vitest-browser-svelte` (the `client` project, Vitest browser mode, no jsdom). Query with `page.getByRole(...)` and assert with `await expect.element(...)`. Example: `src/lib/actions/ShortcutHelp.svelte.test.ts`. Don't put server code in these files; they run in the browser. If the logic matters more than the markup, extract it and test it as plain code instead.
 - Database: use `createTestDb()` (PGlite) in `*.test.ts`. Never mock the database.
 - e2e: Playwright in `e2e/`, only for flows that need the whole app (passkeys, navigation). They are expensive, so prefer a unit or component test.
+- Tests cover the behavior of code. Don't write tests that assert the contents of config files such as compose, CI workflows or `mise.toml`. "All new code needs unit tests" means application code.
 - Use `describe` and `it`, never `test` (enforced by lint, except in `e2e/`). Every test must contain an assertion (`requireAssertions` is on).
 - `pnpm test` runs both projects. Locally Chromium comes from Playwright (`pnpm exec playwright install chromium`, or set `PW_CHROMIUM` to an existing binary).
 
