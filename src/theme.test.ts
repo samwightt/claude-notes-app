@@ -96,4 +96,12 @@ describe("theme resolution", () => {
     expect(stops(light["--gradient-bar"])).toEqual(["#f6f7f8", "#d9dce0"]);
     expect(stops(dark["--gradient-bar"])).toEqual(["#4d5157", "#3a3d42"]);
   });
+
+  it("gives every themed color different light and dark values, except the fixed ones", () => {
+    const fixed = new Set(["--color-accent-contrast", "--gradient-button"]);
+    const same = Object.keys(declarations).filter(
+      (n) => /^--(color|gradient|shadow)-/.test(n) && !fixed.has(n) && light[n] === dark[n],
+    );
+    expect(same).toEqual([]);
+  });
 });

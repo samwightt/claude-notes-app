@@ -1,4 +1,3 @@
-/* Each themed token is written once as light-dark(light, dark). */
 :root {
   color-scheme: light dark;
 }
