@@ -237,3 +237,14 @@ describe("afterRegistration", () => {
     expect(await userCount(adapter)).toBe(1);
   });
 });
+
+describe("afterRegistration for existing users", () => {
+  it("lets a signed-in user add a passkey without creating a session", async () => {
+    const { adapter } = await setup();
+    const alice = await register(adapter, "Alice");
+    await expect(
+      afterRegistration({ context: { adapter }, body: {} }, alice, undefined),
+    ).resolves.toBeUndefined();
+    expect(await userCount(adapter)).toBe(1);
+  });
+});
