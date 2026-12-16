@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { stubConfigEnv } from "./lib/server/test-env";
+
 const run = vi.fn<(...args: unknown[]) => Promise<{ promise: Promise<void> }>>();
 const enqueueMissingHashes = vi.fn<(...args: unknown[]) => Promise<number>>();
 const enqueueHash = vi.fn<(id: string) => Promise<void>>();
@@ -9,7 +11,11 @@ const taskList = { "generate-thumbnail": () => {} };
 vi.mock("graphile-worker", () => ({ run }));
 vi.mock("./lib/server/db", () => ({ db }));
 vi.mock("./lib/server/jobs/tasks", () => ({ taskList }));
-vi.mock("./lib/server/jobs/queue", () => ({ enqueueHash, SWEEP_TASK: "sweep-thumbnails" }));
+vi.mock("./lib/server/jobs/queue", () => ({
+  enqueueHash,
+  SWEEP_TASK: "sweep-thumbnails",
+  PURGE_INVITES_TASK: "purge-invites",
+}));
 vi.mock("./lib/server/jobs/hash-image", () => ({ enqueueMissingHashes }));
 
 describe("worker", () => {
@@ -17,13 +23,13 @@ describe("worker", () => {
     run.mockResolvedValue({ promise: Promise.resolve() });
     enqueueMissingHashes.mockResolvedValue(3);
     vi.spyOn(console, "log").mockImplementation(() => {});
-    vi.stubEnv("DATABASE_URL", "postgres://example/db");
+    stubConfigEnv();
     await import("./worker");
     expect(run).toHaveBeenCalledWith({
       connectionString: "postgres://example/db",
       concurrency: 2,
       taskList,
-      crontab: "*/15 * * * * sweep-thumbnails",
+      crontab: "*/15 * * * * sweep-thumbnails\n17 3 * * * purge-invites",
     });
     expect(enqueueMissingHashes).toHaveBeenCalledWith(db, enqueueHash);
   });

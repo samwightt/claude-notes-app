@@ -23,7 +23,13 @@ const dark = vars(blockBody(":root {"));
 const light = vars(blockBody(':root[data-theme="light"]'));
 const auto = vars(blockBody(":root:not([data-theme"));
 
-const layout = new Set(["--touch-target", "--font-sans", "--font-size", "--font-size-large", "--radius"]);
+const layout = new Set([
+  "--touch-target",
+  "--font-sans",
+  "--font-size",
+  "--font-size-large",
+  "--radius",
+]);
 const isLayout = (name: string) => layout.has(name) || name.startsWith("--space-");
 const themed = (v: Record<string, string>) =>
   Object.keys(v)

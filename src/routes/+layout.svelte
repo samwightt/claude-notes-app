@@ -4,7 +4,10 @@
   import { handleKeydown, registry } from "#lib/actions/registry.js";
   import Toaster from "#lib/toast/Toaster.svelte";
   import AppHeader from "#lib/layout/AppHeader.svelte";
+  import { syncTheme } from "../lib/theme";
   let { children, data } = $props();
+
+  $effect(() => syncTheme(document, data.theme));
 </script>
 
 <svelte:window onkeydown={(event) => handleKeydown(registry, event)} />

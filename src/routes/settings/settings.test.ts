@@ -2,11 +2,15 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 const listPasskeys = vi.hoisted(() => vi.fn<(arg: unknown) => Promise<unknown[]>>());
 vi.mock("../../lib/server/auth", () => ({ auth: { api: { listPasskeys } } }));
+vi.mock("../../lib/server/db", () => ({ db: {} }));
 
 const { load } = await import("./+page.server");
 
 const run = (user: unknown) =>
-  load({ locals: { user }, request: new Request("http://x/settings") } as never) as Promise<{
+  load({
+    locals: { user, theme: "device" },
+    request: new Request("http://x/settings"),
+  } as never) as Promise<{
     passkeys: unknown[];
   }>;
 

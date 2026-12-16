@@ -1,16 +1,18 @@
 import { randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { getConfig } from "./config";
 import { library } from "./library";
+import { items } from "./db/schema";
+import { appendToGroup, GroupError } from "./groups";
 import { extractImageMetadata } from "./images/exif";
 import { sha256Hex } from "./images/hash";
 import type { Database } from "./db/types";
 import { findExactDuplicates } from "./images/duplicates";
 import type { ObjectStorage } from "./storage";
 
-export const DEFAULT_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
-
 export function maxUploadBytes() {
-  const configured = Number(process.env.UPLOAD_MAX_BYTES);
-  return Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_MAX_UPLOAD_BYTES;
+  return getConfig().uploadMaxBytes;
 }
 
 export class UploadError extends Error {
@@ -116,6 +118,44 @@ export async function saveImageUpload({
     return { id: row.id, exactDuplicates };
   } catch (error) {
     await storage.delete(storageKey).catch(() => {});
+    throw error;
+  }
+}
+
+export interface UploadIntoGroupInput extends Omit<SaveImageInput, "db"> {
+  db: PgAsyncDatabase<PgQueryResultHKT, any>;
+  targetId: string;
+  afterItemId?: string | null;
+}
+
+export async function saveImageUploadIntoGroup({
+  targetId,
+  afterItemId,
+  ...input
+}: UploadIntoGroupInput) {
+  const { userId } = input;
+  let id: string | undefined;
+  try {
+    return await input.db.transaction(async (tx) => {
+      let position: number | undefined;
+      if (afterItemId) {
+        const [after] = await tx
+          .select()
+          .from(items)
+          .where(and(eq(items.userId, userId), eq(items.id, afterItemId)));
+        const inTarget =
+          after?.groupId === targetId ||
+          (after?.id === targetId && after.kind === "image" && !after.groupId);
+        if (!after || !inTarget) throw new GroupError("afterItemId is not in the target group");
+        position = after.groupId ? (after.position ?? 0) + 1 : 1;
+      }
+      const saved = await saveImageUpload({ ...input, db: tx as never });
+      id = saved.id;
+      const groupId = await appendToGroup(tx, userId, targetId, id, position);
+      return { ...saved, groupId };
+    });
+  } catch (error) {
+    if (id) await input.storage.delete(`originals/${id}`).catch(() => {});
     throw error;
   }
 }

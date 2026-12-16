@@ -1,12 +1,15 @@
 <script lang="ts">
+  import type { SuperValidated } from "sveltekit-superforms";
+  import type { Theme } from "../../lib/theme";
   import { invalidateAll } from "$app/navigation";
   import { authClient } from "#lib/auth-client.js";
   import { requireData, type PasskeyClient, type PasskeyRow } from "#lib/passkeys.js";
   import PasskeySettings from "./PasskeySettings.svelte";
   import SettingsSection from "./SettingsSection.svelte";
+  import ThemeSetting from "./ThemeSetting.svelte";
 
   type Props = {
-    data: { passkeys: PasskeyRow[] };
+    data: { passkeys: PasskeyRow[]; themeForm: SuperValidated<{ theme: Theme }> };
     client?: PasskeyClient;
   };
 
@@ -38,7 +41,9 @@
 </nav>
 
 <div class="sections">
-  <SettingsSection id="appearance" title="Appearance" />
+  <SettingsSection id="appearance" title="Appearance">
+    <ThemeSetting data={data.themeForm} />
+  </SettingsSection>
   <SettingsSection id="passkeys" title="Passkeys">
     <PasskeySettings passkeys={data.passkeys} {client} refresh={() => invalidateAll()} />
   </SettingsSection>

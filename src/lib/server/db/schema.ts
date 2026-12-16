@@ -83,7 +83,6 @@ export const itemLinks = pgTable(
   ],
 );
 
-
 export const invite = pgTable("invite", {
   id: uuid().primaryKey().defaultRandom(),
   tokenHash: text().notNull().unique(),
@@ -95,4 +94,23 @@ export const invite = pgTable("invite", {
   usedAt: timestamp({ withTimezone: true }),
   usedBy: text().references(() => user.id, { onDelete: "set null" }),
 });
+
+export const userSettings = pgTable("user_settings", {
+  userId: text()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  theme: text({ enum: ["device", "light", "dark"] })
+    .notNull()
+    .default("device"),
+});
+
+export const appSetup = pgTable(
+  "app_setup",
+  {
+    id: integer().primaryKey().default(1),
+    firstUserId: text().references(() => user.id, { onDelete: "set null" }),
+    claimedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check("app_setup_singleton", sql`${table.id} = 1`)],
+);
 export * from "./auth-schema";

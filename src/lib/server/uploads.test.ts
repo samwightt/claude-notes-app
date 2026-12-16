@@ -1,16 +1,25 @@
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "./db/schema";
 import { createTestDb, createTestUser } from "./db/test-helpers";
+import { resetConfig } from "./config";
 import { createMemoryStorage } from "./storage/test-helpers";
-import { saveImageUpload, sniffImageType, UploadError } from "./uploads";
+import { addMember, createGroup, getGroup } from "./groups";
+import { stubConfigEnv } from "./test-env";
+import { saveImageUpload, saveImageUploadIntoGroup, sniffImageType, UploadError } from "./uploads";
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0];
 const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0];
 
 const file = (bytes: number[] | string, name: string, type = "") =>
   new File([typeof bytes === "string" ? bytes : new Uint8Array(bytes)], name, { type });
+
+beforeEach(() => stubConfigEnv());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  resetConfig();
+});
 
 async function setup() {
   const db = await createTestDb();
@@ -277,5 +286,118 @@ describe("saveImageUpload with HEIC", () => {
     expect(item.cameraMake).toBe("TestCam");
     const stored = await storage.get(item.storageKey!);
     expect(new Uint8Array(await new Response(stored!.body).arrayBuffer())).toEqual(bytes);
+  });
+});
+
+describe("saveImageUploadIntoGroup", () => {
+  const upload = (
+    db: Awaited<ReturnType<typeof createTestDb>>,
+    storage: never,
+    targetId: string,
+    afterItemId?: string,
+  ) =>
+    saveImageUploadIntoGroup({
+      db,
+      userId: "u1",
+      storage,
+      file: file(PNG, "new.png"),
+      targetId,
+      afterItemId,
+    });
+
+  it("stores the file and appends it to an existing group", async () => {
+    const { db, storage } = await setup();
+    const group = await createGroup(db, "u1");
+    const first = (await saveImageUpload({ db, userId: "u1", storage, file: file(PNG, "a.png") }))
+      .id;
+    await addMember(db, "u1", group.id, first);
+    const result = await upload(db, storage as never, group.id);
+    expect(result.groupId).toBe(group.id);
+    expect((await getGroup(db, "u1", group.id))!.members.map((m) => m.id)).toEqual([
+      first,
+      result.id,
+    ]);
+    expect(storage.keys()).toHaveLength(2);
+  });
+
+  it("converts a single image target into a set", async () => {
+    const { db, storage } = await setup();
+    const first = (await saveImageUpload({ db, userId: "u1", storage, file: file(PNG, "a.png") }))
+      .id;
+    const result = await upload(db, storage as never, first);
+    const members = (await getGroup(db, "u1", result.groupId))!.members;
+    expect(members.map((m) => m.id)).toEqual([first, result.id]);
+  });
+
+  it("inserts after a given member", async () => {
+    const { db, storage } = await setup();
+    const group = await createGroup(db, "u1");
+    const ids = [];
+    for (const n of ["a", "b"]) {
+      const id = (await saveImageUpload({ db, userId: "u1", storage, file: file(PNG, `${n}.png`) }))
+        .id;
+      await addMember(db, "u1", group.id, id);
+      ids.push(id);
+    }
+    const result = await upload(db, storage as never, group.id, ids[0]);
+    expect((await getGroup(db, "u1", group.id))!.members.map((m) => m.id)).toEqual([
+      ids[0],
+      result.id,
+      ids[1],
+    ]);
+  });
+
+  it("rejects an afterItemId outside the target without storing anything", async () => {
+    const { db, storage } = await setup();
+    const group = await createGroup(db, "u1");
+    const stray = (await saveImageUpload({ db, userId: "u1", storage, file: file(PNG, "s.png") }))
+      .id;
+    await expect(upload(db, storage as never, group.id, stray)).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(storage.keys()).toHaveLength(1);
+    expect(await db.select().from(items)).toHaveLength(2);
+  });
+
+  it("rejects an afterItemId that is the set itself", async () => {
+    const { db, storage } = await setup();
+    const group = await createGroup(db, "u1");
+    await expect(upload(db, storage as never, group.id, group.id)).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(storage.keys()).toEqual([]);
+  });
+
+  it("leaves group and storage unchanged when the target is missing", async () => {
+    const { db, storage } = await setup();
+    await expect(upload(db, storage as never, crypto.randomUUID())).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(await db.select().from(items)).toHaveLength(0);
+    expect(storage.keys()).toEqual([]);
+  });
+
+  it("does not store non-images", async () => {
+    const { db, storage } = await setup();
+    const group = await createGroup(db, "u1");
+    await expect(
+      saveImageUploadIntoGroup({
+        db,
+        userId: "u1",
+        storage,
+        file: file("hi", "a.txt"),
+        targetId: group.id,
+      }),
+    ).rejects.toBeInstanceOf(UploadError);
+    expect(storage.keys()).toEqual([]);
+  });
+
+  it("cannot target another user's group and stores nothing", async () => {
+    const { db, storage } = await setup();
+    await createTestUser(db, "u2");
+    const theirs = await createGroup(db, "u2");
+    await expect(upload(db, storage as never, theirs.id)).rejects.toMatchObject({ status: 404 });
+    expect(storage.keys()).toEqual([]);
+    expect((await getGroup(db, "u2", theirs.id))!.members).toEqual([]);
   });
 });
