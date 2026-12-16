@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { motionFly } from "#lib/motion.js";
   import { toasts as shared, type Toasts } from "./toasts.svelte.js";
 
   let { toasts = shared }: { toasts?: Toasts } = $props();
@@ -6,7 +7,7 @@
 
 <div class="toaster" aria-live="polite">
   {#each toasts.items as toast (toast.id)}
-    <div class="toast" data-kind={toast.kind} role={toast.kind === "error" ? "alert" : "status"}>
+    <div class="toast" transition:motionFly data-kind={toast.kind} role={toast.kind === "error" ? "alert" : "status"}>
       <span>{toast.message}</span>
       <button type="button" class="plain" onclick={() => toasts.dismiss(toast.id)}>Dismiss</button>
     </div>

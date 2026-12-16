@@ -29,6 +29,17 @@
   --space-3: 12px;
   --space-4: 16px;
   --touch-target: 44px;
+
+  --duration-fast: 100ms;
+  --duration-base: 160ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
 }
 
 :root[data-theme="light"] {
@@ -94,6 +105,7 @@ input {
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-inset);
+  transition: border-color var(--duration-fast) var(--ease);
 }
 
 button {
@@ -104,4 +116,5 @@ button {
   font: inherit;
   font-weight: bold;
   cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease);
 }

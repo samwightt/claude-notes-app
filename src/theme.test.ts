@@ -30,7 +30,11 @@ const layout = new Set([
   "--font-size-large",
   "--radius",
 ]);
-const isLayout = (name: string) => layout.has(name) || name.startsWith("--space-");
+const isLayout = (name: string) =>
+  layout.has(name) ||
+  name.startsWith("--space-") ||
+  name.startsWith("--duration-") ||
+  name === "--ease";
 const themed = (v: Record<string, string>) =>
   Object.keys(v)
     .filter((n) => !isLayout(n))

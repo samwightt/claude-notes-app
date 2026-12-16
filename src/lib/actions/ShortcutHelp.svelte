@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { motionFade, motionFly } from "#lib/motion.js";
   import { registry, type Action } from "./registry.js";
 
   let open = $state(false);
@@ -61,11 +62,13 @@
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div
     class="backdrop"
+    transition:motionFade
     role="presentation"
     onclick={(event) => event.target === event.currentTarget && (open = false)}
   >
     <div
       class="dialog"
+      in:motionFly
       role="dialog"
       aria-modal="true"
       aria-label="Keyboard shortcuts"

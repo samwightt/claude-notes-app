@@ -41,6 +41,13 @@
 
   img {
     object-fit: cover;
+    animation: fade-in var(--duration-base) var(--ease);
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
   }
 
   .placeholder {

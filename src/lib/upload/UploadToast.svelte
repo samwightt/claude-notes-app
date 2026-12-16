@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { motionFly } from "#lib/motion.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import type { UploadEntry } from "./upload-queue.svelte.js";
 
@@ -49,7 +50,7 @@
 </script>
 
 {#if entries.length > 0}
-  <section class="toast" aria-label="Uploads">
+  <section class="toast" transition:motionFly aria-label="Uploads">
     <header>
       <span role="status">{title}</span>
       {#if finished.length > 0}
