@@ -41,6 +41,10 @@ test("browses 61 images across two pages", async ({ page }) => {
   await page.keyboard.press("End");
   await page.keyboard.press("l");
   await expect(page).toHaveURL(/\/\?page=2$/);
+  await expect(grid.getByRole("link", { name: "img-61.png" })).toBeFocused();
+  await page.keyboard.press("h");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(grid.getByRole("link", { name: "img-60.png" })).toBeFocused();
 
   await page.goto("/?page=99");
   await expect(page).toHaveURL(/\/\?page=2$/);

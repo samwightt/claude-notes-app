@@ -1,8 +1,9 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { tick, untrack } from "svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
-  import { columnCount, step, type Direction } from "./navigation.js";
+  import { columnCount, landingIndex, step, type Direction, type Landing } from "./navigation.js";
   import { pageHref } from "./pagination.js";
   import Thumbnail from "./Thumbnail.svelte";
 
@@ -31,47 +32,71 @@
     list?.querySelectorAll("a")[index]?.focus();
   }
 
-  function newer() {
-    if (page > 1) void goto(pageHref(page - 1));
+  let landing: Landing | null = null;
+  let turning = false;
+
+  function turn(target: number, arrival: Landing | null) {
+    if (turning) return;
+    turning = true;
+    landing = arrival;
+    void Promise.resolve(goto(pageHref(target))).finally(async () => {
+      turning = false;
+      await tick();
+      landing = null;
+    });
   }
 
-  function older() {
-    if (page < pages) void goto(pageHref(page + 1));
+  function newer(arrival: Landing | null = null) {
+    if (page > 1) turn(page - 1, arrival);
   }
+
+  function older(arrival: Landing | null = null) {
+    if (page < pages) turn(page + 1, arrival);
+  }
+
+  $effect(() => {
+    void page;
+    void images;
+    untrack(() => {
+      if (!landing || !list || images.length === 0) return;
+      select(landingIndex(landing, images.length, columnCount(list)));
+      landing = null;
+    });
+  });
 
   function move(direction: Direction) {
     if (images.length === 0 || !list) return;
     const result = step(currentIndex(), direction, columnCount(list), images.length);
-    if (result.page === "newer") return newer();
-    if (result.page === "older") return older();
+    if (result.page === "newer") return newer(result.landing);
+    if (result.page === "older") return older(result.landing);
     select(result.index);
   }
 
   useActions(() => [
     {
       id: "grid.left",
-      label: "Move left (previous page at the first image)",
+      label: "Move left (newer page at the first image)",
       keys: arrowAndVim.left,
       run: () => move("left"),
       repeat: true,
     },
     {
       id: "grid.right",
-      label: "Move right (next page at the last image)",
+      label: "Move right (older page at the last image)",
       keys: arrowAndVim.right,
       run: () => move("right"),
       repeat: true,
     },
     {
       id: "grid.up",
-      label: "Move up a row",
+      label: "Move up a row (newer page from the top row)",
       keys: arrowAndVim.up,
       run: () => move("up"),
       repeat: true,
     },
     {
       id: "grid.down",
-      label: "Move down a row",
+      label: "Move down a row (older page from the bottom row)",
       keys: arrowAndVim.down,
       run: () => move("down"),
       repeat: true,
@@ -106,14 +131,14 @@
       id: "grid.newer",
       label: "Newer page",
       keys: ["PageUp"],
-      run: newer,
+      run: () => newer(),
       enabled: () => page > 1,
     },
     {
       id: "grid.older",
       label: "Older page",
       keys: ["PageDown"],
-      run: older,
+      run: () => older(),
       enabled: () => page < pages,
     },
   ]);
