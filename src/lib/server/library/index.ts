@@ -227,7 +227,7 @@ export function library(db: Executor, userId: string) {
           .where(
             and(
               eq(items.userId, userId),
-              boardKinds,
+              libraryKind,
               live,
               isNotNull(column),
               ...(field === "taken" ? [eq(items.kind, "image")] : []),
