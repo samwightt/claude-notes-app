@@ -259,7 +259,7 @@
           {/each}
         </ol>
       {:else if data.item}
-        <div class="stage" use:swipe={{ onleft: () => step(1), onright: () => step(-1) }}>
+        <div class="stage" {@attach swipe({ onleft: () => step(1), onright: () => step(-1) })}>
           <img src={`/items/${data.item.id}/display`} alt={imageName} />
         </div>
         <Filmstrip ids={data.memberIds} currentId={data.item.id} hrefFor={(_, i) => hrefAt(i + 1)} />
