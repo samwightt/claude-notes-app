@@ -19,6 +19,7 @@ const run = (userId: string, search = "") =>
     pages: number;
     total: number;
     counts: { images: number; notes: number };
+    query: string;
     items: Array<{
       id: string;
       kind: string;
@@ -94,6 +95,7 @@ describe("/ load", () => {
   it("filters and sorts by date from the URL, keeping the filter on redirects", async () => {
     const data = await run("alice", "?from=2025-01-01&to=2025-01-01&sort=oldest");
     expect(data).toMatchObject({ total: 1, items: [{ name: "hi there" }] });
+    expect(data.query).toBe("from=2025-01-01&to=2025-01-01&sort=oldest");
     await expect(run("alice", "?from=2025-01-01&to=2025-01-01&page=4")).rejects.toMatchObject({
       status: 303,
       location: "/?from=2025-01-01&to=2025-01-01",
