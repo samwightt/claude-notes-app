@@ -24,10 +24,18 @@ describe("GET /items/:id/thumbnail", () => {
     await expect(call({ id: "u" })).rejects.toMatchObject({ status: 404 });
   });
 
+  it("answers a missing thumbnail with a 404 body, so the UI can show a placeholder or the original", async () => {
+    serveItemImage.mockResolvedValue(null);
+    await expect(call({ id: "u" })).rejects.toMatchObject({
+      status: 404,
+      body: { message: "No thumbnail for this item" },
+    });
+  });
+
   it("returns the thumbnail image", async () => {
     const response = new Response("img");
     serveItemImage.mockResolvedValue(response);
     expect(await call({ id: "u" })).toBe(response);
-    expect(serveItemImage).toHaveBeenCalledWith({ db, storage }, "abc", "thumbnail");
+    expect(serveItemImage).toHaveBeenCalledWith({ db, storage }, "u", "abc", "thumbnail");
   });
 });

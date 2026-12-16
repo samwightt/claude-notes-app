@@ -1,12 +1,14 @@
 import { makeWorkerUtils, type WorkerUtils } from "graphile-worker";
 
 export const THUMBNAIL_TASK = "generate-thumbnail";
+export const SWEEP_TASK = "sweep-thumbnails";
 export const THUMBNAIL_MAX_ATTEMPTS = 5;
 export const HASH_TASK = "hash-image";
 export const HASH_MAX_ATTEMPTS = 5;
 
 export interface ThumbnailPayload {
   itemId: string;
+  userId: string;
 }
 
 let utils: Promise<WorkerUtils> | undefined;
@@ -19,8 +21,8 @@ function getWorkerUtils() {
   return utils;
 }
 
-export async function enqueueThumbnail(itemId: string) {
-  const payload: ThumbnailPayload = { itemId };
+export async function enqueueThumbnail(itemId: string, userId: string) {
+  const payload: ThumbnailPayload = { itemId, userId };
   await (
     await getWorkerUtils()
   ).addJob(THUMBNAIL_TASK, payload, {
@@ -29,12 +31,27 @@ export async function enqueueThumbnail(itemId: string) {
   });
 }
 
-export async function enqueueHash(itemId: string) {
-  const payload: ThumbnailPayload = { itemId };
+export async function enqueueHash(itemId: string, userId: string) {
+  const payload: ThumbnailPayload = { itemId, userId };
   await (
     await getWorkerUtils()
   ).addJob(HASH_TASK, payload, {
     jobKey: `${HASH_TASK}:${itemId}`,
     maxAttempts: HASH_MAX_ATTEMPTS,
   });
+}
+
+export async function repairThumbnail(itemId: string, userId: string) {
+  const jobKey = `${THUMBNAIL_TASK}:${itemId}`;
+  const live = await (
+    await getWorkerUtils()
+  ).withPgClient((client) =>
+    client.query(
+      "select 1 from graphile_worker.jobs where key = $1 and (locked_at is not null or attempts < max_attempts)",
+      [jobKey],
+    ),
+  );
+  if (live.rowCount) return false;
+  await enqueueThumbnail(itemId, userId);
+  return true;
 }

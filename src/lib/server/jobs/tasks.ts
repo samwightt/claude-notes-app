@@ -2,21 +2,38 @@ import type { TaskList } from "graphile-worker";
 import * as v from "valibot";
 import { db } from "../db";
 import { getStorage } from "../storage";
-import { generateThumbnail } from "./thumbnail";
+import { generateThumbnail, UnprocessableImageError } from "./thumbnail";
 import { hashImage } from "./hash-image";
-import { HASH_TASK, THUMBNAIL_TASK } from "./queue";
+import { HASH_TASK, repairThumbnail, SWEEP_TASK, THUMBNAIL_TASK } from "./queue";
+import { sweepMissingThumbnails } from "./sweep";
 
-const thumbnailPayload = v.object({ itemId: v.string() });
+const thumbnailPayload = v.object({ itemId: v.string(), userId: v.string() });
 
 export const taskList: TaskList = {
   [THUMBNAIL_TASK]: async (payload) => {
     const parsed = v.safeParse(thumbnailPayload, payload);
-    if (!parsed.success) return;
-    await generateThumbnail(parsed.output.itemId, { db, storage: getStorage() });
+    if (!parsed.success) {
+      console.error(`Dropping ${THUMBNAIL_TASK} job with an invalid payload`, payload);
+      return;
+    }
+    const { itemId, userId } = parsed.output;
+    try {
+      const made = await generateThumbnail(itemId, userId, { db, storage: getStorage() });
+      if (!made)
+        console.error(
+          `Dropping ${THUMBNAIL_TASK} job for ${itemId}: invalid id, unknown item or not an image`,
+        );
+    } catch (error) {
+      if (!(error instanceof UnprocessableImageError)) throw error;
+      console.error(`Giving up on thumbnail for ${itemId}, it will not be retried`, error);
+    }
+  },
+  [SWEEP_TASK]: async () => {
+    await sweepMissingThumbnails({ db, storage: getStorage(), enqueue: repairThumbnail });
   },
   [HASH_TASK]: async (payload) => {
     const parsed = v.safeParse(thumbnailPayload, payload);
     if (!parsed.success) return;
-    await hashImage(parsed.output.itemId, { db, storage: getStorage() });
+    await hashImage(parsed.output.itemId, parsed.output.userId, { db, storage: getStorage() });
   },
 };

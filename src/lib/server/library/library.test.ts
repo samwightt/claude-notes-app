@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vite-plus/test";
+import { createTestDb, createTestUser } from "../db/test-helpers";
+import { items, tags } from "../db/schema";
+import { library } from ".";
+
+async function setup() {
+  const db = await createTestDb();
+  const alice = await createTestUser(db, "alice");
+  const bob = await createTestUser(db, "bob");
+  return { db, alice: library(db, alice), bob: library(db, bob) };
+}
+
+describe("library", () => {
+  it("stamps inserted items and tags with the owner", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "note", body: "hi" });
+    const tag = await alice.tags.insert({ name: "memes" });
+    expect(item.userId).toBe("alice");
+    expect(tag.userId).toBe("alice");
+  });
+
+  it("cannot be used to insert for another user", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "note", userId: "bob" } as never);
+    expect(item.userId).toBe("alice");
+  });
+
+  it("does not let one user find another user's items", async () => {
+    const { alice, bob } = await setup();
+    const item = await alice.items.insert({ kind: "note" });
+    expect(await alice.items.find(item.id)).toMatchObject({ id: item.id });
+    expect(await bob.items.find(item.id)).toBeNull();
+  });
+
+  it("returns null for ids that are not uuids", async () => {
+    const { alice } = await setup();
+    expect(await alice.items.find("nope")).toBeNull();
+  });
+
+  it("lists only the user's own items, newest first", async () => {
+    const { alice, bob } = await setup();
+    const first = await alice.items.insert({ kind: "note", body: "1" });
+    const second = await alice.items.insert({ kind: "note", body: "2" });
+    await bob.items.insert({ kind: "note", body: "other" });
+    const rows = await alice.items.list();
+    expect(rows.map((r) => r.id).sort()).toEqual([first.id, second.id].sort());
+    expect(await bob.items.list()).toHaveLength(1);
+  });
+
+  it("lists only the user's own tags and lets names repeat across users", async () => {
+    const { alice, bob } = await setup();
+    await alice.tags.insert({ name: "b" });
+    await alice.tags.insert({ name: "a" });
+    await bob.tags.insert({ name: "a" });
+    expect((await alice.tags.list()).map((t) => t.name)).toEqual(["a", "b"]);
+    expect(await bob.tags.list()).toHaveLength(1);
+  });
+
+  it("adds the owner condition to custom queries", async () => {
+    const { db, alice, bob } = await setup();
+    await alice.items.insert({ kind: "note" });
+    await bob.items.insert({ kind: "note" });
+    expect(await db.select().from(items).where(alice.items.owned())).toHaveLength(1);
+    expect(await db.select().from(tags).where(alice.tags.owned())).toHaveLength(0);
+  });
+
+  it("refuses an empty user id", async () => {
+    const { db } = await setup();
+    expect(() => library(db, "")).toThrow("user id");
+  });
+});

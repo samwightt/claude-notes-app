@@ -1,13 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const addJob = vi.fn<(...args: unknown[]) => Promise<void>>();
-const makeWorkerUtils = vi.fn<(...args: unknown[]) => Promise<{ addJob: typeof addJob }>>();
+const query = vi.fn<(...args: unknown[]) => Promise<{ rowCount: number }>>();
+const withPgClient = vi.fn<(use: (client: { query: typeof query }) => unknown) => unknown>((use) =>
+  use({ query }),
+);
+const makeWorkerUtils =
+  vi.fn<
+    (...args: unknown[]) => Promise<{ addJob: typeof addJob; withPgClient: typeof withPgClient }>
+  >();
 
 vi.mock("graphile-worker", () => ({ makeWorkerUtils }));
 
 const {
   enqueueHash,
   enqueueThumbnail,
+  repairThumbnail,
   HASH_MAX_ATTEMPTS,
   HASH_TASK,
   THUMBNAIL_MAX_ATTEMPTS,
@@ -17,34 +25,67 @@ const {
 describe("enqueueThumbnail", () => {
   beforeEach(() => {
     addJob.mockReset().mockResolvedValue();
-    makeWorkerUtils.mockReset().mockResolvedValue({ addJob });
+    makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
     vi.stubEnv("DATABASE_URL", "postgres://example/db");
   });
 
   it("adds a keyed, retried job and reuses one utils instance", async () => {
-    await enqueueThumbnail("a");
-    await enqueueThumbnail("b");
+    await enqueueThumbnail("a", "u");
+    await enqueueThumbnail("b", "u");
     expect(makeWorkerUtils).toHaveBeenCalledTimes(1);
     expect(makeWorkerUtils).toHaveBeenCalledWith({ connectionString: "postgres://example/db" });
     expect(addJob).toHaveBeenNthCalledWith(
       1,
       THUMBNAIL_TASK,
-      { itemId: "a" },
+      { itemId: "a", userId: "u" },
       { jobKey: `${THUMBNAIL_TASK}:a`, maxAttempts: THUMBNAIL_MAX_ATTEMPTS },
     );
-    expect(addJob).toHaveBeenNthCalledWith(2, THUMBNAIL_TASK, { itemId: "b" }, expect.anything());
+    expect(addJob).toHaveBeenNthCalledWith(
+      2,
+      THUMBNAIL_TASK,
+      { itemId: "b", userId: "u" },
+      expect.anything(),
+    );
   });
 });
 
 describe("enqueueHash", () => {
   it("adds a keyed, retried hash job", async () => {
     addJob.mockReset().mockResolvedValue();
-    makeWorkerUtils.mockReset().mockResolvedValue({ addJob });
-    await enqueueHash("a");
+    makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
+    await enqueueHash("a", "u");
     expect(addJob).toHaveBeenCalledWith(
       HASH_TASK,
-      { itemId: "a" },
+      { itemId: "a", userId: "u" },
       { jobKey: `${HASH_TASK}:a`, maxAttempts: HASH_MAX_ATTEMPTS },
+    );
+  });
+});
+
+describe("repairThumbnail", () => {
+  beforeEach(() => {
+    addJob.mockReset().mockResolvedValue();
+    query.mockReset();
+    makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
+    vi.stubEnv("DATABASE_URL", "postgres://example/db");
+  });
+
+  it("leaves a job that is running or still has attempts left alone", async () => {
+    query.mockResolvedValue({ rowCount: 1 });
+    expect(await repairThumbnail("a", "u")).toBe(false);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("attempts < max_attempts"), [
+      `${THUMBNAIL_TASK}:a`,
+    ]);
+    expect(addJob).not.toHaveBeenCalled();
+  });
+
+  it("re-enqueues when the job is gone or exhausted", async () => {
+    query.mockResolvedValue({ rowCount: 0 });
+    expect(await repairThumbnail("a", "u")).toBe(true);
+    expect(addJob).toHaveBeenCalledWith(
+      THUMBNAIL_TASK,
+      { itemId: "a", userId: "u" },
+      expect.anything(),
     );
   });
 });
@@ -54,8 +95,8 @@ describe("enqueueThumbnail after a failed connection", () => {
     vi.resetModules();
     const fresh = await import("./queue");
     makeWorkerUtils.mockReset().mockRejectedValueOnce(new Error("down"));
-    makeWorkerUtils.mockResolvedValue({ addJob });
-    await expect(fresh.enqueueThumbnail("a")).rejects.toThrow("down");
-    await expect(fresh.enqueueThumbnail("a")).resolves.toBeUndefined();
+    makeWorkerUtils.mockResolvedValue({ addJob, withPgClient });
+    await expect(fresh.enqueueThumbnail("a", "u")).rejects.toThrow("down");
+    await expect(fresh.enqueueThumbnail("a", "u")).resolves.toBeUndefined();
   });
 });

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { addAuthenticator, createAccount, resetUsers } from "./helpers";
 
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
@@ -6,23 +7,11 @@ const png = Buffer.from(
 );
 
 async function signUp(page: Page) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
-  await page.goto("/setup");
-  await page.getByLabel("Name").fill("Sam");
-  await page.getByRole("button", { name: "Create with passkey" }).click();
-  await expect(page.getByText("Nothing saved yet.")).toBeVisible();
+  await addAuthenticator(page);
+  await createAccount(page, "Sam");
 }
+
+test.beforeEach(resetUsers);
 
 test("uploads pasted and dropped images and reports a rejected file", async ({ page }) => {
   await page.route("**/api/upload", (route) =>
@@ -85,4 +74,18 @@ test("choosing files with the u shortcut opens the picker", async ({ page }) => 
     await page.keyboard.press("u");
     expect(await chooser).toBeTruthy();
   }).toPass({ timeout: 15000 });
+});
+
+test("uploads a real image through the unstubbed endpoint", async ({ page }) => {
+  await signUp(page);
+  await page.getByTestId("upload-input").setInputFiles({
+    name: "real.png",
+    mimeType: "image/png",
+    buffer: png,
+  });
+
+  const toast = page.getByRole("region", { name: "Uploads" });
+  await expect(toast.getByText("real.png")).toBeVisible();
+  await expect(toast.locator('[data-status="done"]')).toHaveCount(1);
+  await expect(toast.locator('[data-status="error"]')).toHaveCount(0);
 });

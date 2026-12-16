@@ -16,11 +16,29 @@ mise run dev
 pnpm lint && pnpm check && pnpm test
 ```
 
-Needs `BETTER_AUTH_SECRET`, `ORIGIN` and `PASSKEY_RP_ID` (see `.env.example`); for Tailscale use your tailnet hostname as the RP ID. Set `PW_CHROMIUM` to a Chromium path if Playwright's own browser isn't installed.
+Needs `BETTER_AUTH_SECRET`, `ORIGIN` and `PASSKEY_RP_ID` (see `.env.example`); for Tailscale use your tailnet hostname as the RP ID.
+
+### Passkeys over Tailscale
+
+`PASSKEY_RP_ID` must be the bare hostname you browse to (for example `magpie.tail1234.ts.net`, no scheme or port) and `ORIGIN` the full HTTPS URL (`https://magpie.tail1234.ts.net`); WebAuthn refuses non-HTTPS origins other than `localhost`, so use `tailscale serve`. A passkey is bound to the RP ID, so changing the hostname orphans existing passkeys. Registration requires discoverable credentials and sets no `authenticatorAttachment`, so platform, security-key and phone (hybrid, QR code) authenticators all work. The login page offers both the button and browser autofill (conditional UI); signing in from a desktop with no local passkey shows the browser's "use a phone or tablet" option. Set `PW_CHROMIUM` to a Chromium path if Playwright's own browser isn't installed.
+
+## Services
+
+`compose.yaml` runs Postgres and RustFS. Ports are published on `127.0.0.1` only, credentials come from `.env` (compose refuses to start if one is missing), and `mise run up` waits for both healthchecks. `DATABASE_URL` repeats the Postgres credentials, so change them in both places. Postgres only reads `POSTGRES_*` when it first creates the volume, so on an existing install change the password with `ALTER USER` or recreate the `pgdata` volume (which loses its data). The `.env.example` values are for local dev only; pick real secrets anywhere the machine is reachable.
+
+To bump a pinned image, edit the tag in `compose.yaml` (`postgres` to a new minor, `rustfs/rustfs` to a new release), run `mise run up` and `pnpm test`, and read the changelog first. A Postgres major upgrade needs a dump and restore, not just a tag change. The RustFS healthcheck tries `curl` then `wget` inside the image, so recheck it when bumping.
+
+## Tool versions
+
+`.mise.toml` is the source of truth for Node and pnpm; CI installs them with `jdx/mise-action`. `package.json` carries a matching `packageManager` and `engines.node`, and the Playwright container tag in `ci.yml` must equal the pinned `@playwright/test` version. `src/lib/tool-versions.test.ts` fails when any of these drift. To bump pnpm, change `.mise.toml` and `packageManager` together; to bump Playwright, change `@playwright/test` and the image tag together.
+
+## Auth schema
+
+`src/lib/server/db/auth-schema.ts` comes from Better Auth. After upgrading `better-auth` or changing plugins, run `DATABASE_URL=postgres://x@localhost/x BETTER_AUTH_SECRET=<32+ chars> ORIGIN=http://localhost:5173 PASSKEY_RP_ID=localhost pnpm auth:schema`, which runs the `auth` CLI at the installed `better-auth` version. Drop the generated `relations(...)` blocks (they are for Drizzle's v1 API) and run `pnpm fmt`; the tables should otherwise be unchanged.
 
 ## Storage
 
-`src/lib/server/storage` exposes `getStorage()` with `put`, `get` (web stream, `null` when missing) and `delete`. It talks to RustFS via the S3 API using `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` and `S3_BUCKET`, and creates the bucket on first use. It throws if a variable is unset; `mise` loads `.env` into the environment. Unit tests use `createMemoryStorage()` and need no Docker. To check against a real RustFS, run `mise run up` and then `S3_INTEGRATION=1 pnpm test`.
+`src/lib/server/storage` exposes `getStorage()` with `put`, `get` (web stream, `null` when missing) and `delete`. It talks to RustFS via the S3 API using `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` and `S3_BUCKET`, and creates the bucket on first use. It throws if a variable is unset; `mise` loads `.env` into the environment. Failures throw `StorageError`. Unit tests use `createMemoryStorage()` from `storage/test-helpers.ts` and need no Docker. To check against a real RustFS, run `mise run up` and then `S3_INTEGRATION=1 pnpm test`.
 
 ## OCR
 
@@ -30,7 +48,7 @@ Needs `BETTER_AUTH_SECRET`, `ORIGIN` and `PASSKEY_RP_ID` (see `.env.example`); f
 
 ## Uploads
 
-`POST /api/upload` takes multipart `file` (PNG, JPEG, GIF, WebP or AVIF, detected from content) and optional `lastModified` (ms) and returns `{ id }`. Signed-out requests get 401. The request must carry a `Content-Length` header (chunked uploads get 411), so the size can be checked before the body is read; a declared length over `UPLOAD_MAX_BYTES` plus 64 KiB of multipart overhead gets 413. A missing, empty or non-numeric `lastModified` is ignored. `UPLOAD_MAX_BYTES` (default 50 MiB) caps the file; set `BODY_SIZE_LIMIT` slightly above it, since adapter-node defaults to 512K and would reject normal photos. If a reverse proxy streams request bodies without buffering (for example nginx with `proxy_request_buffering off`), it forwards chunked requests and uploads will fail with 411.
+`POST /api/upload` takes multipart `file` (PNG, JPEG, GIF, WebP, AVIF or HEIC, detected from content) and optional `lastModified` (ms) and returns `{ id }`. Signed-out requests get 401. The request must carry a `Content-Length` header (chunked uploads get 411), so the size can be checked before the body is read; a declared length over `UPLOAD_MAX_BYTES` plus 64 KiB of multipart overhead gets 413. A missing, empty or non-numeric `lastModified` is ignored. `UPLOAD_MAX_BYTES` (default 50 MiB) caps the file; set `BODY_SIZE_LIMIT` slightly above it, since adapter-node defaults to 512K and would reject normal photos. If a reverse proxy streams request bodies without buffering (for example nginx with `proxy_request_buffering off`), it forwards chunked requests and uploads will fail with 411.
 
 ## Duplicates
 

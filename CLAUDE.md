@@ -2,6 +2,12 @@
 
 Private, self-hosted save-anything app. SvelteKit 3, Drizzle (1.0 RC) on Postgres, Better Auth (passkeys only), graphile-worker, RustFS for storage.
 
+## Ownership
+
+This is the agents' codebase too. You own its quality and are expected to clean up as you go, so drive-by refactors are the norm: small, related improvements in the files you touch, kept easy to review.
+
+Before writing something new, search for existing helpers, components and utilities, and reuse or extend them instead of duplicating.
+
 ## Commands
 
 - `pnpm lint`, `pnpm check`, `pnpm test` (unit), `pnpm test:e2e` (Playwright). Everything goes through Vite+ (`vp`).
@@ -15,6 +21,7 @@ Private, self-hosted save-anything app. SvelteKit 3, Drizzle (1.0 RC) on Postgre
 - Unit test databases come from `createTestDb()` in `src/lib/server/db/test-helpers.ts`, which migrates once and loads a snapshot per test. e2e runs the app against a PGlite socket server (`e2e/pglite-server.ts`).
 - All new code must have unit tests, including server routes, job tasks and the worker wiring. A PR without tests for its new code is not done.
 - Do not comment code that explains itself.
+- The library is per-user. Every user-content table (`items`, `tags`, and any new one) has a `userId` column (not null, references `user.id`, cascade delete), and tag names are unique per user. Never query those tables directly from routes, jobs or serving code. Go through `library(db, userId)` in `src/lib/server/library`, which scopes every read and write to that user (`items.find`, `items.list`, `items.insert`, `tags.list`, `tags.insert`). Add a method there when you need a new query, or use `owned()` for the owner condition in custom queries. Code that must query the tables itself, like `groups.ts`, has to filter every query by `userId` and test cross-user access. Take `userId` from `locals.user.id`, and pass it in background job payloads so the worker scopes by it too. A new table needs `userId`, scoped helpers on `library`, and a test that one user cannot read another's rows.
 - Users are not limited to one. Sign-in is passkey only; there are no emails or passwords.
 - Look: inspired by the Web 2.0 era and Blender's UI, not a copy of Facebook or any other site. Dark, dense, discreet and professional: small type, subtle gradient title bars, thin borders, 3px radius, one warm accent color. Keep it unique. All of this is expressed through the tokens in `src/app.css`, so change the tokens rather than individual components.
 
@@ -26,6 +33,7 @@ Follows Svelte's recommendations (`sv add vitest`): Vitest for unit and componen
 - Components: `*.svelte.test.ts`, rendered in real headless Chromium with `vitest-browser-svelte` (the `client` project, Vitest browser mode, no jsdom). Query with `page.getByRole(...)` and assert with `await expect.element(...)`. Example: `src/lib/actions/ShortcutHelp.svelte.test.ts`. Don't put server code in these files; they run in the browser. If the logic matters more than the markup, extract it and test it as plain code instead.
 - Database: use `createTestDb()` (PGlite) in `*.test.ts`. Never mock the database.
 - e2e: Playwright in `e2e/`, only for flows that need the whole app (passkeys, navigation). They are expensive, so prefer a unit or component test.
+- Tests cover the behavior of code. Don't write tests that assert the contents of config files such as compose, CI workflows or `mise.toml`. "All new code needs unit tests" means application code.
 - Use `describe` and `it`, never `test` (enforced by lint, except in `e2e/`). Every test must contain an assertion (`requireAssertions` is on).
 - `pnpm test` runs both projects. Locally Chromium comes from Playwright (`pnpm exec playwright install chromium`, or set `PW_CHROMIUM` to an existing binary).
 

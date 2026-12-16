@@ -5,6 +5,7 @@ export default defineConfig({
   workers: 1,
   webServer: [
     { command: "pnpm exec tsx e2e/pglite-server.ts", port: 5433 },
+    { command: "pnpm exec tsx e2e/fake-s3.ts", port: 9100 },
     {
       command: "vp build && vp preview --port 4173",
       port: 4173,
@@ -12,6 +13,10 @@ export default defineConfig({
         DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:5433/postgres?sslmode=disable",
         BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-1234",
         ORIGIN: "http://localhost:4173",
+        S3_ENDPOINT: "http://127.0.0.1:9100",
+        S3_ACCESS_KEY: "e2e",
+        S3_SECRET_KEY: "e2e",
+        S3_BUCKET: "magpie-e2e",
       },
     },
   ],

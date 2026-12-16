@@ -4,6 +4,9 @@
   import { valibot } from "sveltekit-superforms/adapters";
   import * as v from "valibot";
   import { authClient } from "../../lib/auth-client";
+  import { encodeContext } from "../../lib/auth-context";
+
+  let { data } = $props();
 
   const schema = v.object({
     name: v.pipe(v.string(), v.trim(), v.minLength(1, "Enter a name")),
@@ -17,7 +20,7 @@
     validators: valibot(schema),
     async onUpdate({ form }) {
       if (!form.valid) return;
-      const context = `${crypto.randomUUID()}:${form.data.name}`;
+      const context = encodeContext({ name: form.data.name, invite: data.invite });
       const res = await authClient.passkey.addPasskey({ context, createSession: true });
       if (res?.error) error = res.error.message ?? "Passkey registration failed";
       else await goto("/", { invalidateAll: true });
@@ -25,18 +28,28 @@
   });
 </script>
 
-<form class="panel" method="POST" use:enhance>
-  <h1>Create your account</h1>
-  <div class="body">
-  <label>
-    Name
-    <input name="name" bind:value={$form.name} />
-  </label>
-  {#if $errors.name}<p class="error">{$errors.name}</p>{/if}
-  <button>Create with passkey</button>
-  {#if error}<p class="error">{error}</p>{/if}
+{#if data.open}
+  <form class="panel" method="POST" use:enhance>
+    <h1>Create your account</h1>
+    <div class="body">
+      <label>
+        Name
+        <input name="name" bind:value={$form.name} />
+      </label>
+      {#if $errors.name}<p class="error">{$errors.name}</p>{/if}
+      <button>Create with passkey</button>
+      {#if error}<p class="error">{error}</p>{/if}
+    </div>
+  </form>
+{:else}
+  <div class="panel">
+    <h1>Signup is closed</h1>
+    <div class="body">
+      <p>New accounts need an invite link from an existing user.</p>
+      <p><a href="/login">Back to log in</a></p>
+    </div>
   </div>
-</form>
+{/if}
 
 <style>
   .panel {

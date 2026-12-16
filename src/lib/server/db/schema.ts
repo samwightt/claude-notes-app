@@ -13,11 +13,15 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import { user } from "./auth-schema";
 
 export const items = pgTable(
   "items",
   {
     id: uuid().primaryKey().defaultRandom(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
     kind: text({ enum: ["note", "image", "set"] }).notNull(),
     title: text(),
     body: text(),
@@ -31,6 +35,7 @@ export const items = pgTable(
     mimeType: text(),
     sizeBytes: bigint({ mode: "number" }),
     fileLastModified: timestamp({ withTimezone: true }),
+    thumbnailError: text(),
     groupId: uuid().references((): AnyPgColumn => items.id),
     position: integer(),
     contentSha256: text(),
@@ -43,14 +48,22 @@ export const items = pgTable(
     check("items_group_position_paired", sql`(${t.groupId} is null) = (${t.position} is null)`),
     check("items_group_members_are_images", sql`${t.groupId} is null or ${t.kind} = 'image'`),
     index("items_content_sha256_idx").on(t.contentSha256),
+    index("items_user_id_created_at_idx").on(t.userId, t.createdAt),
   ],
 );
 
-export const tags = pgTable("tags", {
-  id: uuid().primaryKey().defaultRandom(),
-  name: text().notNull().unique(),
-  description: text(),
-});
+export const tags = pgTable(
+  "tags",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    description: text(),
+  },
+  (t) => [unique("tags_user_id_name_unique").on(t.userId, t.name)],
+);
 
 export const itemLinks = pgTable(
   "item_links",
@@ -70,4 +83,16 @@ export const itemLinks = pgTable(
   ],
 );
 
+
+export const invite = pgTable("invite", {
+  id: uuid().primaryKey().defaultRandom(),
+  tokenHash: text().notNull().unique(),
+  createdBy: text()
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+  usedAt: timestamp({ withTimezone: true }),
+  usedBy: text().references(() => user.id, { onDelete: "set null" }),
+});
 export * from "./auth-schema";
