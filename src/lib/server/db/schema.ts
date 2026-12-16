@@ -141,6 +141,27 @@ export const tagAliases = pgTable(
   ],
 );
 
+export const tagParents = pgTable(
+  "tag_parent",
+  {
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    childId: uuid()
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+    parentId: uuid()
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.childId, t.parentId] }),
+    check("tag_parent_distinct", sql`${t.childId} <> ${t.parentId}`),
+    index("tag_parent_parent_id_idx").on(t.parentId),
+    index("tag_parent_user_id_idx").on(t.userId),
+  ],
+);
+
 export const itemTags = pgTable(
   "item_tags",
   {

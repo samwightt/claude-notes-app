@@ -16,39 +16,35 @@
     <input type="checkbox" tabindex="-1" checked={selected} onchange={ontoggle} />
     <span class="visually-hidden">Select {name}</span>
   </label>
-  <button type="button" tabindex="-1" class="secondary" onclick={ontag} title="Add a tag" aria-label={`Tag ${name}`}>Tag</button>
-  {#if groupable}
-    <button type="button" tabindex="-1" class="secondary" onclick={ongroup} title="Add to a group" aria-label={`Group ${name}`}>
-      Group
+  <span class="tools">
+    <button type="button" tabindex="-1" onclick={ontag} title="Add a tag" aria-label={`Tag ${name}`}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h6l6 6-6 6-6-6zM5.5 5.5h.01" /></svg>
     </button>
-  {/if}
-  <button
-    type="button"
-    tabindex="-1"
-    class="danger"
-    onclick={ontrash}
-    title="Move to trash"
-    aria-label={`Trash ${name}`}>Trash</button
-  >
+    {#if groupable}
+      <button type="button" tabindex="-1" onclick={ongroup} title="Add to a group" aria-label={`Group ${name}`}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4h9v9H4zM2 11V2h9" /></svg>
+      </button>
+    {/if}
+    <button type="button" tabindex="-1" onclick={ontrash} title="Move to trash" aria-label={`Trash ${name}`}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4.5 4l.5 9h6l.5-9" /></svg>
+    </button>
+  </span>
 </div>
 
 <style>
   .bar {
     position: absolute;
+    top: 0;
     right: 0;
-    bottom: 0;
     left: 0;
     z-index: 2;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
+    justify-content: space-between;
     box-sizing: border-box;
-    gap: var(--space-1);
-    padding: var(--space-1);
-    overflow: hidden;
-    border-radius: 0 0 var(--radius) var(--radius);
-    background: var(--gradient-bar);
-    border-top: 1px solid var(--color-border);
+    padding: 2px;
+    background: var(--gradient-tile-scrim);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--duration-fast) var(--ease);
@@ -61,21 +57,46 @@
     pointer-events: auto;
   }
 
-  .check {
+  .tools {
+    display: flex;
+    gap: 2px;
+  }
+
+  .check,
+  button {
     display: inline-flex;
     align-items: center;
-    min-width: var(--space-4);
-    min-height: var(--space-4);
+    justify-content: center;
+    width: var(--space-4);
+    height: var(--space-4);
+    min-height: 0;
+    padding: 0;
+    color: var(--color-tile-control);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
   }
 
-  button {
-    min-height: var(--space-4);
-    padding: 0 var(--space-1);
-    font-size: var(--font-size-small);
+  button:hover,
+  button:focus-visible {
+    color: var(--color-accent);
+    background: transparent;
   }
 
-  .danger {
-    margin-left: auto;
+  button:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  svg {
+    filter: var(--filter-tile-control);
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
   }
 
   .visually-hidden {
@@ -88,10 +109,42 @@
   }
 
   @media (pointer: coarse) {
+    .bar {
+      pointer-events: none;
+    }
+
+    :global(li) > .bar .check {
+      pointer-events: auto;
+    }
+
+    :global(li) > .bar {
+      opacity: 1;
+      background: none;
+    }
+
+    .check input {
+      filter: var(--filter-tile-control);
+    }
+
+    :global(li) > .bar .tools {
+      opacity: 0;
+    }
+
+    :global(li.pressed) > .bar .tools,
+    :global(li:focus-within) > .bar .tools {
+      opacity: 1;
+    }
+
+    :global(li.pressed) > .bar,
+    :global(li:focus-within) > .bar {
+      background: var(--gradient-tile-scrim);
+      pointer-events: auto;
+    }
+
     .check,
     button {
-      min-width: var(--touch-target);
-      min-height: var(--touch-target);
+      width: var(--touch-target);
+      height: var(--touch-target);
     }
   }
 </style>

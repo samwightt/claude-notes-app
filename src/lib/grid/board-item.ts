@@ -2,7 +2,7 @@ import { ratioOf } from "./justify.js";
 import { noteExcerpt, noteName, noteRest } from "../notes/excerpt.js";
 import { toLinkTile, type LinkTileItem, type LinkTileRow } from "../links/tile.js";
 
-export type GroupCell = { count: number; coverId: string | null; coverFailed: boolean };
+export type GroupSummary = { count: number; coverId: string | null; coverFailed: boolean };
 
 export type BoardItem =
   | {
@@ -35,7 +35,7 @@ export type BoardRow = LinkTileRow & {
   height?: number | null;
 };
 
-export function toBoardItem(row: BoardRow, group?: GroupCell): BoardItem {
+export function toBoardItem(row: BoardRow, group?: GroupSummary): BoardItem {
   const createdAt = row.createdAt?.toISOString();
   if (row.kind === "set") {
     return {

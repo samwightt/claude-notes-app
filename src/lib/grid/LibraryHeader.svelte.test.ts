@@ -44,6 +44,18 @@ describe("LibraryHeader", () => {
     await expect.element(page.getByText(/Paste or drop files anywhere/)).not.toBeVisible();
   });
 
+  it("shows the long-press hint only on touch devices", async () => {
+    await emulatePointer("coarse");
+    render(LibraryHeader, {});
+    await expect.element(page.getByText("Touch and hold a tile to select")).toBeVisible();
+  });
+
+  it("hides the long-press hint on fine pointers", async () => {
+    await emulatePointer("fine");
+    render(LibraryHeader, {});
+    await expect.element(page.getByText("Touch and hold a tile to select")).not.toBeVisible();
+  });
+
   it("has no Upload button or hint without onupload", async () => {
     render(LibraryHeader, {});
     await expect.element(page.getByRole("heading", { name: "Library" })).toBeVisible();
