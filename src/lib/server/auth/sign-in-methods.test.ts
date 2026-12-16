@@ -219,17 +219,24 @@ describe("passkey management endpoints", () => {
 
 describe("asLastMethodError", () => {
   it("turns the database refusal into the friendly error", () => {
-    const error = asLastMethodError({ cause: { code: "23514" } });
+    const error = asLastMethodError({ cause: { code: "MG001" } });
     expect(error).toMatchObject({ statusCode: 400, body: { message: lastMethodMessage } });
   });
 
   it("also recognises a bare driver error", () => {
-    expect(asLastMethodError({ code: "23514" })).toMatchObject({ statusCode: 400 });
+    expect(asLastMethodError({ code: "MG001" })).toMatchObject({ statusCode: 400 });
   });
 
   it("passes other errors through unchanged", () => {
     const other = new Error("boom");
     expect(asLastMethodError(other)).toBe(other);
+  });
+
+  it("leaves other check violations alone, such as the group guards", () => {
+    const check = { cause: { code: "23514" } };
+    expect(asLastMethodError(check)).toBe(check);
+    const bare = { code: "23514" };
+    expect(asLastMethodError(bare)).toBe(bare);
   });
 });
 
@@ -242,7 +249,7 @@ describe("mapLastMethodErrors", () => {
         throw boom;
       },
       deleteMany: async () => {
-        throw { cause: { code: "23514" } };
+        throw { cause: { code: "MG001" } };
       },
       transaction: async (cb: () => Promise<unknown>) => cb(),
     }) as unknown as DBAdapter;
@@ -256,6 +263,20 @@ describe("mapLastMethodErrors", () => {
     await expect(adapter.delete({} as never)).rejects.toBe(boom);
   });
 
+  it("rethrows a group-guard check violation from a transaction unmapped", async () => {
+    const adapter = mapLastMethodErrors((() => fake()) as (options: never) => DBAdapter)(
+      undefined as never,
+    );
+    const violation = {
+      cause: { code: "23514", message: "an item with members must stay of kind set" },
+    };
+    await expect(
+      adapter.transaction(async () => {
+        throw violation;
+      }),
+    ).rejects.toBe(violation);
+  });
+
   it("maps the trigger error from deleteMany and transactions", async () => {
     const adapter = mapLastMethodErrors((() => fake()) as (options: never) => DBAdapter)(
       undefined as never,
@@ -263,7 +284,7 @@ describe("mapLastMethodErrors", () => {
     await expect(adapter.deleteMany({} as never)).rejects.toMatchObject({ statusCode: 400 });
     await expect(
       adapter.transaction(async () => {
-        throw { code: "23514" };
+        throw { code: "MG001" };
       }),
     ).rejects.toMatchObject({ statusCode: 400, body: { message: lastMethodMessage } });
   });

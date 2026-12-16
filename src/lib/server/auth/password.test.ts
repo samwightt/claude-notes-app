@@ -539,3 +539,109 @@ describe("session and password-check helpers", () => {
     expect(remembered.headers.get("set-cookie")).toMatch(/max-age/i);
   });
 });
+
+describe("per-account throttle on current-password checks", () => {
+  const wrong = "wrong password!!";
+  const next = "a brand new password";
+
+  async function setupUser(id = "u1", username = "alice") {
+    const env = await setup();
+    await env.addUser(id, [`${id}-p`]);
+    await env.addPassword(id, username, goodPassword);
+    const headers = await env.headersFor(id);
+    const change = (password: string, h = headers) =>
+      env.auth.api.passwordSet({
+        headers: h,
+        body: { newPassword: next, currentPassword: password },
+        asResponse: true,
+      });
+    const remove = (password: string, h = headers) =>
+      env.auth.api.passwordRemove({
+        headers: h,
+        body: { currentPassword: password },
+        asResponse: true,
+      });
+    return { ...env, headers, change, remove };
+  }
+
+  it.each(["change", "remove"] as const)(
+    "locks %s after ten wrong passwords, even for the right one",
+    async (action) => {
+      const env = await setupUser();
+      for (let i = 0; i < 10; i++) expect((await env[action](wrong)).status).toBe(400);
+      const locked = await env[action](goodPassword);
+      expect(locked.status).toBe(429);
+      expect(locked.headers.get("retry-after")).toBe("900");
+    },
+  );
+
+  it("shares one budget between set and remove", async () => {
+    const env = await setupUser();
+    for (let i = 0; i < 5; i++) await env.change(wrong);
+    for (let i = 0; i < 5; i++) await env.remove(wrong);
+    expect((await env.change(goodPassword)).status).toBe(429);
+    expect((await env.remove(goodPassword)).status).toBe(429);
+  });
+
+  it("resets the count on a correct password", async () => {
+    const env = await setupUser();
+    for (let i = 0; i < 9; i++) await env.change(wrong);
+    expect((await env.change(goodPassword)).status).toBe(200);
+    for (let i = 0; i < 9; i++) await env.change(wrong);
+    expect((await env.change(next)).status).toBe(200);
+  });
+
+  it("does not affect another user or the username's sign-in throttle", async () => {
+    const env = await setupUser();
+    await env.addUser("u2", ["u2-p"]);
+    await env.addPassword("u2", "bob", goodPassword);
+    const other = await env.headersFor("u2");
+    for (let i = 0; i < 10; i++) await env.change(wrong);
+    expect((await env.change(goodPassword)).status).toBe(429);
+    expect((await env.change(goodPassword, other)).status).toBe(200);
+    expect((await env.signIn("alice", goodPassword)).status).toBe(200);
+    const keys = (await env.db.select().from(passwordThrottle)).map((row) => row.key);
+    expect(keys).toContain("user:u1");
+  });
+
+  it("cannot be spent by signing in with a username shaped like the key", async () => {
+    const env = await setupUser();
+    for (let i = 0; i < 12; i++) await env.signIn("user:u1", wrong);
+    expect((await env.signIn("user:u1", wrong)).status).toBe(401);
+    expect((await env.change(goodPassword)).status).toBe(200);
+  });
+
+  it("lets the user try again once the lockout has passed", async () => {
+    const env = await setupUser();
+    for (let i = 0; i < 11; i++) await env.remove(wrong);
+    await env.db.update(passwordThrottle).set({ lockedUntil: Date.now() - 1 });
+    expect((await env.remove(goodPassword)).status).toBe(200);
+  });
+
+  it("answers 401 to anonymous requests without touching the throttle table", async () => {
+    const env = await setupUser();
+    const body = { newPassword: next, currentPassword: wrong };
+    expect((await env.auth.api.passwordSet({ body, asResponse: true })).status).toBe(401);
+    expect(
+      (
+        await env.auth.api.passwordRemove({
+          body: { currentPassword: wrong },
+          asResponse: true,
+        })
+      ).status,
+    ).toBe(401);
+    expect(await env.db.select().from(passwordThrottle)).toHaveLength(0);
+  });
+
+  it("does not count setting a first password, which has no current one to guess", async () => {
+    const env = await setup();
+    await env.addUser("u1", ["p1"]);
+    const res = await env.auth.api.passwordSet({
+      headers: await env.headersFor("u1"),
+      body: { username: "alice", newPassword: goodPassword },
+      asResponse: true,
+    });
+    expect(res.status).toBe(200);
+    expect(await env.db.select().from(passwordThrottle)).toHaveLength(0);
+  });
+});
