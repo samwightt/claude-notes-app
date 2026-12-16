@@ -5,6 +5,12 @@
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { columnCount, landingIndex, step, type Direction, type Landing } from "./navigation.js";
   import { setTrashed } from "#lib/trash/client.js";
+  import { toasts } from "#lib/toast/toasts.svelte.js";
+  import { groupImages, tagMany, trashMany } from "./bulk.js";
+  import { longPress } from "./long-press.js";
+  import { createSelection } from "./selection.svelte.js";
+  import SelectionBar from "./SelectionBar.svelte";
+  import TileActions from "./TileActions.svelte";
   import { pageHref } from "./pagination.js";
   import Thumbnail from "./Thumbnail.svelte";
   import LinkTile from "#lib/links/LinkTile.svelte";
@@ -16,7 +22,61 @@
     page,
     pages,
     query = "",
-  }: { items: BoardItem[]; page: number; pages: number; query?: string } = $props();
+    knownTags = [],
+  }: { items: BoardItem[]; page: number; pages: number; query?: string; knownTags?: string[] } =
+    $props();
+
+  const selection = createSelection();
+  let tagging = $state(false);
+  let pressed = $state<string | null>(null);
+
+  $effect(() => {
+    selection.retain(items.map((item) => item.id));
+    if (pressed && !items.some((item) => item.id === pressed)) pressed = null;
+  });
+
+  const tileName = (item: BoardItem) =>
+    item.kind === "link"
+      ? (item.title ?? item.host)
+      : item.kind === "note"
+        ? item.name
+        : (item.name ?? "Image");
+  const isImage = (id: string) => items.find((item) => item.id === id)?.kind === "image";
+  const selectedImages = $derived(selection.ids.filter(isImage));
+  const targets = (id: string) => (selection.has(id) ? selection.ids : [id]);
+
+  async function trash(ids: string[]) {
+    if (ids.length === 1) await setTrashed(ids[0], true);
+    else await trashMany(ids);
+    selection.clear();
+  }
+
+  async function tag(name: string) {
+    if (await tagMany(selection.ids, name)) selection.clear();
+  }
+
+  async function group(ids: string[]) {
+    if (ids.length < 2) {
+      toasts.error("Select at least two images to group them");
+      return;
+    }
+    if (await groupImages(ids)) selection.clear();
+  }
+
+  function groupWith(id: string) {
+    const ids = [...selectedImages.filter((other) => other !== id), id];
+    if (ids.length < 2) {
+      selection.add(id);
+      toasts.success("Select the images to group with this one, then press Group");
+      return;
+    }
+    void group(ids);
+  }
+
+  function startTagging(id: string) {
+    selection.add(id);
+    tagging = true;
+  }
 
   function linkLabel(item: LinkTileItem) {
     const name = item.title ?? item.host;
@@ -147,12 +207,55 @@
       label: "Move selected item to trash",
       keys: ["Delete"],
       run: () => {
+        if (selection.size > 0) return void trash(selection.ids);
         const image = items[selected];
-        if (image) void setTrashed(image.id, true);
+        if (image) void trash([image.id]);
+      },
+      enabled: () =>
+        (selection.size > 0 || selected >= 0) &&
+        (document.activeElement === document.body || !!list?.contains(document.activeElement)),
+    },
+    {
+      id: "grid.select",
+      label: "Select or unselect the current item",
+      keys: ["x"],
+      run: () => {
+        const item = items[selected];
+        if (item) selection.toggle(item.id);
       },
       enabled: () =>
         selected >= 0 &&
         (document.activeElement === document.body || !!list?.contains(document.activeElement)),
+    },
+    {
+      id: "grid.tag",
+      label: "Tag the selection (or the current item)",
+      keys: ["t"],
+      run: () => {
+        const item = items[selected];
+        if (selection.size === 0 && item) selection.add(item.id);
+        tagging = true;
+      },
+      enabled: () =>
+        (selection.size > 0 || selected >= 0) &&
+        (document.activeElement === document.body || !!list?.contains(document.activeElement)),
+    },
+    {
+      id: "grid.group",
+      label: "Group the selected images",
+      keys: ["g"],
+      run: () => void group(selectedImages),
+      enabled: () => selectedImages.length > 1,
+    },
+    {
+      id: "grid.clear-selection",
+      label: "Clear the selection",
+      keys: ["Escape"],
+      run: () => {
+        selection.clear();
+        tagging = false;
+      },
+      enabled: () => selection.size > 0 && !tagging,
     },
     {
       id: "grid.open-original",
@@ -183,9 +286,27 @@
   ]);
 </script>
 
+<SelectionBar
+  count={selection.size}
+  groupable={selectedImages.length > 1}
+  {knownTags}
+  bind:tagging
+  ontag={tag}
+  ontrash={() => void trash(selection.ids)}
+  ongroup={() => void group(selectedImages)}
+  onclear={() => {
+    selection.clear();
+    tagging = false;
+  }}
+/>
+
 <ul bind:this={list}>
   {#each items as item, index (item.id)}
-    <li>
+    <li
+      class:selected={selection.has(item.id)}
+      class:pressed={pressed === item.id}
+      {@attach longPress(() => (pressed = item.id))}
+    >
       {#if item.kind === "link"}
         <a
           data-tile
@@ -223,6 +344,15 @@
           {/if}
         </a>
       {/if}
+      <TileActions
+        name={tileName(item)}
+        selected={selection.has(item.id)}
+        groupable={item.kind === "image"}
+        ontoggle={() => selection.toggle(item.id)}
+        ontrash={() => void trash(targets(item.id))}
+        ontag={() => startTagging(item.id)}
+        ongroup={() => groupWith(item.id)}
+      />
     </li>
   {/each}
 </ul>
@@ -239,6 +369,12 @@
 
   li {
     position: relative;
+  }
+
+  li.selected > :global(a:not(.open-original)) {
+    border-color: var(--color-accent);
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
   }
 
   a:not(.open-original) {
