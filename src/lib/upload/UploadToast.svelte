@@ -35,6 +35,7 @@
       id: "upload.dismiss",
       label: "Dismiss upload notifications",
       keys: ["Escape"],
+      layer: "toast",
       enabled: () => finished.length > 0,
       run: clearFinished,
     },

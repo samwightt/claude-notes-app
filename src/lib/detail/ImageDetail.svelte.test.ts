@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { handleKeydown, registry } from "#lib/actions/registry.js";
 import type { DetailData, DetailItem } from "./types.js";
+import UploadToast from "#lib/upload/UploadToast.svelte";
+import type { UploadEntry } from "#lib/upload/upload-queue.svelte.js";
 import Page from "./ImageDetail.svelte";
 
 const mocks = vi.hoisted(() => ({ goto: vi.fn<(href: string) => Promise<void>>() }));
@@ -92,6 +94,22 @@ describe("image detail page", () => {
     expect(mocks.goto).toHaveBeenLastCalledWith("/items/older");
     press("Escape");
     expect(mocks.goto).toHaveBeenLastCalledWith("/?page=2");
+  });
+
+  it("dismisses finished uploads with Escape before leaving the page", async () => {
+    const clearFinished = vi.fn<() => void>();
+    const finished = {
+      id: 1,
+      name: "f.png",
+      status: "error",
+      progress: 0,
+      error: "x",
+    } as UploadEntry;
+    render(UploadToast, { entries: [finished], dismiss: vi.fn<() => void>(), clearFinished });
+    render(Page, { data: data() });
+    press("Escape");
+    expect(clearFinished).toHaveBeenCalledTimes(1);
+    expect(mocks.goto).not.toHaveBeenCalled();
   });
 
   it("disables navigation past either end", async () => {

@@ -103,6 +103,111 @@ describe("guards", () => {
     expect(registry.list()).toHaveLength(2);
   });
 
+  it("runs the Escape action from the highest layer first", () => {
+    const registry = createRegistry();
+    const ran: string[] = [];
+    const bind = (id: string, layer?: "dialog" | "form" | "toast" | "page") => ({
+      id,
+      label: id,
+      keys: ["Escape"],
+      layer,
+      run: () => void ran.push(id),
+    });
+    const off = registry.register(bind("back"), bind("toast", "toast"), bind("form", "form"));
+    registry.register(bind("dialog", "dialog"));
+    registry.dispatch("Escape");
+    expect(ran).toEqual(["dialog"]);
+    off();
+    expect(registry.collisions()).toEqual([]);
+  });
+
+  it("falls through lower layers as higher ones disable", () => {
+    const registry = createRegistry();
+    let toastShown = true;
+    const ran: string[] = [];
+    registry.register(
+      { id: "back", label: "Back", keys: ["Escape"], run: () => void ran.push("back") },
+      {
+        id: "toast",
+        label: "Toast",
+        keys: ["Escape"],
+        layer: "toast",
+        enabled: () => toastShown,
+        run: () => {
+          ran.push("toast");
+          toastShown = false;
+        },
+      },
+    );
+    registry.dispatch("Escape");
+    registry.dispatch("Escape");
+    expect(ran).toEqual(["toast", "back"]);
+  });
+
+  it("reports two enabled actions on the same key and layer", () => {
+    const onCollision = vi.fn<(collision: { key: string; ids: string[] }) => void>();
+    const registry = createRegistry({ onCollision });
+    registry.register({ id: "a", label: "A", keys: ["x"], run: () => {} });
+    expect(onCollision).not.toHaveBeenCalled();
+    registry.register({ id: "b", label: "B", keys: ["x", "y"], run: () => {} });
+    expect(onCollision).toHaveBeenCalledWith({ key: "x", ids: ["a", "b"] });
+    expect(registry.collisions()).toEqual([{ key: "x", ids: ["a", "b"] }]);
+    registry.dispatch("x");
+    expect(onCollision).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not report disabled, modal-hidden or differently layered overlaps", () => {
+    const onCollision = vi.fn<() => void>();
+    const registry = createRegistry({ onCollision });
+    registry.register(
+      { id: "a", label: "A", keys: ["x"], run: () => {} },
+      { id: "off", label: "Off", keys: ["x"], run: () => {}, enabled: () => false },
+      { id: "toast", label: "Toast", keys: ["x"], layer: "toast", run: () => {} },
+    );
+    expect(onCollision).not.toHaveBeenCalled();
+    registry.register({ id: "m", label: "M", keys: ["x"], run: () => {}, modal: () => true });
+    expect(onCollision).not.toHaveBeenCalled();
+  });
+
+  it("logs collisions to the console by default", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const registry = createRegistry();
+    registry.register(
+      { id: "a", label: "A", keys: ["x"], run: () => {} },
+      { id: "b", label: "B", keys: ["x"], run: () => {} },
+    );
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("a, b"));
+    error.mockRestore();
+  });
+
+  it("lists each action once", () => {
+    const registry = createRegistry();
+    registry.register({ id: "a", label: "A", keys: ["Escape", "q"], run: () => {} });
+    expect(registry.list().map((action) => action.id)).toEqual(["a"]);
+  });
+
+  it("only dispatches allowInInputs actions while typing", () => {
+    const registry = createRegistry();
+    const plain = vi.fn<() => void>();
+    const inInput = vi.fn<() => void>();
+    registry.register(
+      { id: "plain", label: "Plain", keys: ["Escape"], run: plain, layer: "page" },
+      {
+        id: "input",
+        label: "Input",
+        keys: ["Escape"],
+        run: inInput,
+        layer: "form",
+        allowInInputs: true,
+      },
+    );
+    expect(registry.dispatch("Escape", false, true)).toBe(true);
+    expect(inInput).toHaveBeenCalledTimes(1);
+    expect(plain).not.toHaveBeenCalled();
+    registry.register({ id: "other", label: "O", keys: ["z"], run: plain });
+    expect(registry.dispatch("z", false, true)).toBe(false);
+  });
+
   it("ignores repeats unless the action opts in", () => {
     const registry = createRegistry();
     const once = vi.fn<() => void>();
@@ -149,6 +254,16 @@ describe("typing guard", () => {
     expect(handleKeydown(registry, event)).toBe(false);
     expect(run).not.toHaveBeenCalled();
     expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("lets allowInInputs actions handle non-printing keys while typing", () => {
+    const registry = createRegistry();
+    const run = vi.fn<() => void>();
+    registry.register({ id: "c", label: "C", keys: ["Escape", "c"], run, allowInInputs: true });
+    const input = target({ tagName: "INPUT" });
+    expect(handleKeydown(registry, keyEvent("Escape", { target: input }))).toBe(true);
+    expect(handleKeydown(registry, keyEvent("c", { target: input }))).toBe(false);
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it("dispatches and prevents default outside inputs", () => {
