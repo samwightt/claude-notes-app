@@ -2,39 +2,66 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "8748fec3-ca22-4fb4-a043-8ea993fed2a0",
-  "prevIds": ["2206bea7-f2ed-4aff-bb17-e2e508b637db"],
+  "id": "bb77162f-3a6a-4c96-8c05-6cc90da645f7",
+  "prevIds": [
+    "791fde8b-e160-40e2-96d1-86787e34383c"
+  ],
   "footprints": [
     {
       "statementType": "add_column",
-      "statementTarget": ["column", "public", "items", "contentSha256"],
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "contentSha256"
+      ],
       "writes": [
         "s|col|public.items.contentSha256",
         "n|col|public.items.contentSha256",
         "e|col|public.items.contentSha256"
       ],
-      "reads": ["n|tbl|public.items", "n|sch|public"]
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
     },
     {
       "statementType": "add_column",
-      "statementTarget": ["column", "public", "items", "perceptualHash"],
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "perceptualHash"
+      ],
       "writes": [
         "s|col|public.items.perceptualHash",
         "n|col|public.items.perceptualHash",
         "e|col|public.items.perceptualHash"
       ],
-      "reads": ["n|tbl|public.items", "n|sch|public"]
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
     },
     {
       "statementType": "create_index",
-      "statementTarget": ["index", "public", "items", "items_content_sha256_idx"],
+      "statementTarget": [
+        "index",
+        "public",
+        "items",
+        "items_content_sha256_idx"
+      ],
       "writes": [
         "s|idx|public.items_content_sha256_idx",
         "n|idx|public.items_content_sha256_idx",
         "e|idx|public.items_content_sha256_idx",
         "n|rel|public.items_content_sha256_idx"
       ],
-      "reads": ["n|tbl|public.items", "n|sch|public", "n|col|public.items.contentSha256"]
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.contentSha256"
+      ]
     }
   ],
   "deltas": [

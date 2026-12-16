@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vite-plus/test";
 import { differenceHash, hammingDistance, sha256Hex } from "./hash";
 import { renderCircles, renderStripes, resizedJpegCopy } from "./test-images";
@@ -33,6 +34,11 @@ describe("differenceHash", () => {
     const base = await differenceHash(original);
     expect(hammingDistance(base, await differenceHash(copy))).toBeLessThanOrEqual(6);
     expect(hammingDistance(base, await differenceHash(unrelated))).toBeGreaterThan(10);
+  });
+
+  it("hashes HEIC images", async () => {
+    const heic = new Uint8Array(await readFile(new URL("./fixtures/sample.heic", import.meta.url)));
+    expect(await differenceHash(heic, "image/heic")).toMatch(/^[0-9a-f]{16}$/);
   });
 
   it("rejects bytes that are not an image", async () => {

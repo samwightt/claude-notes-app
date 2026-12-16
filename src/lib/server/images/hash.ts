@@ -1,16 +1,16 @@
 import { createHash } from "node:crypto";
-import sharp from "sharp";
+import { openImage } from "./decode";
 
-const MAX_INPUT_PIXELS = 100_000_000;
 const HASH_BITS = 64;
 
 export function sha256Hex(bytes: Uint8Array) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-export async function differenceHash(bytes: Uint8Array) {
-  const pixels = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS })
-    .rotate()
+export async function differenceHash(bytes: Uint8Array, mimeType?: string | null) {
+  const pixels = await (
+    await openImage(bytes, mimeType)
+  )
     .flatten({ background: "#ffffff" })
     .greyscale()
     .resize(9, 8, { fit: "fill" })

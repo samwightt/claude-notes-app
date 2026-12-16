@@ -233,7 +233,7 @@ describe("saveImageUpload with HEIC", () => {
     const db = await createTestDb();
     const storage = createMemoryStorage();
     const bytes = await heicFixture();
-    const id = await saveImageUpload({
+    const { id } = await saveImageUpload({
       db: db as never,
       storage,
       file: new File([bytes], "IMG_0001.HEIC"),

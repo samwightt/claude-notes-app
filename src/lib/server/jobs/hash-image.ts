@@ -19,7 +19,7 @@ export async function hashImage(itemId: string, { db, storage }: ThumbnailDeps) 
   }
   await db
     .update(items)
-    .set({ perceptualHash: await differenceHash(bytes) })
+    .set({ perceptualHash: await differenceHash(bytes, item.mimeType) })
     .where(eq(items.id, itemId));
   return true;
 }
