@@ -79,7 +79,7 @@ describe("DateFilterBar", () => {
     expect(registry.list().map((a) => a.label)).toEqual(
       expect.arrayContaining(["Sort newest first", "Sort oldest first", "Clear date filter"]),
     );
-    press("]");
+    press(">");
     expect(onchange).toHaveBeenLastCalledWith("/?sort=oldest&from=2026-03-01&tz=-300");
     press("x");
     expect(onchange).toHaveBeenLastCalledWith("/?sort=oldest");

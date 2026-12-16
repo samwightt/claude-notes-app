@@ -51,13 +51,13 @@
     {
       id: "board.sort-newest",
       label: "Sort newest first",
-      keys: ["["],
+      keys: ["<"],
       run: () => apply({ sort: null }),
     },
     {
       id: "board.sort-oldest",
       label: "Sort oldest first",
-      keys: ["]"],
+      keys: [">"],
       run: () => apply({ sort: "oldest" }),
     },
     {
