@@ -23,7 +23,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   if (!locals.user) error(401, "Sign in to upload.");
 
   const declared = declaredLength(request);
-  if (declared === null) error(411, "Send a Content-Length header; chunked uploads are not accepted.");
+  if (declared === null)
+    error(411, "Send a Content-Length header; chunked uploads are not accepted.");
   if (declared > maxUploadBytes() + MULTIPART_OVERHEAD_BYTES) error(413, "The file is too large.");
 
   const form = await request.formData().catch(() => null);

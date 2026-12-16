@@ -34,7 +34,11 @@ async function request(form: FormData, headers: Record<string, string | null> = 
     if (value === null) finalHeaders.delete(name);
     else finalHeaders.set(name, value);
   }
-  return new Request("http://localhost/api/upload", { method: "POST", body, headers: finalHeaders });
+  return new Request("http://localhost/api/upload", {
+    method: "POST",
+    body,
+    headers: finalHeaders,
+  });
 }
 
 const call = (user: unknown, req: Request) => POST({ request: req, locals: { user } } as never);
