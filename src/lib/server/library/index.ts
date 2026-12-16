@@ -12,7 +12,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import * as v from "valibot";
+import { isUuid } from "../validation";
 import type { Database } from "../db/types";
 import { DEFAULT_THEME, type Theme } from "../../theme";
 import { items, tags, userSettings } from "../db/schema";
@@ -21,7 +21,6 @@ import type { DateFilter } from "../../grid/date-filter";
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
 
-const uuid = v.pipe(v.string(), v.uuid());
 const boardKinds = inArray(items.kind, ["image", "note", "link"]);
 const detailKinds = inArray(items.kind, ["image", "note"]);
 const trashKinds = inArray(items.kind, ["image", "note"]);
@@ -59,7 +58,7 @@ export function library(db: Database, userId: string) {
       live,
       owned: (extra?: SQL) => and(eq(items.userId, userId), extra),
       async find(id: string) {
-        if (!v.is(uuid, id)) return null;
+        if (!isUuid(id)) return null;
         const [row] = await db
           .select()
           .from(items)
@@ -180,7 +179,7 @@ export function library(db: Database, userId: string) {
         return [...newer.reverse(), current, ...older].map((row) => row.id);
       },
       async trash(id: string, now = new Date()) {
-        if (!v.is(uuid, id)) return false;
+        if (!isUuid(id)) return false;
         const rows = await db
           .update(items)
           .set({ deletedAt: now })
@@ -189,7 +188,7 @@ export function library(db: Database, userId: string) {
         return rows.length > 0;
       },
       async updateNoteBody(id: string, body: string) {
-        if (!v.is(uuid, id)) return false;
+        if (!isUuid(id)) return false;
         const rows = await db
           .update(items)
           .set({ body })
@@ -198,7 +197,7 @@ export function library(db: Database, userId: string) {
         return rows.length > 0;
       },
       async restore(id: string) {
-        if (!v.is(uuid, id)) return false;
+        if (!isUuid(id)) return false;
         const rows = await db
           .update(items)
           .set({ deletedAt: null })
