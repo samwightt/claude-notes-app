@@ -1,12 +1,17 @@
 <script lang="ts">
   import "../app.css";
+  import ShortcutHelp from "#lib/actions/ShortcutHelp.svelte";
+  import { handleKeydown, registry } from "#lib/actions/registry.js";
   let { children } = $props();
 </script>
+
+<svelte:window onkeydown={(event) => handleKeydown(registry, event)} />
 
 <header>Magpie</header>
 <main>
   {@render children()}
 </main>
+<ShortcutHelp />
 
 <style>
   header {
