@@ -13,6 +13,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import { user } from "./auth-schema";
 
 export const items = pgTable(
   "items",
@@ -71,4 +72,16 @@ export const itemLinks = pgTable(
   ],
 );
 
+
+export const invite = pgTable("invite", {
+  id: uuid().primaryKey().defaultRandom(),
+  tokenHash: text().notNull().unique(),
+  createdBy: text()
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+  usedAt: timestamp({ withTimezone: true }),
+  usedBy: text().references(() => user.id, { onDelete: "set null" }),
+});
 export * from "./auth-schema";

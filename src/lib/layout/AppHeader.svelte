@@ -17,6 +17,13 @@
       run: () => navigate("/settings"),
       enabled: () => signedIn,
     },
+    {
+      id: "nav.invites",
+      label: "Invite a user",
+      keys: ["i"],
+      run: () => navigate("/invites"),
+      enabled: () => signedIn,
+    },
   ]);
 </script>
 
@@ -24,6 +31,7 @@
   <a class="brand" href="/">Magpie</a>
   {#if signedIn}
     <nav aria-label="Main">
+      <a href="/invites">Invite</a>
       <a href="/settings">Settings</a>
     </nav>
   {/if}
