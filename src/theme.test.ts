@@ -128,6 +128,8 @@ describe("theme resolution", () => {
       "--color-statusbar",
       "--color-qr-background",
       "--gradient-button",
+      "--gradient-tile-scrim",
+      "--color-tile-control",
     ]);
     const same = Object.keys(declarations).filter(
       (n) => /^--(color|gradient|shadow)-/.test(n) && !fixed.has(n) && light[n] === dark[n],
