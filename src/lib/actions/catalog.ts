@@ -11,6 +11,7 @@ const arrowAndVim = {
 
 export const actionCatalog: CatalogAction[] = [
   { id: "note.edit", label: "Edit note", keys: ["Enter"] },
+  { id: "tags.add", label: "Add a tag", keys: ["t"] },
   { id: "note.finish-edit", label: "Finish editing", keys: ["Escape"], layer: "form" },
   { id: "note.trash", label: "Move note to trash", keys: ["Delete"] },
   { id: "detail.newer", label: "Newer item", keys: arrowAndVim.left },
@@ -59,6 +60,11 @@ export const actionCatalog: CatalogAction[] = [
     id: "grid.down",
     label: "Move down a row (older page from the bottom row)",
     keys: arrowAndVim.down,
+  },
+  {
+    id: "grid.density.cycle",
+    label: "Cycle tile density (Compact, Comfortable, Large)",
+    keys: ["d"],
   },
   { id: "grid.first", label: "First item", keys: ["Home"] },
   { id: "grid.last", label: "Last item", keys: ["End"] },
