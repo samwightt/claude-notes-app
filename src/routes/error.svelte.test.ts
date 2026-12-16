@@ -17,12 +17,13 @@ beforeEach(() => {
 });
 
 describe("root error route", () => {
-  it("shows a 404 with its detail, the page title and no retry", async () => {
+  it("shows a 404 with a single message, the page title and no retry", async () => {
     mocks.page.status = 404;
     mocks.page.error = { message: "Image not found" };
     render(ErrorRoute);
     await expect.element(page.getByRole("heading", { name: "404 Not found" })).toBeVisible();
-    await expect.element(page.getByText("Image not found")).toBeVisible();
+    await expect.element(page.getByText("Image not found")).not.toBeInTheDocument();
+    await expect.element(page.getByText(/doesn't exist/)).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(document.title).toBe("404 · Magpie");
   });
