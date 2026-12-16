@@ -45,6 +45,14 @@ describe("keyboard settings", () => {
     await expect.element(page.getByText("b", { exact: true })).toBeVisible();
   });
 
+  it("lists the whole action catalog on a fresh load, not just visited pages", async () => {
+    submitted.length = 0;
+    render(KeyboardSettings, { overrides: {} });
+    await expect.element(page.getByText("Move item to trash")).toBeVisible();
+    await expect.element(page.getByText("Restore the most recently trashed item")).toBeVisible();
+    await expect.element(page.getByText("Revoke selected invite")).toBeVisible();
+  });
+
   it("saves the pressed key with its vim partner for an arrow pair", async () => {
     await renderIt();
     await page.getByRole("button", { name: "Change shortcut for Newer image" }).click();
@@ -94,7 +102,7 @@ describe("keyboard settings", () => {
     await expect.element(change).toHaveAttribute("aria-pressed", "false");
     await change.click();
     await expect.element(change).toHaveAttribute("aria-pressed", "true");
-    await page.getByText(/Lists the shortcuts/).click();
+    await page.getByText(/Choose Change/).click();
     await expect.element(change).toHaveAttribute("aria-pressed", "false");
     expect(submitted).toEqual([]);
   });

@@ -5,11 +5,13 @@ import { render } from "vitest-browser-svelte";
 const addPasskey = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const goto = vi.fn<(...args: unknown[]) => Promise<void>>();
 const setInviteToken = vi.fn<(token: string | undefined) => void>();
+const setSetupToken = vi.fn<(token: string | undefined) => void>();
 
 vi.mock("../../lib/auth-client", () => ({
   passwordClients: { access: {} },
   authClient: { passkey: { addPasskey: (...args: unknown[]) => addPasskey(...args) } },
   setInviteToken: (token: string | undefined) => setInviteToken(token),
+  setSetupToken: (token: string | undefined) => setSetupToken(token),
 }));
 vi.mock("$app/state", () => ({
   page: { url: new URL("http://localhost/setup"), state: {} },
@@ -29,6 +31,7 @@ describe("setup page", () => {
     addPasskey.mockReset();
     goto.mockReset();
     setInviteToken.mockReset();
+    setSetupToken.mockReset();
   });
 
   it("asks for a name and does not register when it is empty", async () => {
@@ -42,6 +45,7 @@ describe("setup page", () => {
           open: true,
           invite: undefined,
           passwordAuth: false,
+          setupTokenRequired: false,
         },
       },
     });
@@ -61,6 +65,7 @@ describe("setup page", () => {
           open: true,
           invite: undefined,
           passwordAuth: false,
+          setupTokenRequired: false,
         },
       },
     });
@@ -82,6 +87,7 @@ describe("setup page", () => {
           open: true,
           invite: undefined,
           passwordAuth: false,
+          setupTokenRequired: false,
         },
       },
     });
@@ -107,6 +113,7 @@ describe("setup page", () => {
           open: true,
           invite: undefined,
           passwordAuth: false,
+          setupTokenRequired: false,
         },
       },
     });
@@ -130,6 +137,7 @@ describe("setup page", () => {
           open: true,
           invite: undefined,
           passwordAuth: false,
+          setupTokenRequired: false,
         },
       },
     });
@@ -151,6 +159,7 @@ describe("setup page", () => {
           open: true,
           invite: undefined,
           passwordAuth: false,
+          setupTokenRequired: false,
         },
       },
     });
@@ -171,6 +180,7 @@ describe("setup page", () => {
           open: true,
           invite: "tok",
           passwordAuth: false,
+          setupTokenRequired: false,
         },
       },
     });
@@ -194,6 +204,7 @@ describe("setup page", () => {
           open: false,
           invite: undefined,
           passwordAuth: false,
+          setupTokenRequired: false,
         },
       },
     });
@@ -215,6 +226,7 @@ describe("setup page", () => {
           open: true,
           invite: undefined,
           passwordAuth: false,
+          setupTokenRequired: false,
         },
       },
     });
@@ -232,6 +244,7 @@ describe("setup page", () => {
           open: true,
           invite: "tok",
           passwordAuth: false,
+          setupTokenRequired: false,
         },
       },
     });
@@ -251,6 +264,7 @@ describe("setup page", () => {
           open: true,
           invite: undefined,
           passwordAuth: false,
+          setupTokenRequired: false,
         },
       },
     });
@@ -262,5 +276,39 @@ describe("setup page", () => {
     finish({ error: { message: "cancelled" } });
     await expect.element(page.getByRole("alert")).toHaveTextContent("cancelled");
     await expect.element(button).toBeEnabled();
+  });
+
+  const firstAccountData = (setupTokenRequired: boolean) => ({
+    signedIn: false,
+    account: null,
+    theme: "device" as const,
+    shortcuts: {},
+    open: true,
+    invite: undefined,
+    passwordAuth: false,
+    setupTokenRequired,
+  });
+
+  it("asks for the setup token when the server requires one, and will not register without it", async () => {
+    render(Page, { props: { data: firstAccountData(true) } });
+    await page.getByLabelText("Name").fill("Sam");
+    await page.getByRole("button", { name: "Create with passkey" }).click();
+    await expect.element(page.getByText("Enter the setup token")).toBeVisible();
+    expect(addPasskey).not.toHaveBeenCalled();
+  });
+
+  it("sends the setup token with the registration", async () => {
+    addPasskey.mockResolvedValue({});
+    render(Page, { props: { data: firstAccountData(true) } });
+    await page.getByLabelText("Name").fill("Sam");
+    await page.getByLabelText("Setup token").fill("  the-operator-token  ");
+    await page.getByRole("button", { name: "Create with passkey" }).click();
+    await expect.poll(() => addPasskey.mock.calls.length).toBe(1);
+    expect(setSetupToken).toHaveBeenLastCalledWith("  the-operator-token  ");
+  });
+
+  it("does not ask for a setup token when none is required", async () => {
+    render(Page, { props: { data: firstAccountData(false) } });
+    await expect.element(page.getByLabelText("Setup token")).not.toBeInTheDocument();
   });
 });

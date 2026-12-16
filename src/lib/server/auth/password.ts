@@ -14,7 +14,12 @@ import type { Database } from "../db/types";
 import { clearAttempts, reserveAttempt, userThrottleKey } from "./password-throttle";
 import { recordSignIn } from "./sign-in-activity";
 import { assertCanRemovePassword } from "./sign-in-methods";
-import { completeRegistration, inviteFromHeaders, resolveNewUser } from "./registration";
+import {
+  completeRegistration,
+  inviteFromHeaders,
+  resolveNewUser,
+  setupGateFrom,
+} from "./registration";
 
 const disabled = () => new APIError("NOT_FOUND", { message: "Password sign-in is turned off." });
 const wrongSignIn = () => new APIError("UNAUTHORIZED", { message: genericSignInError });
@@ -117,7 +122,15 @@ const rule = (path: string, window: number, max: number) => ({
   max,
 });
 
-export function passwordAuth({ enabled, db }: { enabled: boolean; db: Database }) {
+export function passwordAuth({
+  enabled,
+  db,
+  setupToken,
+}: {
+  enabled: boolean;
+  db: Database;
+  setupToken?: string;
+}) {
   return {
     id: "magpie-password",
     schema: {
@@ -180,14 +193,15 @@ export function passwordAuth({ enabled, db }: { enabled: boolean; db: Database }
           if (!enabled) throw disabled();
           const body = parseBody(signUpBody, ctx.body);
           const invite = inviteFromHeaders(ctx.headers);
-          const user = await resolveNewUser(ctx.context.adapter, body.context, invite);
+          const gate = setupGateFrom(setupToken, ctx.headers);
+          const user = await resolveNewUser(ctx.context.adapter, body.context, invite, gate);
           const username = normalizeUsername(body.username);
           const hash = await ctx.context.password.hash(body.password);
           try {
             await ctx.context.adapter.transaction(async (trx) => {
               const adapter = trx as unknown as DBAdapter;
               if (await findUserByUsername(adapter, username)) throw usernameTaken();
-              await completeRegistration(adapter, user, body.context, invite, { username });
+              await completeRegistration(adapter, user, body.context, invite, { username }, gate);
               await adapter.create({
                 model: "account",
                 data: {
