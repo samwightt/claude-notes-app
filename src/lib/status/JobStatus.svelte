@@ -1,42 +1,19 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
+  import { formatDate } from "#lib/format-date.js";
+  import { retryKindLabels, type FailedItem, type SweepRun, type TaskCounts } from "#lib/status/types.js";
   import SettingsSection from "../../routes/settings/SettingsSection.svelte";
 
-  type Counts = {
-    task: string;
-    label: string;
-    queued: number;
-    running: number;
-    failed: number;
-    exhausted: number;
+  type Props = {
+    counts: TaskCounts[];
+    runs: SweepRun[];
+    failures: FailedItem[];
+    retried?: number | null;
   };
-  type Run = {
-    task: string;
-    label: string;
-    ranAt: string | null;
-    ok: boolean | null;
-    summary: string | null;
-    error: string | null;
-  };
-  type Failure = {
-    itemId: string;
-    kind: "thumbnail" | "ocr" | "link" | "hash";
-    name: string | null;
-    error: string;
-    at: string | null;
-  };
-  type Props = { counts: Counts[]; runs: Run[]; failures: Failure[]; retried?: number | null };
 
   let { counts, runs, failures, retried = null }: Props = $props();
 
-  const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-  const kindLabel = {
-    thumbnail: "Thumbnail",
-    ocr: "Text recognition",
-    link: "Link fetch",
-    hash: "Duplicate hashing",
-  } as const;
-  const when = (iso: string | null) => (iso ? dateFormat.format(new Date(iso)) : "Never");
+  const when = (iso: string | null) => (iso ? formatDate("medium", iso) : "Never");
 </script>
 
 <h1>Job status</h1>
@@ -121,7 +98,7 @@
               {:else}
                 <a href="/items/{failure.itemId}">{failure.name ?? "Untitled item"}</a>
               {/if}
-              <span class="kind">{kindLabel[failure.kind]}</span>
+              <span class="kind">{retryKindLabels[failure.kind]}</span>
               <span class="when">{when(failure.at)}</span>
               <p class="error">{failure.error}</p>
             </div>
