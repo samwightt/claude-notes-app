@@ -38,20 +38,23 @@ export class Toasts {
   runAction = (id: number) => {
     const action = this.items.find((toast) => toast.id === id)?.action;
     if (!action) return;
-    this.dismiss(id);
+    this.#consume(id);
     action.run();
   };
+
+  #consume(id: number) {
+    this.history = this.history.map((e) => (e.id === id ? { ...e, action: undefined } : e));
+    this.dismiss(id);
+  }
 
   markRead = () => {
     this.hasUnreadError = false;
   };
 
   runHistoryAction = (id: number) => {
-    const entry = this.history.find((e) => e.id === id);
-    const action = entry?.action;
-    if (!entry || !action) return;
-    this.history = this.history.map((e) => (e === entry ? { ...e, action: undefined } : e));
-    this.dismiss(id);
+    const action = this.history.find((e) => e.id === id)?.action;
+    if (!action) return;
+    this.#consume(id);
     action.run();
   };
 

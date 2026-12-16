@@ -35,6 +35,11 @@
   }
 
   $effect(() => {
+    const last = Math.max(0, toasts.history.length - 1);
+    if (selected > last) selected = last;
+  });
+
+  $effect(() => {
     if (open) panel?.focus();
   });
 

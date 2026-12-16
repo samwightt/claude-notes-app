@@ -144,6 +144,16 @@ describe("toasts", () => {
       ]);
     });
 
+    it("does not offer the action in history after the toast button ran it", () => {
+      const toasts = createToasts();
+      const run = vi.fn<() => void>();
+      const id = toasts.success("Moved", { action: { label: "Undo", run } });
+      toasts.runAction(id);
+      toasts.runHistoryAction(id);
+      expect(run).toHaveBeenCalledOnce();
+      expect(toasts.history[0].action).toBeUndefined();
+    });
+
     it("tracks unread errors until marked read", () => {
       vi.useFakeTimers();
       const toasts = createToasts();
