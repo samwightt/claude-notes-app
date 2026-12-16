@@ -1,4 +1,5 @@
 import { makeWorkerUtils, type WorkerUtils } from "graphile-worker";
+import { getConfig } from "../config";
 
 export const THUMBNAIL_TASK = "generate-thumbnail";
 export const SWEEP_TASK = "sweep-thumbnails";
@@ -14,7 +15,7 @@ export interface ThumbnailPayload {
 let utils: Promise<WorkerUtils> | undefined;
 
 function getWorkerUtils() {
-  utils ??= makeWorkerUtils({ connectionString: process.env.DATABASE_URL }).catch((error) => {
+  utils ??= makeWorkerUtils({ connectionString: getConfig().databaseUrl }).catch((error) => {
     utils = undefined;
     throw error;
   });

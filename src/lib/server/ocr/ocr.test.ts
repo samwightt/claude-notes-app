@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createHttpOcr } from "./http";
 import { createMemoryOcr } from "./memory";
 
@@ -47,5 +47,28 @@ describe.skipIf(!process.env.OCR_INTEGRATION)("http ocr against the OCR service"
     const result = await ocr.recognize(await fixture());
     expect(result.text.toLowerCase()).toContain("magpie");
     expect(result.text).toContain("42");
+  });
+});
+
+describe("getOcr", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("throws when OCR_URL is not configured", async () => {
+    vi.resetModules();
+    const { stubConfigEnv } = await import("../test-env");
+    stubConfigEnv();
+    const { getOcr } = await import("./index");
+    expect(() => getOcr()).toThrow("OCR_URL is not set");
+  });
+
+  it("builds an http client from OCR_URL and reuses it", async () => {
+    vi.resetModules();
+    const { stubConfigEnv } = await import("../test-env");
+    stubConfigEnv({ OCR_URL: "http://ocr:8866" });
+    const { getOcr } = await import("./index");
+    expect(getOcr()).toBe(getOcr());
   });
 });

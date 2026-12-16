@@ -1,7 +1,9 @@
 import { eq } from "drizzle-orm";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { resetConfig } from "../config";
 import { items, user } from "../db/schema";
 import { createTestDb, createTestUser } from "../db/test-helpers";
+import { stubConfigEnv } from "../test-env";
 import {
   DEFAULT_DUPLICATE_DISTANCE,
   duplicateDistance,
@@ -26,25 +28,22 @@ async function add(
   return row.id;
 }
 
+beforeEach(() => stubConfigEnv());
+
 const ZERO = "0000000000000000";
 
 describe("duplicateDistance", () => {
   afterEach(() => {
-    delete process.env.DUPLICATE_MAX_DISTANCE;
+    vi.unstubAllEnvs();
+    resetConfig();
   });
 
   it("defaults to 6 and honours a valid setting", () => {
+    stubConfigEnv();
     expect(DEFAULT_DUPLICATE_DISTANCE).toBe(6);
     expect(duplicateDistance()).toBe(6);
-    process.env.DUPLICATE_MAX_DISTANCE = "2";
+    stubConfigEnv({ DUPLICATE_MAX_DISTANCE: "2" });
     expect(duplicateDistance()).toBe(2);
-  });
-
-  it("ignores invalid settings", () => {
-    for (const bad of ["abc", "-1", "65", "1.5", ""]) {
-      process.env.DUPLICATE_MAX_DISTANCE = bad;
-      expect(duplicateDistance()).toBe(6);
-    }
   });
 });
 

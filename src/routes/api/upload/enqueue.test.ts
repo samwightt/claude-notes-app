@@ -5,6 +5,8 @@ const enqueueHash = vi.fn<(id: string, userId: string) => Promise<void>>();
 const saveImageUpload =
   vi.fn<(...args: unknown[]) => Promise<{ id: string; exactDuplicates: string[] }>>();
 
+import { stubConfigEnv } from "../../../lib/server/test-env";
+
 vi.mock("../../../lib/server/db", () => ({ db: {} }));
 vi.mock("../../../lib/server/storage", () => ({ getStorage: () => ({}) }));
 vi.mock("../../../lib/server/jobs/queue", () => ({ enqueueThumbnail, enqueueHash }));
@@ -33,6 +35,7 @@ async function upload() {
 
 describe("POST /api/upload thumbnail job", () => {
   beforeEach(() => {
+    stubConfigEnv();
     enqueueThumbnail.mockReset().mockResolvedValue();
     enqueueHash.mockReset().mockResolvedValue();
     saveImageUpload.mockReset().mockResolvedValue({ id: "item-1", exactDuplicates: ["old"] });

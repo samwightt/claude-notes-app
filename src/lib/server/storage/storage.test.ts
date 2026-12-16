@@ -150,7 +150,9 @@ describe("s3 storage with a stubbed client", () => {
 
   it("retries bucket setup after a failure", async () => {
     let failing = true;
-    stubSend((name) => (name === "HeadBucketCommand" && failing ? s3Error("InternalError", 500) : {}));
+    stubSend((name) =>
+      name === "HeadBucketCommand" && failing ? s3Error("InternalError", 500) : {},
+    );
     const storage = createS3Storage(config);
     await expect(storage.put("k", text("v"))).rejects.toBeInstanceOf(StorageError);
     failing = false;
