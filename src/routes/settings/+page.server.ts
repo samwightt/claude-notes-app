@@ -1,4 +1,4 @@
-import { error, fail } from "@sveltejs/kit";
+import { fail } from "@sveltejs/kit";
 import { message, superValidate } from "sveltekit-superforms";
 import { valibot } from "sveltekit-superforms/adapters";
 import { auth, getAuthAdapter } from "../../lib/server/auth";
@@ -21,7 +21,7 @@ async function usernameOf(userId: string) {
 }
 
 export const load: PageServerLoad = async ({ locals, request }) => {
-  if (!locals.user) error(401, "Not signed in.");
+  const user = requireUser(locals.user);
   const rows = await auth.api.listPasskeys({ headers: request.headers });
   const passkeys = rows
     .map((row) => ({
@@ -35,8 +35,8 @@ export const load: PageServerLoad = async ({ locals, request }) => {
   const enabled = getConfig().auth.passwordAuth;
   const password = {
     enabled,
-    username: enabled ? await usernameOf(locals.user.id) : null,
-    hasPassword: enabled && (await hasPassword(await getAuthAdapter(), locals.user.id)),
+    username: enabled ? await usernameOf(user.id) : null,
+    hasPassword: enabled && (await hasPassword(await getAuthAdapter(), user.id)),
   };
   return {
     password,

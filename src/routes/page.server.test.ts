@@ -22,6 +22,12 @@ const run = (userId: string, search = "") =>
   }>;
 
 describe("/ load", () => {
+  it("rejects signed-out requests", async () => {
+    await expect(
+      load({ locals: { user: null }, url: new URL("http://localhost/") } as never),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+
   beforeAll(async () => {
     await createTestUser(db as never, "alice");
     await createTestUser(db as never, "bob");

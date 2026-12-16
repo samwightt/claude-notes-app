@@ -68,6 +68,15 @@ describe("settings page server", () => {
     expect(await getTheme()).toBe("light");
   });
 
+  it("rejects signed-out loads", async () => {
+    await expect(
+      load({
+        locals: { user: null },
+        request: new Request("http://x/settings"),
+      } as never),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+
   it("reports no password for a user who never set one", async () => {
     stubConfigEnv({ PASSWORD_AUTH: "on" });
     expect((await loadFor("u")).password).toEqual({
