@@ -8,6 +8,7 @@ vi.mock("../db", () => ({ db }));
 vi.mock("../storage", () => ({ getStorage: () => storage }));
 const recognizeItemText = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const ocr = { name: "ocr" };
+const fetchLink = vi.fn<(...args: unknown[]) => Promise<string>>();
 const hashImage = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const sweepMissingThumbnails = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const purgeTrash = vi.fn<(...args: unknown[]) => Promise<number>>();
@@ -20,6 +21,7 @@ vi.mock("./thumbnail", async (importOriginal) => ({
 }));
 vi.mock("./ocr", () => ({ recognizeItemText }));
 vi.mock("../ocr", () => ({ getOcr: () => ocr }));
+vi.mock("./fetch-link", () => ({ fetchLink }));
 vi.mock("./hash-image", () => ({ hashImage }));
 vi.mock("../auth/purge-invites", () => ({ purgeInvites }));
 vi.mock("./purge-trash", () => ({ purgeTrash }));
@@ -30,8 +32,14 @@ vi.mock("./queue", async (importOriginal) => ({
 }));
 
 const { taskList } = await import("./tasks");
-const { OCR_TASK, THUMBNAIL_TASK, SWEEP_TASK, PURGE_INVITES_TASK, PURGE_TRASH_TASK } =
-  await import("./queue");
+const {
+  FETCH_LINK_TASK,
+  OCR_TASK,
+  THUMBNAIL_TASK,
+  SWEEP_TASK,
+  PURGE_INVITES_TASK,
+  PURGE_TRASH_TASK,
+} = await import("./queue");
 const { UnprocessableImageError } = await import("./thumbnail");
 const task = taskList[THUMBNAIL_TASK] as (payload: unknown, helpers: unknown) => Promise<void>;
 
@@ -157,5 +165,53 @@ describe("purge trash task", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     await (taskList[PURGE_TRASH_TASK] as (p: unknown, h: unknown) => Promise<void>)({}, {});
     expect(purgeTrash).toHaveBeenCalledWith({ db, storage });
+  });
+});
+
+describe("fetch-link task", () => {
+  const run = taskList[FETCH_LINK_TASK] as (payload: unknown, helpers: unknown) => Promise<void>;
+  const helpers = (attempts: number, max_attempts = 5) => ({ job: { attempts, max_attempts } });
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchLink.mockReset().mockResolvedValue("ready");
+  });
+
+  it("is registered", () => {
+    expect(taskList[FETCH_LINK_TASK]).toBeTypeOf("function");
+  });
+
+  it("fetches the payload's link, scoped to its user", async () => {
+    await run({ itemId: "abc", userId: "u" }, helpers(1));
+    expect(fetchLink).toHaveBeenCalledWith("abc", "u", {
+      db,
+      storage,
+      finalAttempt: false,
+    });
+  });
+
+  it("flags the last attempt", async () => {
+    await run({ itemId: "abc", userId: "u" }, helpers(5));
+    expect(fetchLink).toHaveBeenCalledWith(
+      "abc",
+      "u",
+      expect.objectContaining({ finalAttempt: true }),
+    );
+  });
+
+  it("drops invalid payloads", async () => {
+    await run({ nope: 1 }, helpers(1));
+    await run({ itemId: "abc" }, helpers(1));
+    await run(null, helpers(1));
+    expect(fetchLink).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("invalid payload"), {
+      nope: 1,
+    });
+  });
+
+  it("lets failures propagate so the queue retries", async () => {
+    fetchLink.mockRejectedValue(new Error("timeout"));
+    await expect(run({ itemId: "abc", userId: "u" }, helpers(1))).rejects.toThrow("timeout");
   });
 });

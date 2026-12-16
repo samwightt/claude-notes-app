@@ -6,8 +6,10 @@ import { generateThumbnail, UnprocessableImageError } from "./thumbnail";
 import { getOcr } from "../ocr";
 import { recognizeItemText } from "./ocr";
 import { hashImage } from "./hash-image";
+import { fetchLink } from "./fetch-link";
 import { purgeInvites } from "../auth/purge-invites";
 import {
+  FETCH_LINK_TASK,
   HASH_TASK,
   OCR_TASK,
   PURGE_INVITES_TASK,
@@ -61,5 +63,19 @@ export const taskList: TaskList = {
     const parsed = v.safeParse(thumbnailPayload, payload);
     if (!parsed.success) return;
     await hashImage(parsed.output.itemId, parsed.output.userId, { db, storage: getStorage() });
+  },
+  [FETCH_LINK_TASK]: async (payload, helpers) => {
+    const parsed = v.safeParse(thumbnailPayload, payload);
+    if (!parsed.success) {
+      console.error(`Dropping ${FETCH_LINK_TASK} job with an invalid payload`, payload);
+      return;
+    }
+    const { itemId, userId } = parsed.output;
+    const { attempts, max_attempts: maxAttempts } = helpers.job;
+    await fetchLink(itemId, userId, {
+      db,
+      storage: getStorage(),
+      finalAttempt: attempts >= maxAttempts,
+    });
   },
 };
