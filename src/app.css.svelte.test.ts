@@ -147,3 +147,26 @@ describe("control sizing by pointer type", () => {
     for (const height of sizes) expect(height).toBeGreaterThanOrEqual(minimum);
   });
 });
+
+describe("form field background", () => {
+  const fieldBackground = (scheme: "light" | "dark") => {
+    document.documentElement.style.colorScheme = scheme;
+    const host = mount('<input type="text" /><textarea></textarea><select></select>');
+    const [input, textarea, select] = host.querySelectorAll("input, textarea, select");
+    const colors = [input, textarea, select].map((el) => getComputedStyle(el).backgroundColor);
+    const page = getComputedStyle(document.body).backgroundColor;
+    document.documentElement.style.colorScheme = "";
+    return { colors, page };
+  };
+
+  it("fills fields white in the light theme, distinct from the page", () => {
+    const { colors, page } = fieldBackground("light");
+    expect(colors).toEqual(Array(3).fill("rgb(255, 255, 255)"));
+    expect(page).not.toBe("rgb(255, 255, 255)");
+  });
+
+  it("keeps fields darker than the panel in the dark theme", () => {
+    const { colors } = fieldBackground("dark");
+    expect(colors).toEqual(Array(3).fill("rgb(31, 33, 36)"));
+  });
+});

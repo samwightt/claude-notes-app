@@ -17,6 +17,7 @@
 
   --color-page: light-dark(#c6cad0, #2b2d31);
   --color-surface: light-dark(#eceef0, #383b40);
+  --color-field: light-dark(#ffffff, #1f2124);
   --color-surface-raised: light-dark(#f7f8f9, #44484e);
   --color-border: light-dark(#878c94, #0f1012);
   --color-control-border: light-dark(#62676e, #94989f);
@@ -86,7 +87,7 @@ a {
 input:where(:not([type="radio"], [type="checkbox"], [type="file"])),
 textarea,
 select {
-  background: var(--color-page);
+  background: var(--color-field);
   color: var(--color-text);
   border: 1px solid var(--color-control-border);
   border-radius: var(--radius);
