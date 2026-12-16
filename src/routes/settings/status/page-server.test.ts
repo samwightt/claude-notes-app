@@ -54,6 +54,7 @@ describe("job status page server", () => {
       runs: { ranAt: string | null }[];
       failures: { itemId: string; at: string | null }[];
     };
+    expect(data).toMatchObject({ workerStarted: true });
     expect(data.counts).toHaveLength(4);
     expect(data.runs.every((run) => run.ranAt === null)).toBe(true);
     expect(data.failures.map((f) => f.itemId)).toEqual([mine.id]);

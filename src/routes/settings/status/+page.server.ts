@@ -3,18 +3,21 @@ import { getConfig } from "../../../lib/server/config";
 import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
 import { listRuns } from "../../../lib/server/jobs/runs";
+import { workerTablesExist } from "../../../lib/server/jobs/worker-tables";
 import { jobCounts, listFailures, retryAll, retryItem } from "../../../lib/server/jobs/status";
 import { retryKinds, type RetryKind } from "../../../lib/status/types";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals }) => {
   const user = requireUser(locals.user);
-  const [counts, runs, failures] = await Promise.all([
+  const [workerStarted, counts, runs, failures] = await Promise.all([
+    workerTablesExist(db),
     jobCounts(db, user.id),
     listRuns(db),
     listFailures(db, user.id),
   ]);
   return {
+    workerStarted,
     counts,
     runs: runs.map((run) => ({ ...run, ranAt: run.ranAt?.toISOString() ?? null })),
     failures: failures.map((failure) => ({ ...failure, at: failure.at?.toISOString() ?? null })),

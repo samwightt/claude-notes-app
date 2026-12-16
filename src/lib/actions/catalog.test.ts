@@ -2,7 +2,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { actionCatalog } from "./catalog";
-import { layers } from "./registry";
+import { arrowAndVim, layers } from "./keys";
+import * as registryModule from "./registry";
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -17,6 +18,8 @@ const arrowKeys: Record<string, string[]> = {
   "arrowAndVim.right": ["ArrowRight", "l"],
   "arrowAndVim.up": ["ArrowUp", "k"],
   "arrowAndVim.down": ["ArrowDown", "j"],
+  "shiftArrowAndVim.left": ["Shift+ArrowLeft", "H"],
+  "shiftArrowAndVim.right": ["Shift+ArrowRight", "L"],
 };
 
 type Declared = { keys: string[]; layer: string };
@@ -29,7 +32,7 @@ for (const file of sourceFiles("src")) {
   const starts = [...text.matchAll(/\bid: "([a-z][a-z0-9.-]*)",?\s*(?:\n\s*)?label:/g)];
   starts.forEach((match, index) => {
     const chunk = text.slice(match.index, starts[index + 1]?.index ?? text.length);
-    const keys = chunk.match(/keys: (arrowAndVim\.\w+|\[[^\]]*\])/)![1];
+    const keys = chunk.match(/keys: ((?:shiftArrow|arrow)AndVim\.\w+|\[[^\]]*\])/)![1];
     declared.set(match[1], {
       keys: arrowKeys[keys] ?? (JSON.parse(keys.replace(/,\s*]/, "]")) as string[]),
       layer: chunk.match(/layer: "(\w+)"/)?.[1] ?? "page",
@@ -74,6 +77,8 @@ describe("action catalog", () => {
       ["ArrowRight", "l"],
       ["ArrowUp", "k"],
       ["ArrowDown", "j"],
+      ["Shift+ArrowLeft", "H"],
+      ["Shift+ArrowRight", "L"],
     ];
     const problems = actionCatalog.flatMap((action) => [
       ...(action.layer && !layers.includes(action.layer) ? [`${action.id}: layer`] : []),
@@ -82,5 +87,13 @@ describe("action catalog", () => {
         .map(([arrow]) => `${action.id}: ${arrow} without its vim key`),
     ]);
     expect(problems).toEqual([]);
+  });
+
+  it("shares one owner for the key pairs and layers, without importing the registry", () => {
+    expect(registryModule.arrowAndVim).toBe(arrowAndVim);
+    expect(registryModule.layers).toBe(layers);
+    for (const file of ["src/lib/actions/catalog.ts", "src/lib/actions/keys.ts"]) {
+      expect(readFileSync(file, "utf8")).not.toMatch(/from "\.\/registry/);
+    }
   });
 });

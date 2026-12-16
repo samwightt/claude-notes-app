@@ -71,6 +71,26 @@ describe("library", () => {
   });
 });
 
+describe("library importedSources", () => {
+  it("lists only the caller's imported sources", async () => {
+    const { alice, bob } = await setup();
+    await alice.items.insert({ kind: "note", body: "a", importSource: "mymind:card:1" });
+    await alice.items.insert({ kind: "note", body: "plain" });
+    await bob.items.insert({ kind: "note", body: "b", importSource: "mymind:card:2" });
+    expect([...(await alice.items.importedSources())]).toEqual(["mymind:card:1"]);
+    expect([...(await bob.items.importedSources())]).toEqual(["mymind:card:2"]);
+  });
+
+  it("lets two users import the same source but not one user twice", async () => {
+    const { alice, bob } = await setup();
+    await alice.items.insert({ kind: "note", body: "a", importSource: "s" });
+    await bob.items.insert({ kind: "note", body: "b", importSource: "s" });
+    await expect(
+      alice.items.insert({ kind: "note", body: "again", importSource: "s" }),
+    ).rejects.toThrow(/items_user_import_source_unique|duplicate|Failed query/);
+  });
+});
+
 describe("library findLive", () => {
   it("returns only the owner's live items among the ids and ignores invalid ids", async () => {
     const { alice, bob } = await setup();
@@ -165,7 +185,13 @@ describe("library board with notes", () => {
     const newest = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(3) });
     await bob.items.insert({ kind: "note", body: "bob's note", createdAt: at(4) });
 
-    expect(await alice.items.countBoard()).toEqual({ images: 2, notes: 1, links: 0, total: 3 });
+    expect(await alice.items.countBoard()).toEqual({
+      images: 2,
+      notes: 1,
+      links: 0,
+      groups: 0,
+      total: 3,
+    });
     expect((await alice.items.listBoard({ limit: 10, offset: 0 })).map((r) => r.id)).toEqual([
       newest.id,
       note.id,
@@ -198,6 +224,7 @@ describe("library board with notes", () => {
       newerId: third.id,
       olderId: first.id,
       index: 1,
+      total: 3,
     });
   });
 
@@ -220,6 +247,7 @@ describe("library board with notes", () => {
       newerId: newest.id,
       olderId: oldest.id,
       index: 1,
+      total: 3,
     });
   });
 
@@ -233,6 +261,7 @@ describe("library board with notes", () => {
       newerId: newer.id,
       olderId: older.id,
       index: 1,
+      total: 3,
     });
   });
 
@@ -274,6 +303,76 @@ describe("library board with notes", () => {
   });
 });
 
+describe("library board with groups", () => {
+  async function groupWithMembers(lib: Awaited<ReturnType<typeof setup>>["alice"], n: number) {
+    const set = await lib.items.insert({ kind: "set", title: "Trip" });
+    const members = [];
+    for (let i = 0; i < n; i++) {
+      members.push(
+        await lib.items.insert({ kind: "image", ...imageFile(), groupId: set.id, position: i }),
+      );
+    }
+    return { set, members };
+  }
+
+  it("shows one cell per group, hides its members and counts cells", async () => {
+    const { alice } = await setup();
+    const loose = await alice.items.insert({ kind: "image", ...imageFile() });
+    const { set, members } = await groupWithMembers(alice, 3);
+    const rows = await alice.items.listBoard({ limit: 60, offset: 0 });
+    expect(rows.map((r) => r.id).sort()).toEqual([loose.id, set.id].sort());
+    expect(rows.some((r) => members.some((m) => m.id === r.id))).toBe(false);
+    expect(await alice.items.countBoard()).toMatchObject({ images: 1, groups: 1, total: 2 });
+  });
+
+  it("summarises a group with its live member count and first member as cover", async () => {
+    const { alice } = await setup();
+    const { set, members } = await groupWithMembers(alice, 3);
+    const summaries = await alice.items.groupSummaries([set.id, "not-a-uuid"]);
+    expect(summaries.get(set.id)).toEqual({ count: 3, coverId: members[0].id, coverFailed: false });
+  });
+
+  it("hides a group whose members are all in the trash", async () => {
+    const { db, alice } = await setup();
+    const { set, members } = await groupWithMembers(alice, 1);
+    expect((await alice.items.listBoard({ limit: 60, offset: 0 })).map((r) => r.id)).toEqual([
+      set.id,
+    ]);
+    await db.update(items).set({ deletedAt: new Date() }).where(eq(items.id, members[0].id));
+    expect(await alice.items.listBoard({ limit: 60, offset: 0 })).toEqual([]);
+    expect(await alice.items.countBoard()).toMatchObject({ groups: 0, total: 0 });
+  });
+
+  it("shows individual members instead of group cells when filtering by tag", async () => {
+    const { alice } = await setup();
+    const { set, members } = await groupWithMembers(alice, 2);
+    await alice.tags.addToItem(members[0].id, "beach");
+    const rows = await alice.items.listBoard({ limit: 60, offset: 0, tag: "beach" });
+    expect(rows.map((r) => r.id)).toEqual([members[0].id]);
+    expect(rows.some((r) => r.id === set.id)).toBe(false);
+    expect(await alice.items.countBoard(undefined, "beach")).toMatchObject({
+      images: 1,
+      groups: 0,
+    });
+  });
+
+  it("picks the first live image member as the cover", async () => {
+    const { db, alice } = await setup();
+    const { set, members } = await groupWithMembers(alice, 3);
+    await db.update(items).set({ deletedAt: new Date() }).where(eq(items.id, members[0].id));
+    const summary = (await alice.items.groupSummaries([set.id])).get(set.id);
+    expect(summary).toMatchObject({ count: 2, coverId: members[1].id });
+  });
+
+  it("does not summarise or count another user's group", async () => {
+    const { alice, bob } = await setup();
+    const { set } = await groupWithMembers(alice, 2);
+    expect((await bob.items.groupSummaries([set.id])).size).toBe(0);
+    expect((await bob.items.listBoard({ limit: 60, offset: 0 })).length).toBe(0);
+    expect(await bob.items.countBoard()).toMatchObject({ groups: 0, total: 0 });
+  });
+});
+
 describe("library board with links", () => {
   const link = (n: number, extra: object = {}) => ({
     kind: "link" as const,
@@ -291,7 +390,13 @@ describe("library board with links", () => {
     const note = await alice.items.insert({ kind: "note", body: "n", createdAt: at(3) });
     await bob.items.insert(link(4));
 
-    expect(await alice.items.countBoard()).toEqual({ images: 1, notes: 1, links: 1, total: 3 });
+    expect(await alice.items.countBoard()).toEqual({
+      images: 1,
+      notes: 1,
+      links: 1,
+      groups: 0,
+      total: 3,
+    });
     expect((await alice.items.listBoard({ limit: 10, offset: 0 })).map((r) => r.id)).toEqual([
       note.id,
       saved.id,
@@ -336,6 +441,7 @@ describe("library image neighbours", () => {
       newerId: third.id,
       olderId: first.id,
       index: 1,
+      total: 3,
     });
     expect(await alice.items.neighbours(third.id)).toMatchObject({ newerId: null, index: 0 });
     expect(await alice.items.neighbours(first.id)).toMatchObject({ olderId: null, index: 2 });
@@ -349,6 +455,7 @@ describe("library image neighbours", () => {
       newerId: null,
       olderId: null,
       index: 0,
+      total: 1,
     });
   });
 });
@@ -429,6 +536,7 @@ describe("library image neighbours with equal timestamps", () => {
         newerId: board[i - 1] ?? null,
         olderId: board[i + 1] ?? null,
         index: i,
+        total: 4,
       });
     }
   });

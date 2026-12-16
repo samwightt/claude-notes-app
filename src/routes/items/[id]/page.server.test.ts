@@ -20,6 +20,7 @@ const run = (userId: string, id: string) =>
     olderId: string | null;
     strip: string[];
     boardPage: number;
+    position: { current: number; total: number };
   }>;
 
 const ids: string[] = [];
@@ -82,6 +83,12 @@ describe("/items/[id] load", () => {
     expect((await run("alice", ids[60])).boardPage).toBe(1);
     expect((await run("alice", ids[1])).boardPage).toBe(1);
     expect((await run("alice", ids[0])).boardPage).toBe(2);
+  });
+
+  it("reports the position among the user's board items, not other users'", async () => {
+    expect((await run("alice", ids[60])).position).toEqual({ current: 1, total: 62 });
+    expect((await run("alice", ids[0])).position).toEqual({ current: 61, total: 62 });
+    expect((await run("bob", bobImage)).position).toEqual({ current: 1, total: 1 });
   });
 
   it("loads a note with its whole text", async () => {
@@ -277,5 +284,26 @@ describe("/items/[id] tag actions", () => {
     await expect(
       act("addTag", "alice", "00000000-0000-4000-8000-000000000000", { name: "x" }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("/items/[id] load for a group", () => {
+  it("opens the group at the position in the URL and hides it from other users", async () => {
+    const { createGroup, addMember } = await import("../../../lib/server/groups");
+    const group = await createGroup(db as never, "alice", { title: "Trip" });
+    await addMember(db as never, "alice", group.id, ids[0]);
+    await addMember(db as never, "alice", group.id, ids[1]);
+    const open = (userId: string, n?: string) =>
+      load({
+        locals: { user: { id: userId } },
+        params: { id: group.id },
+        url: new URL(`http://x/items/${group.id}${n ? `?n=${n}` : ""}`),
+      } as never) as Promise<{ kind: string; position: number; item: { id: string } }>;
+    expect(await open("alice", "2")).toMatchObject({
+      kind: "group",
+      position: 2,
+      item: { id: ids[1] },
+    });
+    await expect(open("bob")).rejects.toMatchObject({ status: 404 });
   });
 });

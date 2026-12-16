@@ -1,7 +1,15 @@
 import { actionCatalog, type CatalogAction } from "./catalog.js";
 
-export const layers = ["dialog", "form", "toast", "page"] as const;
-export type Layer = (typeof layers)[number];
+import {
+  arrowAndVim,
+  keyPairs,
+  layers,
+  normalizeKey,
+  shiftArrowAndVim,
+  type Layer,
+} from "./keys.js";
+
+export { arrowAndVim, layers, normalizeKey, shiftArrowAndVim, type Layer };
 
 export type Action = {
   id: string;
@@ -23,13 +31,6 @@ function layerRank(action: Action) {
 
 export type Registry = ReturnType<typeof createRegistry>;
 
-export const arrowAndVim = {
-  left: ["ArrowLeft", "h"],
-  right: ["ArrowRight", "l"],
-  up: ["ArrowUp", "k"],
-  down: ["ArrowDown", "j"],
-};
-
 export function createRegistry(
   options: { onCollision?: (collision: Collision) => void; catalog?: CatalogAction[] } = {},
 ) {
@@ -48,7 +49,7 @@ export function createRegistry(
 
   function register(...added: Action[]) {
     for (const action of added) {
-      for (const [arrow, vim] of Object.values(arrowAndVim)) {
+      for (const [arrow, vim] of keyPairs) {
         if (action.keys.includes(arrow) && !action.keys.includes(vim)) {
           throw new Error(`Action ${action.id} binds ${arrow} without ${vim}`);
         }
@@ -181,15 +182,10 @@ function activatesNatively(target: EventTarget | null, key: string) {
   return element.getAttribute?.("role") === "button";
 }
 
-function normalizeKey(event: KeyboardEvent) {
-  return !event.shiftKey && event.key.length === 1 ? event.key.toLowerCase() : event.key;
-}
-
 export function handleKeydown(registry: Registry, event: KeyboardEvent) {
   if (event.defaultPrevented) return false;
   if (event.ctrlKey || event.metaKey || event.altKey) return false;
   if (event.isComposing) return false;
-  if (event.shiftKey && event.key.startsWith("Arrow")) return false;
   const typing = isTypingTarget(event.target);
   if (typing && event.key.length === 1) return false;
   if (

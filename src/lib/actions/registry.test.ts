@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { arrowAndVim, createRegistry, handleKeydown, isTypingTarget } from "./registry.js";
+import {
+  arrowAndVim,
+  createRegistry,
+  handleKeydown,
+  isTypingTarget,
+  shiftArrowAndVim,
+} from "./registry.js";
 
 function target(props: object) {
   return props as EventTarget;
@@ -222,13 +228,34 @@ describe("guards", () => {
     expect(again).toHaveBeenCalledOnce();
   });
 
-  it("leaves shift+arrow and composing keys alone", () => {
+  it("leaves shift+arrow alone for plain arrow bindings and composing keys alone", () => {
     const registry = createRegistry();
     const run = vi.fn<() => void>();
     registry.register({ id: "a", label: "A", keys: ["ArrowLeft", "h"], run });
     expect(handleKeydown(registry, keyEvent("ArrowLeft", { shiftKey: true }))).toBe(false);
     expect(handleKeydown(registry, keyEvent("h", { isComposing: true }))).toBe(false);
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it("dispatches shift+arrow as its own key and pairs it with the shifted vim key", () => {
+    const registry = createRegistry();
+    const run = vi.fn<() => void>();
+    registry.register({ id: "m", label: "M", keys: shiftArrowAndVim.left, run });
+    expect(handleKeydown(registry, keyEvent("ArrowLeft", { shiftKey: true }))).toBe(true);
+    expect(handleKeydown(registry, keyEvent("H", { shiftKey: true }))).toBe(true);
+    expect(handleKeydown(registry, keyEvent("ArrowLeft"))).toBe(false);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a shift+arrow binding without its vim key", () => {
+    expect(() =>
+      createRegistry().register({
+        id: "bad",
+        label: "Bad",
+        keys: ["Shift+ArrowLeft"],
+        run: () => {},
+      }),
+    ).toThrow(/Shift\+ArrowLeft without H/);
   });
 });
 

@@ -18,7 +18,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const requested = parsePage(url.searchParams.get("page"));
   const filter = parseDateFilter(url.searchParams);
   const tag = parseTagFilter(url.searchParams);
-  const { images, notes, links, total } = await items.countBoard(filter, tag);
+  const { images, notes, links, groups, total } = await items.countBoard(filter, tag);
   const pages = pageCount(total);
   if (requested > pages) redirect(303, pageHref(pages, url.searchParams));
   const rows = await items.listBoard({
@@ -27,6 +27,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     filter,
     tag,
   });
+  const summaries = await items.groupSummaries(
+    rows.filter((row) => row.kind === "set").map((row) => row.id),
+  );
   return {
     tag,
     tags: await tags.listWithCounts(),
@@ -35,8 +38,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     page: requested,
     pages,
     total,
-    counts: { images, notes, links },
-    items: rows.map(toBoardItem),
+    counts: { images, notes, links, groups },
+    items: rows.map((row) => toBoardItem(row, summaries.get(row.id))),
     addLinkForm: await superValidate(valibot(addLinkSchema)),
   };
 };

@@ -67,6 +67,18 @@ describe("NoteDetail", () => {
       .toHaveAttribute("href", "/?page=3");
   });
 
+  it("shows the position next to the title when given", async () => {
+    render(NoteDetail, {
+      ...tagProps,
+      note,
+      boardPage: 1,
+      newerId: null,
+      olderId: null,
+      position: { current: 2, total: 9 },
+    });
+    await expect.element(page.getByText("2 of 9")).toBeVisible();
+  });
+
   it("shows the first line only in the header", async () => {
     render(NoteDetail, {
       ...tagProps,
@@ -114,6 +126,14 @@ describe("NoteDetail", () => {
     expect(mocks.goto).toHaveBeenLastCalledWith("/items/n0");
     handleKeydown(registry, new KeyboardEvent("keydown", { key: "l", cancelable: true }));
     expect(mocks.goto).toHaveBeenLastCalledWith("/items/n2");
+  });
+
+  it("places the tags right after the body instead of at the bottom of a tall panel", async () => {
+    render(NoteDetail, { ...tagProps, note, boardPage: 1, newerId: null, olderId: null });
+    const body = page.getByRole("button", { name: "Edit note" }).element();
+    const tags = page.getByRole("heading", { name: "Tags" }).element();
+    const gap = tags.getBoundingClientRect().top - body.getBoundingClientRect().bottom;
+    expect(gap).toBeLessThan(48);
   });
 
   it("shows the body as a bordered field aligned with the date line", async () => {

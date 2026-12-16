@@ -11,6 +11,10 @@ describe("key names", () => {
     expect(keyName(" ")).toBe("Space");
   });
 
+  it("spells shifted arrows", () => {
+    expect(keyName("Shift+ArrowLeft")).toBe("Shift+←");
+  });
+
   it("leaves other keys as they are", () => {
     expect(keyName("h")).toBe("h");
     expect(keyName("Enter")).toBe("Enter");

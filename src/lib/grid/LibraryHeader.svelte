@@ -14,8 +14,8 @@
   <div class="tools">
     {#if density}<DensitySwitch bind:density />{/if}
     {#if onupload}
-      <span class="hint">or paste, or drop files anywhere on the page</span>
       <button type="button" onclick={onupload}>Upload images</button>
+      <span class="hint">Paste or drop files anywhere</span>
     {/if}
   </div>
 </header>

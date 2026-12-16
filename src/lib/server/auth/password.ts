@@ -12,13 +12,14 @@ import {
 import { passwordPaths } from "../../password-client";
 import type { Database } from "../db/types";
 import { clearAttempts, reserveAttempt, userThrottleKey } from "./password-throttle";
+import { assertFreshSession, revokeOtherSessions } from "./fresh-session";
 import { recordSignIn } from "./sign-in-activity";
 import { assertCanRemovePassword } from "./sign-in-methods";
 import {
   completeRegistration,
   inviteFromHeaders,
   resolveNewUser,
-  setupGateFrom,
+  type SetupGate,
 } from "./registration";
 
 const disabled = () => new APIError("NOT_FOUND", { message: "Password sign-in is turned off." });
@@ -109,13 +110,6 @@ async function checkCurrentPassword(
   await clearAttempts(db, key);
 }
 
-async function revokeOtherSessions(ctx: AuthContext, userId: string, keepToken: string) {
-  const sessions = await ctx.internalAdapter.listSessions(userId);
-  for (const session of sessions) {
-    if (session.token !== keepToken) await ctx.internalAdapter.deleteSession(session.token);
-  }
-}
-
 const rule = (path: string, window: number, max: number) => ({
   pathMatcher: (candidate: string) => candidate === path,
   window,
@@ -125,11 +119,11 @@ const rule = (path: string, window: number, max: number) => ({
 export function passwordAuth({
   enabled,
   db,
-  setupToken,
+  setupGate,
 }: {
   enabled: boolean;
   db: Database;
-  setupToken?: string;
+  setupGate: SetupGate;
 }) {
   return {
     id: "magpie-password",
@@ -193,15 +187,22 @@ export function passwordAuth({
           if (!enabled) throw disabled();
           const body = parseBody(signUpBody, ctx.body);
           const invite = inviteFromHeaders(ctx.headers);
-          const gate = setupGateFrom(setupToken, ctx.headers);
-          const user = await resolveNewUser(ctx.context.adapter, body.context, invite, gate);
+          const setupAccepted = setupGate(ctx.headers);
+          const user = await resolveNewUser(
+            ctx.context.adapter,
+            body.context,
+            invite,
+            setupAccepted,
+          );
           const username = normalizeUsername(body.username);
           const hash = await ctx.context.password.hash(body.password);
           try {
             await ctx.context.adapter.transaction(async (trx) => {
               const adapter = trx as unknown as DBAdapter;
               if (await findUserByUsername(adapter, username)) throw usernameTaken();
-              await completeRegistration(adapter, user, body.context, invite, { username }, gate);
+              await completeRegistration(adapter, user, body.context, invite, setupAccepted, {
+                username,
+              });
               await adapter.create({
                 model: "account",
                 data: {
@@ -249,6 +250,7 @@ export function passwordAuth({
             return ctx.json({ ok: true });
           }
 
+          assertFreshSession(session.session);
           if (!body.username) throw new APIError("BAD_REQUEST", { message: "Enter a username" });
           const username = normalizeUsername(body.username);
           const taken = await findUserByUsername(ctx.context.adapter, username);
@@ -289,6 +291,7 @@ export function passwordAuth({
           await assertCanRemovePassword(ctx.context.adapter, userId);
           await ctx.context.internalAdapter.deleteAccount(account.id);
           await ctx.context.internalAdapter.updateUser(userId, { username: null });
+          await revokeOtherSessions(ctx.context, userId, session.session.token);
           return ctx.json({ ok: true });
         },
       ),

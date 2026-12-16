@@ -30,6 +30,10 @@ A user can never remove their last sign-in method: removing the last passkey nee
 
 `PASSKEY_RP_ID` must be the bare hostname you browse to (for example `magpie.tail1234.ts.net`, no scheme or port) and `ORIGIN` the full HTTPS URL (`https://magpie.tail1234.ts.net`); WebAuthn refuses non-HTTPS origins other than `localhost`, so use `tailscale serve`. A passkey is bound to the RP ID, so changing the hostname orphans existing passkeys. Registration requires discoverable credentials and sets no `authenticatorAttachment`, so platform, security-key and phone (hybrid, QR code) authenticators all work. The login page offers both the button and browser autofill (conditional UI); signing in from a desktop with no local passkey shows the browser's "use a phone or tablet" option. Set `PW_CHROMIUM` to a Chromium path if Playwright's own browser isn't installed.
 
+## Deploying
+
+See `docs/deploy.md` for the production stack (`compose.prod.yaml`, the `Dockerfile`, `tailscale serve`) and how to update it.
+
 ## Services
 
 `compose.yaml` runs Postgres and RustFS. Ports are published on `127.0.0.1` only, credentials come from `.env` (compose refuses to start if one is missing), and `mise run up` waits for both healthchecks. `DATABASE_URL` repeats the Postgres credentials, so change them in both places. Postgres only reads `POSTGRES_*` when it first creates the volume, so on an existing install change the password with `ALTER USER` or recreate the `pgdata` volume (which loses its data). The `.env.example` values are for local dev only; pick real secrets anywhere the machine is reachable.
