@@ -16,9 +16,11 @@ const mocks = vi.hoisted(() => ({
   goto: vi.fn<(href: string) => Promise<void>>(),
   setTrashed: vi.fn<(id: string, trashed: boolean) => Promise<boolean>>(),
 }));
-vi.mock("$app/navigation", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("$app/navigation")>()),
+vi.mock("$app/navigation", () => ({
   goto: mocks.goto,
+  beforeNavigate: vi.fn(),
+  afterNavigate: vi.fn(),
+  invalidateAll: vi.fn(),
 }));
 vi.mock("#lib/trash/client.js", () => ({ setTrashed: mocks.setTrashed }));
 

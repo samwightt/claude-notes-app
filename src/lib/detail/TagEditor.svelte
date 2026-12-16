@@ -17,6 +17,7 @@
   const { form, errors, enhance } = superForm(initial, {
     validators: valibot(addTagSchema),
     resetForm: true,
+    applyAction: false,
   });
 
   const suggestions = $derived(
