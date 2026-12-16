@@ -21,8 +21,9 @@
             href={isActive(tag.name) ? tagHref(null, params) : tagHref(tag.name, params)}
             aria-current={isActive(tag.name) ? "true" : undefined}
             class:active={isActive(tag.name)}
+            title={tag.name}
           >
-            {tag.name} <span class="count">{tag.count}</span>
+            <span class="name">{tag.name}</span> <span class="count">{tag.count}</span>
           </a>
         </li>
       {/each}
@@ -49,6 +50,8 @@
   }
 
   ul {
+    min-width: 0;
+    max-width: 100%;
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-1);
@@ -57,16 +60,30 @@
     list-style: none;
   }
 
+  li {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   li a {
     display: inline-flex;
     gap: var(--space-1);
     align-items: center;
-    min-height: var(--touch-target);
+    min-width: 0;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-height: var(--chip-height);
     padding: 0 var(--space-2);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-page);
     text-decoration: none;
+  }
+
+  li a .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   li a.active {

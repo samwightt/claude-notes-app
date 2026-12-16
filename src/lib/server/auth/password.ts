@@ -18,7 +18,7 @@ import {
   completeRegistration,
   inviteFromHeaders,
   resolveNewUser,
-  setupGateFrom,
+  type SetupGate,
 } from "./registration";
 
 const disabled = () => new APIError("NOT_FOUND", { message: "Password sign-in is turned off." });
@@ -125,11 +125,11 @@ const rule = (path: string, window: number, max: number) => ({
 export function passwordAuth({
   enabled,
   db,
-  setupToken,
+  setupGate,
 }: {
   enabled: boolean;
   db: Database;
-  setupToken?: string;
+  setupGate: SetupGate;
 }) {
   return {
     id: "magpie-password",
@@ -193,15 +193,22 @@ export function passwordAuth({
           if (!enabled) throw disabled();
           const body = parseBody(signUpBody, ctx.body);
           const invite = inviteFromHeaders(ctx.headers);
-          const gate = setupGateFrom(setupToken, ctx.headers);
-          const user = await resolveNewUser(ctx.context.adapter, body.context, invite, gate);
+          const setupAccepted = setupGate(ctx.headers);
+          const user = await resolveNewUser(
+            ctx.context.adapter,
+            body.context,
+            invite,
+            setupAccepted,
+          );
           const username = normalizeUsername(body.username);
           const hash = await ctx.context.password.hash(body.password);
           try {
             await ctx.context.adapter.transaction(async (trx) => {
               const adapter = trx as unknown as DBAdapter;
               if (await findUserByUsername(adapter, username)) throw usernameTaken();
-              await completeRegistration(adapter, user, body.context, invite, { username }, gate);
+              await completeRegistration(adapter, user, body.context, invite, setupAccepted, {
+                username,
+              });
               await adapter.create({
                 model: "account",
                 data: {
