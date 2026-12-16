@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
 import { items, tags } from "../db/schema";
 import { eq } from "drizzle-orm";
-import { isTrashableKind, library } from ".";
+import { isLibraryKind, library } from ".";
 
 async function setup() {
   const db = await createTestDb();
@@ -257,8 +257,8 @@ describe("library board with notes", () => {
     expect(await bob.items.restore(set.id)).toBe(false);
     expect(await alice.items.listTrashed()).toEqual([]);
     expect(await alice.items.purgeTrashedBefore(new Date(Date.now() + 1000))).toEqual([]);
-    expect(isTrashableKind("link")).toBe(true);
-    expect(isTrashableKind("set")).toBe(false);
+    expect(isLibraryKind("link")).toBe(true);
+    expect(isLibraryKind("set")).toBe(false);
   });
 
   it("trashes and restores a note like an image", async () => {

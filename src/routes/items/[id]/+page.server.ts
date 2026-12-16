@@ -3,7 +3,7 @@ import { message, superValidate } from "sveltekit-superforms";
 import { valibot } from "sveltekit-superforms/adapters";
 import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
-import { isBoardKind, library } from "../../../lib/server/library";
+import { isLibraryKind, library } from "../../../lib/server/library";
 import { noteName } from "../../../lib/notes/excerpt";
 import { linkHost } from "../../../lib/link-url";
 import { PAGE_SIZE } from "../../../lib/grid/pagination";
@@ -13,7 +13,7 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ locals, params }) => {
   const { items, tags, events } = library(db, requireUser(locals.user).id);
   const item = await items.find(params.id);
-  if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
+  if (!item || !isLibraryKind(item.kind) || item.deletedAt) error(404, "Item not found");
   const { newerId, olderId, index } = await items.neighbours(item.id);
   const boardPage = Math.floor(index / PAGE_SIZE) + 1;
   const shared = {
@@ -90,7 +90,7 @@ async function taggableLibrary(locals: App.Locals, id: string) {
   const user = requireUser(locals.user);
   const lib = library(db, user.id);
   const item = await lib.items.find(id);
-  if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
+  if (!item || !isLibraryKind(item.kind) || item.deletedAt) error(404, "Item not found");
   return lib;
 }
 
