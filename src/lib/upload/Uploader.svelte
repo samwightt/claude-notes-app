@@ -4,13 +4,13 @@
   import { createDragTracker } from "./drag-tracker.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { isTypingTarget } from "#lib/actions/registry.js";
-  import { saveLinkRequest, type SaveLinkResult } from "#lib/links/client.js";
-  import { createNote, type SaveNoteResult } from "#lib/notes/client.js";
-  import { urlFromTransfer } from "#lib/link-url.js";
+  import { classifyDrop, classifyPaste, hasUriList } from "#lib/capture/classify.js";
+  import { reportSave, type SaveResult } from "#lib/http/save-result.js";
+  import { saveLinkRequest } from "#lib/links/client.js";
+  import { createNote } from "#lib/notes/client.js";
   import { toasts as sharedToasts } from "#lib/toast/toasts.svelte.js";
   import {
     createUploadQueue,
-    filesFromTransfer,
     hasFiles,
     xhrUpload,
   } from "./upload-queue.svelte.js";
@@ -18,8 +18,8 @@
   type Props = {
     dragging?: boolean;
     overlay?: boolean;
-    save?: (url: string) => Promise<SaveLinkResult>;
-    saveNote?: (body: string) => Promise<SaveNoteResult>;
+    save?: (url: string) => Promise<SaveResult>;
+    saveNote?: (body: string) => Promise<SaveResult>;
     toasts?: Pick<typeof sharedToasts, "success" | "error" | "note">;
   };
   let {
@@ -60,18 +60,8 @@
 
   let internalDrag = false;
 
-  async function saveText(body: string) {
-    const result = await saveNote(body);
-    if (!result.ok) return toasts.error(result.error);
-    toasts.success("Note saved");
-    await invalidateAll().catch(() => undefined);
-  }
-
-  async function saveUrl(url: string) {
-    const result = await save(url);
-    if (!result.ok) return toasts.error(result.error);
-    toasts.success(result.message);
-    await invalidateAll().catch(() => undefined);
+  async function capture(result: Promise<SaveResult>) {
+    if (reportSave(await result, toasts)) await invalidateAll().catch(() => undefined);
   }
 
   let input = $state<HTMLInputElement>();
@@ -88,26 +78,16 @@
 
   function onPaste(event: ClipboardEvent) {
     if (isTypingTarget(event.target)) return;
-    const files = filesFromTransfer(event.clipboardData);
-    if (files.length > 0) {
-      event.preventDefault();
-      queue.add(files);
-      return;
-    }
-    const url = urlFromTransfer(event.clipboardData);
-    if (url) {
-      event.preventDefault();
-      void saveUrl(url);
-      return;
-    }
-    const text = event.clipboardData?.getData("text/plain") ?? "";
-    if (text.trim() === "") return;
+    const captured = classifyPaste(event.clipboardData);
+    if (!captured || captured.kind === "bad-link") return;
     event.preventDefault();
-    void saveText(text);
+    if (captured.kind === "files") queue.add(captured.files);
+    else if (captured.kind === "url") void capture(save(captured.url));
+    else void capture(saveNote(captured.text));
   }
 
-  function hasUrl(transfer: DataTransfer | null, target: EventTarget | null) {
-    return !internalDrag && !isTypingTarget(target) && !!transfer && [...transfer.types].includes("text/uri-list");
+  function acceptsUrl(transfer: DataTransfer | null, target: EventTarget | null) {
+    return !internalDrag && !isTypingTarget(target) && hasUriList(transfer);
   }
 
   function onDragEnter(event: DragEvent) {
@@ -117,7 +97,7 @@
   }
 
   function onDragOver(event: DragEvent) {
-    if (!hasFiles(event.dataTransfer) && !hasUrl(event.dataTransfer, event.target)) return;
+    if (!hasFiles(event.dataTransfer) && !acceptsUrl(event.dataTransfer, event.target)) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
   }
@@ -127,19 +107,16 @@
   }
 
   function onDrop(event: DragEvent) {
-    const acceptsUrl = hasUrl(event.dataTransfer, event.target);
+    const urlAllowed = acceptsUrl(event.dataTransfer, event.target);
     internalDrag = false;
-    if (!hasFiles(event.dataTransfer)) {
-      if (!acceptsUrl) return;
-      event.preventDefault();
-      const url = urlFromTransfer(event.dataTransfer);
-      if (url) void saveUrl(url);
-      else toasts.error("Drop a single http or https link");
-      return;
-    }
+    const captured = hasFiles(event.dataTransfer) || urlAllowed ? classifyDrop(event.dataTransfer) : null;
+    if (!captured) return;
     event.preventDefault();
-    drag.reset();
-    queue.add(filesFromTransfer(event.dataTransfer));
+    if (captured.kind === "files") {
+      drag.reset();
+      queue.add(captured.files);
+    } else if (captured.kind === "url") void capture(save(captured.url));
+    else toasts.error("Drop a single http or https link");
   }
 
   function onChoose() {

@@ -264,7 +264,7 @@ describe("Uploader", () => {
     }
 
     beforeEach(() => {
-      saveNote.mockReset().mockResolvedValue({ ok: true });
+      saveNote.mockReset().mockResolvedValue({ ok: true, message: "Note saved" });
       save.mockReset().mockResolvedValue({ ok: true, message: "Link saved" });
       toasts.success.mockReset();
       toasts.error.mockReset();

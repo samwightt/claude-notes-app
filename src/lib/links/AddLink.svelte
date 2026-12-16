@@ -3,6 +3,7 @@
   import { defaults, superForm } from "sveltekit-superforms";
   import { valibot } from "sveltekit-superforms/adapters";
   import InlinePanel from "#lib/capture/InlinePanel.svelte";
+  import { reportSave } from "#lib/http/save-result.js";
   import { openPanel } from "#lib/capture/open-panel.svelte.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { addLinkSchema } from "#lib/link-url.js";
@@ -33,12 +34,10 @@
       serverError = null;
       const result = await save(form.data.url);
       busy = false;
-      if (!result.ok) {
-        serverError = result.error;
-        toasts.error(result.error);
+      if (!reportSave(result, toasts)) {
+        if (!result.ok) serverError = result.error;
         return;
       }
-      toasts.success(result.message);
       await close();
       await onsaved?.();
     },
