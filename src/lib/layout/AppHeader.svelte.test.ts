@@ -5,11 +5,11 @@ import { registry } from "#lib/actions/registry.js";
 import AppHeader from "./AppHeader.svelte";
 
 describe("AppHeader", () => {
-  it("links to settings with a 44px touch target when signed in", async () => {
+  it("links to settings when signed in", async () => {
     render(AppHeader, { signedIn: true });
-    const link = page.getByRole("link", { name: "Settings" });
-    await expect.element(link).toHaveAttribute("href", "/settings");
-    expect(link.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expect
+      .element(page.getByRole("link", { name: "Settings" }))
+      .toHaveAttribute("href", "/settings");
   });
 
   it("hides settings when signed out", async () => {

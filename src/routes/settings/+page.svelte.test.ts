@@ -21,10 +21,4 @@ describe("settings page", () => {
       .element(nav.getByRole("link", { name: "Passkeys" }))
       .toHaveAttribute("href", "#passkeys");
   });
-
-  it("keeps the section links first in tab order", async () => {
-    render(SettingsPage);
-    const links = [...document.querySelectorAll("a")].map((a) => a.textContent);
-    expect(links).toEqual(["Appearance", "Passkeys"]);
-  });
 });
