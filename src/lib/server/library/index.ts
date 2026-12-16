@@ -113,6 +113,15 @@ export function library(db: Database, userId: string) {
           .returning({ id: items.id });
         return rows.length > 0;
       },
+      async updateNoteBody(id: string, body: string) {
+        if (!v.is(uuid, id)) return false;
+        const rows = await db
+          .update(items)
+          .set({ body })
+          .where(and(eq(items.userId, userId), eq(items.id, id), eq(items.kind, "note"), live))
+          .returning({ id: items.id });
+        return rows.length > 0;
+      },
       async restore(id: string) {
         if (!v.is(uuid, id)) return false;
         const rows = await db

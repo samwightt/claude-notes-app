@@ -27,3 +27,34 @@ test("creates a note, reads it, and trashes and restores it", async ({ page }) =
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Shopping list" })).toBeVisible();
 });
+
+test("edits a note inline, autosaves, and keeps edits after a reload", async ({ page }) => {
+  await addAuthenticator(page);
+  await createAccount(page, "Sam");
+
+  await page.getByRole("button", { name: "New note" }).click();
+  await page.getByRole("textbox", { name: "Note" }).fill("Draft title");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await page.getByRole("link", { name: "Draft title" }).click();
+
+  await page.getByRole("button", { name: "Edit note" }).click();
+  const box = page.getByRole("textbox", { name: "Note text" });
+  await expect(box).toBeFocused();
+  await box.pressSequentially("Final title\nwith a second line");
+  await expect(page.locator("article [role=status]")).toHaveText("Saved");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Edit note" })).toContainText("second line");
+
+  await page.getByRole("button", { name: "Edit note" }).press("Enter");
+  await box.press("End");
+  await box.pressSequentially(" and more");
+  await box.press("Escape");
+  await expect(page).toHaveURL(/\/items\/.+/);
+  await expect(page.getByRole("button", { name: "Edit note" })).toBeFocused();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Edit note" })).toContainText("and more");
+  await expect(page.getByRole("heading", { name: "Final title" })).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/$/);
+});

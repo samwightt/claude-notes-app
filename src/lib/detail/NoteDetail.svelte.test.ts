@@ -7,9 +7,15 @@ import NoteDetail from "./NoteDetail.svelte";
 
 const mocks = vi.hoisted(() => ({
   goto: vi.fn<() => Promise<void>>(async () => {}),
+  invalidateAll: vi.fn<() => Promise<void>>(async () => {}),
+  put: vi.fn<(id: string, body: string) => Promise<boolean>>(async () => true),
   setTrashed: vi.fn<(id: string, trashed: boolean) => Promise<boolean>>(async () => true),
 }));
-vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
+vi.mock("$app/navigation", () => ({ goto: mocks.goto, invalidateAll: mocks.invalidateAll }));
+vi.mock("#lib/notes/autosave.svelte.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("#lib/notes/autosave.svelte.js")>()),
+  putNoteBody: mocks.put,
+}));
 vi.mock("#lib/trash/client.js", () => ({ setTrashed: mocks.setTrashed }));
 
 const note = { id: "n1", name: "Groceries", body: "milk\neggs", createdAt: new Date(2026, 0, 2) };
@@ -18,12 +24,15 @@ describe("NoteDetail", () => {
   beforeEach(() => {
     mocks.goto.mockClear();
     mocks.setTrashed.mockClear();
+    mocks.invalidateAll.mockClear();
+    mocks.put.mockReset();
+    mocks.put.mockResolvedValue(true);
   });
 
   it("shows the whole note and links back to its board page", async () => {
     render(NoteDetail, { note, boardPage: 3 });
     await expect.element(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
-    await expect.element(page.getByText("milk eggs")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Edit note" })).toBeVisible();
     await expect
       .element(page.getByRole("link", { name: "Board" }))
       .toHaveAttribute("href", "/?page=3");
@@ -42,5 +51,131 @@ describe("NoteDetail", () => {
     expect(mocks.goto).toHaveBeenCalledWith("/");
     handleKeydown(registry, new KeyboardEvent("keydown", { key: "Delete", cancelable: true }));
     expect(mocks.setTrashed).toHaveBeenCalledWith("n1", true);
+  });
+
+  describe("editing", () => {
+    const key = (name: string) =>
+      handleKeydown(
+        registry,
+        new KeyboardEvent("keydown", {
+          key: name,
+          cancelable: true,
+          bubbles: true,
+        }),
+      );
+
+    it("starts editing on click and saves what was typed with Escape", async () => {
+      render(NoteDetail, { note, boardPage: 1 });
+      await page.getByRole("button", { name: "Edit note" }).click();
+      const box = page.getByRole("textbox", { name: "Note text" });
+      await expect.element(box).toHaveFocus();
+      await box.fill("milk\neggs\nbread");
+      key("Escape");
+      await vi.waitFor(() => expect(mocks.put).toHaveBeenCalledWith("n1", "milk\neggs\nbread"));
+      await expect.element(page.getByRole("button", { name: "Edit note" })).toHaveFocus();
+      await expect
+        .element(page.getByRole("button", { name: "Edit note" }))
+        .toHaveTextContent("milk eggs bread");
+      expect(mocks.goto).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(mocks.invalidateAll).toHaveBeenCalled());
+    });
+
+    it("starts editing with the Enter action", async () => {
+      render(NoteDetail, { note, boardPage: 1 });
+      key("Enter");
+      await expect.element(page.getByRole("textbox", { name: "Note text" })).toHaveFocus();
+    });
+
+    it("autosaves after typing pauses, with one request for rapid typing", async () => {
+      render(NoteDetail, { note, boardPage: 1 });
+      await page.getByRole("button", { name: "Edit note" }).click();
+      const box = page.getByRole("textbox", { name: "Note text" });
+      await box.fill("a");
+      await box.fill("ab");
+      await box.fill("abc");
+      expect(mocks.put).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(mocks.put).toHaveBeenCalledTimes(1), { timeout: 3000 });
+      expect(mocks.put).toHaveBeenCalledWith("n1", "abc");
+      await expect.element(page.getByRole("status")).toHaveTextContent("Saved");
+    });
+
+    it("finishes editing when clicking outside", async () => {
+      render(NoteDetail, { note, boardPage: 1 });
+      await page.getByRole("button", { name: "Edit note" }).click();
+      await page.getByRole("textbox", { name: "Note text" }).fill("changed");
+      await page.getByRole("heading", { name: "Groceries" }).click();
+      await vi.waitFor(() => expect(mocks.put).toHaveBeenCalledWith("n1", "changed"));
+      await expect.element(page.getByRole("button", { name: "Edit note" })).toBeVisible();
+    });
+
+    it("keeps the edit open and offers a retry when saving fails", async () => {
+      mocks.put.mockResolvedValueOnce(false);
+      render(NoteDetail, { note, boardPage: 1 });
+      await page.getByRole("button", { name: "Edit note" }).click();
+      await page.getByRole("textbox", { name: "Note text" }).fill("precious");
+      key("Escape");
+      await expect.element(page.getByRole("status")).toHaveTextContent("Not saved Retry");
+      await expect
+        .element(page.getByRole("textbox", { name: "Note text" }))
+        .toHaveValue("precious");
+      await page.getByRole("button", { name: "Retry" }).click();
+      await expect.element(page.getByRole("status")).toHaveTextContent("Saved");
+      expect(mocks.put).toHaveBeenLastCalledWith("n1", "precious");
+      key("Escape");
+      await expect.element(page.getByRole("button", { name: "Edit note" })).toBeVisible();
+    });
+
+    it("reverts an emptied note instead of saving it", async () => {
+      render(NoteDetail, { note, boardPage: 1 });
+      await page.getByRole("button", { name: "Edit note" }).click();
+      await page.getByRole("textbox", { name: "Note text" }).fill("   ");
+      key("Escape");
+      await expect
+        .element(page.getByRole("button", { name: "Edit note" }))
+        .toHaveTextContent("milk eggs");
+      expect(mocks.put).not.toHaveBeenCalled();
+    });
+
+    it("keeps Escape for editing instead of leaving the page", async () => {
+      render(NoteDetail, { note, boardPage: 1 });
+      await page.getByRole("button", { name: "Edit note" }).click();
+      key("Escape");
+      await expect.element(page.getByRole("button", { name: "Edit note" })).toBeVisible();
+      expect(mocks.goto).not.toHaveBeenCalled();
+      key("Escape");
+      expect(mocks.goto).toHaveBeenCalledWith("/");
+    });
+
+    it("trims the text after saving and skips a reload when nothing changed", async () => {
+      render(NoteDetail, { note, boardPage: 1 });
+      await page.getByRole("button", { name: "Edit note" }).click();
+      key("Escape");
+      await expect.element(page.getByRole("button", { name: "Edit note" })).toBeVisible();
+      expect(mocks.invalidateAll).not.toHaveBeenCalled();
+      await page.getByRole("button", { name: "Edit note" }).click();
+      await page.getByRole("textbox", { name: "Note text" }).fill("  padded  ");
+      key("Escape");
+      await expect
+        .element(page.getByRole("button", { name: "Edit note" }))
+        .toHaveTextContent("padded");
+      await vi.waitFor(() => expect(mocks.invalidateAll).toHaveBeenCalled());
+    });
+
+    it("saves pending text when the page is left", async () => {
+      const view = await render(NoteDetail, { note, boardPage: 1 });
+      await page.getByRole("button", { name: "Edit note" }).click();
+      await page.getByRole("textbox", { name: "Note text" }).fill("unsaved");
+      await view.unmount();
+      await vi.waitFor(() => expect(mocks.put).toHaveBeenCalledWith("n1", "unsaved"));
+    });
+
+    it("saves pending text before moving the note to the trash", async () => {
+      render(NoteDetail, { note, boardPage: 1 });
+      await page.getByRole("button", { name: "Edit note" }).click();
+      await page.getByRole("textbox", { name: "Note text" }).fill("last words");
+      await page.getByRole("button", { name: "Move to trash" }).click();
+      await vi.waitFor(() => expect(mocks.setTrashed).toHaveBeenCalledWith("n1", true));
+      expect(mocks.put).toHaveBeenCalledWith("n1", "last words");
+    });
   });
 });
