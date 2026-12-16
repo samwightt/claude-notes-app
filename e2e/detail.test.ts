@@ -1,5 +1,5 @@
 import { expect, test } from "./test";
-import { addAuthenticator, createAccount, resetUsers, seedImages } from "./helpers";
+import { addAuthenticator, createAccount, resetUsers, seedGroup, seedImages } from "./helpers";
 
 test.beforeEach(resetUsers);
 
@@ -73,4 +73,31 @@ test("filters the board by a tag from the detail view", async ({ page }) => {
   await page.getByRole("link", { name: "Clear filter" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("link", { name: "img-1.png" })).toBeVisible();
+});
+
+test("steps through a group from its detail view and keeps the position in the URL", async ({
+  page,
+}) => {
+  await addAuthenticator(page);
+  await createAccount(page, "Sam");
+  const groupId = await seedGroup(3);
+  await page.route("**/items/*/thumbnail", (route) => route.fulfill({ status: 404 }));
+  await page.route("**/items/*/display", (route) => route.fulfill({ status: 404 }));
+
+  await page.goto(`/items/${groupId}`);
+  await expect(page.getByRole("heading", { name: "Road trip" })).toBeVisible();
+  await expect(page.getByText("1 / 3")).toBeVisible();
+
+  await page.keyboard.press("l");
+  await expect(page).toHaveURL(new RegExp(`/items/${groupId}\\?n=2$`));
+  await expect(page.getByText("2 / 3")).toBeVisible();
+
+  await page.getByRole("button", { name: "Next →" }).click();
+  await expect(page.getByText("3 / 3")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next →" })).toBeDisabled();
+
+  await page.goBack();
+  await expect(page.getByText("2 / 3")).toBeVisible();
+  await page.keyboard.press("h");
+  await expect(page.getByText("1 / 3")).toBeVisible();
 });

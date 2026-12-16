@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { motionFade, motionFly } from "#lib/motion.js";
-  import { keyLabel } from "./overrides.js";
+  import { keyName } from "./key-names.js";
   import { registry, type Action } from "./registry.js";
 
   let open = $state(false);
@@ -80,7 +80,7 @@
           <li>
             <span>{action.label}</span>
             <span class="keys">
-              {#each action.keys as key (key)}<kbd>{keyLabel(key)}</kbd>{/each}
+              {#each action.keys as key (key)}<kbd>{keyName(key)}</kbd>{/each}
             </span>
           </li>
         {/each}

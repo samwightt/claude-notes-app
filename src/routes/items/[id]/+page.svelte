@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GroupDetail from "#lib/detail/GroupDetail.svelte";
   import ImageDetail from "#lib/detail/ImageDetail.svelte";
   import LinkDetail from "#lib/links/LinkDetail.svelte";
   import NoteDetail from "#lib/detail/NoteDetail.svelte";
@@ -19,6 +20,8 @@
       addTagForm={data.addTagForm}
     />
   {/key}
+{:else if data.kind === "group"}
+  <GroupDetail {data} />
 {:else if data.kind === "link"}
   {#key data.link.id}
     <LinkDetail {data} />
