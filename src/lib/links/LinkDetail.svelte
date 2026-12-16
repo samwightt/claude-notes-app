@@ -159,6 +159,7 @@
     newerId={data.newerId}
     olderId={data.olderId}
     {boardHref}
+    position={data.position}
     ontrash={moveToTrash}
   />
   <div class="body">
@@ -189,9 +190,6 @@
         <div class="notice error" role="alert">
           <strong>Could not fetch this page.</strong>
           {#if link.fetchError}<span>{link.fetchError}</span>{/if}
-          <button type="button" onclick={refetch} disabled={refetching} aria-busy={refetching}
-            >Refetch</button
-          >
         </div>
       {/if}
       <form onsubmit={save}>
@@ -206,21 +204,21 @@
         <button type="submit" disabled={!dirty || saving} aria-busy={saving}>Save changes</button>
       </form>
       <dl>
-        <dt>Address</dt>
+        <dt class="field-label">Address</dt>
         <dd class="url">
           <a href={link.url} target="_blank" rel="noopener noreferrer">{link.url}</a>
         </dd>
-        <dt>Site</dt>
+        <dt class="field-label">Site</dt>
         <dd class="site">
           {#if showFavicon}
             <img src={`/items/${link.id}/favicon`} alt="" width="16" height="16" />
           {/if}
           {link.siteName ?? link.host}
         </dd>
-        <dt>Saved</dt>
+        <dt class="field-label">Saved</dt>
         <dd><time datetime={new Date(link.createdAt).toISOString()}>{when(link.createdAt)}</time></dd>
         {#if link.fetchedAt}
-          <dt>Last fetched</dt>
+          <dt class="field-label">Last fetched</dt>
           <dd>
             <time datetime={new Date(link.fetchedAt).toISOString()}>{when(link.fetchedAt)}</time>
           </dd>
@@ -232,15 +230,13 @@
           >Open link ↗</a
         >
         <button type="button" class="secondary" onclick={copyUrl}>Copy URL</button>
-        {#if link.status !== "failed"}
-          <button
-            type="button"
-            class="secondary"
-            onclick={refetch}
-            disabled={pending || refetching}
-            aria-busy={refetching}>Refetch</button
-          >
-        {/if}
+        <button
+          type="button"
+          class="secondary"
+          onclick={refetch}
+          disabled={pending || refetching}
+          aria-busy={refetching}>Refetch</button
+        >
       </div>
     </aside>
   </div>
@@ -331,10 +327,16 @@
     align-items: flex-start;
     gap: var(--space-1);
     margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--color-text) 5%, transparent);
     color: var(--color-text-muted);
   }
 
   .notice.error {
+    border-color: var(--color-error);
+    background: color-mix(in srgb, var(--color-error) 12%, transparent);
     color: var(--color-error);
   }
 
@@ -368,9 +370,6 @@
 
   dt {
     margin-top: var(--space-2);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-    text-transform: uppercase;
   }
 
   dt:first-child {

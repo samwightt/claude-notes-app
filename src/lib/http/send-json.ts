@@ -2,13 +2,14 @@ export type JsonResponse = { ok: boolean; status: number | null; data: unknown }
 
 export async function sendJson(
   url: string,
-  options: { method: "POST" | "PUT"; body: unknown; keepalive?: boolean },
+  options: { method: "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; keepalive?: boolean },
 ): Promise<JsonResponse> {
   try {
     const response = await fetch(url, {
       method: options.method,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(options.body),
+      ...(options.body === undefined
+        ? {}
+        : { headers: { "content-type": "application/json" }, body: JSON.stringify(options.body) }),
       ...(options.keepalive === undefined ? {} : { keepalive: options.keepalive }),
     });
     const data: unknown = await response.json().catch(() => null);

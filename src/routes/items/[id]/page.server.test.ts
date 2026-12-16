@@ -9,6 +9,8 @@ vi.mock("../../../lib/server/db", async () => {
 });
 
 const { db } = await import("../../../lib/server/db");
+const { stubConfigEnv } = await import("../../../lib/server/test-env");
+stubConfigEnv();
 const { load, actions } = await import("./+page.server");
 
 const run = (userId: string, id: string) =>
@@ -18,6 +20,7 @@ const run = (userId: string, id: string) =>
     olderId: string | null;
     strip: string[];
     boardPage: number;
+    position: { current: number; total: number };
   }>;
 
 const ids: string[] = [];
@@ -80,6 +83,12 @@ describe("/items/[id] load", () => {
     expect((await run("alice", ids[60])).boardPage).toBe(1);
     expect((await run("alice", ids[1])).boardPage).toBe(1);
     expect((await run("alice", ids[0])).boardPage).toBe(2);
+  });
+
+  it("reports the position among the user's board items, not other users'", async () => {
+    expect((await run("alice", ids[60])).position).toEqual({ current: 1, total: 62 });
+    expect((await run("alice", ids[0])).position).toEqual({ current: 61, total: 62 });
+    expect((await run("bob", bobImage)).position).toEqual({ current: 1, total: 1 });
   });
 
   it("loads a note with its whole text", async () => {
@@ -171,6 +180,19 @@ describe("/items/[id] tag actions", () => {
     expect(data.knownTags).toEqual(["Cats"]);
   });
 
+  it("refuses a new tag once the user is at the tag limit, but still reuses existing ones", async () => {
+    const existing = (await library(db as never, "alice").tags.listWithCounts()).length;
+    stubConfigEnv({ MAX_TAGS_PER_USER: String(existing) });
+    expect(await act("addTag", "alice", ids[3], { name: "brand-new-tag" })).toMatchObject({
+      status: 413,
+    });
+    const [known] = await library(db as never, "alice").tags.listWithCounts();
+    await act("addTag", "alice", ids[3], { name: known.name });
+    expect((await tagsOf("alice", ids[3])).map((t) => t.name)).toContain(known.name);
+    vi.unstubAllEnvs();
+    stubConfigEnv();
+  });
+
   it("removes a tag from the image only", async () => {
     await act("addTag", "alice", ids[2], { name: "dogs" });
     const [tag] = await tagsOf("alice", ids[2]);
@@ -253,6 +275,17 @@ describe("/items/[id] tag actions", () => {
     };
     expect(bobData.tags).toEqual([]);
     expect(bobData.knownTags).not.toContain("mine-only");
+  });
+
+  it("applies the canonical tag when adding by alias and suggests aliases", async () => {
+    const { library } = await import("../../../lib/server/library");
+    const lib = library(db as never, "alice");
+    const tag = await lib.tags.insert({ name: "humor" });
+    await lib.tags.addAlias(tag.id, "lol");
+    await act("addTag", "alice", ids[7], { name: "LOL" });
+    expect((await tagsOf("alice", ids[7])).map((t) => t.name)).toEqual(["humor"]);
+    const data = (await run("alice", ids[7])) as unknown as { knownTags: string[] };
+    expect(data.knownTags).toEqual(expect.arrayContaining(["humor", "lol"]));
   });
 
   it("denies another user's note and a missing item", async () => {

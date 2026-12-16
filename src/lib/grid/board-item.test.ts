@@ -74,4 +74,26 @@ describe("toBoardItem", () => {
       hasImage: false,
     });
   });
+
+  it("turns a set into a group cell with its cover and count", () => {
+    expect(
+      toBoardItem(row({ kind: "set", title: "Trip" }), {
+        count: 4,
+        coverId: "c1",
+        coverFailed: true,
+      }),
+    ).toEqual({
+      id: "r1",
+      kind: "set",
+      name: "Trip",
+      count: 4,
+      coverId: "c1",
+      thumbnailFailed: true,
+    });
+    expect(toBoardItem(row({ kind: "set" }))).toMatchObject({
+      name: "Group",
+      count: 0,
+      coverId: null,
+    });
+  });
 });

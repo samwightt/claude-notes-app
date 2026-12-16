@@ -60,6 +60,7 @@
     newerId={data.newerId}
     olderId={data.olderId}
     {boardHref}
+    position={data.position}
     ontrash={moveToTrash}
   />
   <div class="body">
@@ -106,7 +107,7 @@
   img {
     display: block;
     max-width: 100%;
-    max-height: calc(100vh - 120px);
+    max-height: calc(100dvh - 160px);
     object-fit: contain;
   }
 

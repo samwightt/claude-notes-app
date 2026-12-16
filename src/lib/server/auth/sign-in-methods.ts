@@ -1,5 +1,6 @@
 import { APIError, type BetterAuthPlugin, type DBAdapter } from "better-auth";
 import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { assertFreshSession, revokeOtherSessions } from "./fresh-session";
 
 export const lastMethodMessage = "You can't remove your last sign-in method.";
 
@@ -84,6 +85,17 @@ export function signInMethodGuard({ passwordEnabled }: { passwordEnabled: boolea
   return {
     id: "sign-in-method-guard",
     hooks: {
+      after: [
+        {
+          matcher: (ctx) => ctx.path === "/passkey/delete-passkey",
+          handler: createAuthMiddleware(async (ctx) => {
+            if (ctx.context.returned instanceof Error) return;
+            const session = await getSessionFromCtx(ctx);
+            if (session)
+              await revokeOtherSessions(ctx.context, session.user.id, session.session.token);
+          }),
+        },
+      ],
       before: [
         {
           matcher: (ctx) => ctx.path === "/passkey/delete-passkey",
@@ -92,6 +104,16 @@ export function signInMethodGuard({ passwordEnabled }: { passwordEnabled: boolea
             const id = (ctx.body as { id?: unknown } | undefined)?.id;
             if (!session || typeof id !== "string") return;
             await assertCanRemovePasskey(ctx.context.adapter, session.user.id, id, passwordEnabled);
+          }),
+        },
+        {
+          matcher: (ctx) =>
+            ctx.path === "/passkey/generate-register-options" ||
+            ctx.path === "/passkey/verify-registration" ||
+            ctx.path === "/passkey/delete-passkey",
+          handler: createAuthMiddleware(async (ctx) => {
+            const session = await getSessionFromCtx(ctx);
+            if (session) assertFreshSession(session.session);
           }),
         },
         {

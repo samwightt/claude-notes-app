@@ -108,6 +108,19 @@ a {
   color: var(--color-accent);
 }
 
+.field-label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: normal;
+  text-transform: uppercase;
+}
+
+.empty-state {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
 kbd {
   padding: 0 var(--space-1);
   border: 1px solid var(--color-control-border);

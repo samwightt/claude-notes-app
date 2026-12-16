@@ -54,6 +54,13 @@ describe("parseConfig", () => {
       },
       uploadMaxBytes: DEFAULT_UPLOAD_MAX_BYTES,
       bodySizeLimit: 53477376,
+      limits: {
+        maxPendingInvites: 20,
+        maxItemsPerUser: 100_000,
+        maxStorageBytesPerUser: 50 * 1024 ** 3,
+        maxTagsPerUser: 10_000,
+        retryAllLimit: 50,
+      },
     });
   });
 
@@ -110,6 +117,28 @@ describe("parseConfig", () => {
         CLIENT_IP_HEADER: "x-real-ip",
       }).auth.clientIpHeader,
     ).toBe("x-real-ip");
+  });
+
+  it("reads the per-user limits and rejects a bad one", () => {
+    expect(
+      parseConfig({
+        ...testEnv,
+        MAX_PENDING_INVITES: "3",
+        MAX_ITEMS_PER_USER: "10",
+        MAX_STORAGE_BYTES_PER_USER: "1000",
+        MAX_TAGS_PER_USER: "7",
+        RETRY_ALL_LIMIT: "5",
+      }).limits,
+    ).toEqual({
+      maxPendingInvites: 3,
+      maxItemsPerUser: 10,
+      maxStorageBytesPerUser: 1000,
+      maxTagsPerUser: 7,
+      retryAllLimit: 5,
+    });
+    expect(problems({ ...testEnv, MAX_ITEMS_PER_USER: "0" })).toEqual([
+      "MAX_ITEMS_PER_USER must be a positive integer",
+    ]);
   });
 
   it("reads an explicit upload limit and accepts a suffixed body limit", () => {

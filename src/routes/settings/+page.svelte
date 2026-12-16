@@ -46,7 +46,6 @@
     { id: "keyboard", title: "Keyboard" },
     { id: "passkeys", title: "Passkeys" },
     { id: "devices", title: "Other devices" },
-    { id: "status", title: "System status" },
     ...(data.password.enabled ? [{ id: "password", title: "Password" }] : []),
     { id: "storage", title: "Storage" },
     { id: "activity", title: "Sign-in activity" },
@@ -93,9 +92,6 @@
   <SettingsSection id="devices" title="Other devices">
     <DeviceLinkSettings links={data.deviceLinks ?? []} created={form?.deviceLink ?? null} />
   </SettingsSection>
-  <SettingsSection id="status" title="System status">
-    <p class="status-link"><a href="/settings/status">Background job status</a></p>
-  </SettingsSection>
   {#if data.password.enabled}
     <SettingsSection id="password" title="Password">
       <PasswordSettings
@@ -109,6 +105,7 @@
   {/if}
   <SettingsSection id="storage" title="Storage">
     <StorageUsage usage={data.usage} />
+    <p class="status-link"><a href="/settings/status">Background job status</a></p>
   </SettingsSection>
   <SettingsSection id="activity" title="Sign-in activity">
     <SignInActivity activity={data.activity} />
@@ -168,7 +165,7 @@
   }
 
   .status-link {
-    margin: 0;
+    margin: var(--space-3) 0 0;
   }
 
   .sections {
