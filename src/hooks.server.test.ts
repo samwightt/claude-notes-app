@@ -17,11 +17,13 @@ const { handle } = await import("./hooks.server");
 
 function run(path: string, renders = true) {
   const locals = {} as { getTheme?: () => Promise<string>; user?: unknown };
-  const resolve = vi.fn<(e: unknown, opts: { transformPageChunk: Function }) => Promise<unknown>>(
+  const resolve = vi.fn<(e: unknown, opts: { transformPageChunk: Function }) => Promise<Response>>(
     async (_e, opts) =>
-      renders
-        ? { html: await opts.transformPageChunk({ html: '<html lang="en"%magpie.theme%>' }) }
-        : { body: "binary" },
+      new Response(
+        renders
+          ? await opts.transformPageChunk({ html: '<html lang="en"%magpie.theme%>' })
+          : "binary",
+      ),
   );
   const result = handle({
     event: { request: new Request("http://x"), url: new URL(`http://x${path}`), locals },
@@ -37,7 +39,7 @@ describe("handle", () => {
     getSession.mockResolvedValue({ user: { id: "u" } });
     getTheme.mockResolvedValue("dark");
     const { result, locals } = run("/");
-    expect(await result).toEqual({ html: '<html lang="en" data-theme="dark">' });
+    expect(await (await result).text()).toBe('<html lang="en" data-theme="dark">');
     expect(library).toHaveBeenCalledWith({ name: "db" }, "u");
     expect(await locals.getTheme!()).toBe("dark");
   });
@@ -61,10 +63,23 @@ describe("handle", () => {
     },
   );
 
+  it("adds the security headers to every response", async () => {
+    getSession.mockResolvedValue({ user: { id: "u" } });
+    for (const [path, renders] of [
+      ["/", true],
+      ["/items/abc/thumbnail", false],
+    ] as const) {
+      const response = await run(path, renders).result;
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("x-frame-options")).toBe("DENY");
+      expect(response.headers.get("referrer-policy")).toBe("same-origin");
+    }
+  });
+
   it("follows the device when signed out", async () => {
     getSession.mockResolvedValue(null);
     const { result } = run("/login");
-    expect(await result).toEqual({ html: '<html lang="en">' });
+    expect(await (await result).text()).toBe('<html lang="en">');
     expect(library).not.toHaveBeenCalled();
   });
 

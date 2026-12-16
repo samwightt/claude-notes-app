@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onBroken } from "./broken-image.js";
   import type { LinkTileItem } from "./tile.js";
 
   let { item }: { item: LinkTileItem } = $props();
@@ -27,6 +28,7 @@
       loading="lazy"
       decoding="async"
       onerror={() => (imageFailed = true)}
+{@attach onBroken(() => (imageFailed = true))}
     />
   {:else}
     <span class="fallback" aria-hidden="true">
@@ -38,6 +40,7 @@
           src={`/items/${item.id}/favicon`}
           alt=""
           onerror={() => (faviconFailed = true)}
+{@attach onBroken(() => (faviconFailed = true))}
         />
       {:else}
         <span class="initial">{item.host.charAt(0).toUpperCase()}</span>
@@ -55,6 +58,7 @@
         alt=""
         loading="lazy"
         onerror={() => (faviconFailed = true)}
+{@attach onBroken(() => (faviconFailed = true))}
       />
     {/if}
     <span class="site">{sourceLine}</span>

@@ -59,6 +59,28 @@ export default defineConfig({
           filename.split(/[/\\]/).includes("node_modules") ? undefined : true,
       },
       adapter: adapter(),
+      csp: {
+        mode: "auto",
+        directives: {
+          "default-src": ["self"],
+          "script-src": ["self"],
+          "style-src": ["self"],
+          "style-src-attr": ["unsafe-inline"],
+          // Svelte server-renders this handler on images with onload/onerror to replay early events.
+          "script-src-attr": [
+            "unsafe-hashes",
+            "sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I=",
+          ],
+          "img-src": ["self", "data:", "blob:"],
+          "font-src": ["self", "data:"],
+          "connect-src": ["self"],
+          "manifest-src": ["self"],
+          "object-src": ["none"],
+          "base-uri": ["self"],
+          "form-action": ["self"],
+          "frame-ancestors": ["none"],
+        },
+      },
     }),
   ],
 });
