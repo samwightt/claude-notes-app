@@ -54,6 +54,7 @@ describe("NotificationBell", () => {
     toasts.success("Third", { action: { label: "Undo", run } });
     toasts.error("Second");
     toasts.success("First");
+    toasts.dismiss(toasts.items.find((t) => t.action)!.id);
     await expect
       .poll(() => registry.list().some((a) => a.id === "notifications.toggle"))
       .toBe(true);
@@ -75,6 +76,36 @@ describe("NotificationBell", () => {
       .poll(() => dialog.getByRole("listitem").elements()[1].classList.contains("selected"))
       .toBe(true);
     expect(registry.dispatch("N")).toBe(true);
+    await expect.element(dialog).not.toBeInTheDocument();
+  });
+
+  it("shows a single Undo while the toast is live and offers it in history only after", async () => {
+    const toasts = createToasts(1000);
+    render(NotificationBell, { toasts });
+    const run = vi.fn<() => void>();
+    toasts.success("Moved to trash", { action: { label: "Undo", run } });
+    await page.getByRole("button", { name: /Notifications/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Notification history" });
+    await expect.element(dialog.getByText(/showing now/)).toBeVisible();
+    await expect.element(dialog.getByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    expect(registry.dispatch("Enter")).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+    toasts.dismiss(toasts.items[0].id);
+    await dialog.getByRole("button", { name: "Undo" }).click();
+    expect(run).toHaveBeenCalledOnce();
+    await expect.element(dialog.getByText(/done/)).toBeVisible();
+    await expect.element(dialog.getByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  });
+
+  it("closes on an outside press but not on a press inside", async () => {
+    const toasts = createToasts();
+    render(NotificationBell, { toasts });
+    toasts.success("Saved");
+    await page.getByRole("button", { name: /Notifications/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Notification history" });
+    await dialog.getByText("Notifications").click();
+    await expect.element(dialog).toBeVisible();
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     await expect.element(dialog).not.toBeInTheDocument();
   });
 

@@ -10,6 +10,7 @@
   let selected = $state(0);
   let panel = $state<HTMLElement>();
   let button = $state<HTMLElement>();
+  let root = $state<HTMLElement>();
 
   const time = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 
@@ -29,9 +30,15 @@
     selected = Math.max(0, Math.min(last, selected + delta));
   }
 
+  const isLive = (id: number) => toasts.items.some((toast) => toast.id === id);
+
   function runSelected() {
     const entry = toasts.history[selected];
-    if (entry?.action) toasts.runHistoryAction(entry.id);
+    if (entry?.action && !isLive(entry.id)) toasts.runHistoryAction(entry.id);
+  }
+
+  function onPointerDown(event: PointerEvent) {
+    if (open && !root?.contains(event.target as Node)) open = false;
   }
 
   $effect(() => {
@@ -94,7 +101,9 @@
   ]);
 </script>
 
-<div class="bell">
+<svelte:window onpointerdown={onPointerDown} />
+
+<div class="bell" bind:this={root}>
   <button
     type="button"
     class="toggle"
@@ -135,8 +144,12 @@
                 {entry.message}{#if entry.count > 1}
                   <span class="count">×{entry.count}</span>{/if}
               </span>
-              <span class="meta">{entry.kind} · {time.format(entry.at)}</span>
-              {#if entry.action}
+              <span class="meta">
+                {entry.kind} · {time.format(entry.at)}{#if isLive(entry.id)}
+                  · showing now{/if}{#if entry.handled}
+                  · done{/if}
+              </span>
+              {#if entry.action && !isLive(entry.id)}
                 <button type="button" onclick={() => toasts.runHistoryAction(entry.id)}>
                   {entry.action.label}
                 </button>
@@ -249,6 +262,18 @@
     grid-column: 2;
     grid-row: 1 / span 2;
     align-self: center;
+  }
+
+  @media (max-width: 600px) {
+    .bell {
+      position: static;
+    }
+
+    .panel {
+      right: var(--space-2);
+      left: var(--space-2);
+      width: auto;
+    }
   }
 
   .empty {
