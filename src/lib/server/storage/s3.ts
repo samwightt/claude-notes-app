@@ -1,0 +1,105 @@
+import {
+  CreateBucketCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadBucketCommand,
+  PutObjectCommand,
+  S3Client,
+  S3ServiceException,
+} from "@aws-sdk/client-s3";
+import type { ObjectStorage } from "./types";
+
+export interface S3Config {
+  endpoint: string;
+  accessKey: string;
+  secretKey: string;
+  bucket: string;
+  region?: string;
+}
+
+function isMissing(error: unknown) {
+  return (
+    error instanceof S3ServiceException &&
+    error.name !== "NoSuchBucket" &&
+    (error.name === "NoSuchKey" || error.name === "NotFound" || error.$metadata.httpStatusCode === 404)
+  );
+}
+
+function isBucketRace(error: unknown) {
+  return (
+    error instanceof S3ServiceException &&
+    (error.name === "BucketAlreadyOwnedByYou" || error.name === "BucketAlreadyExists")
+  );
+}
+
+function isNoBucket(error: unknown) {
+  return error instanceof S3ServiceException && error.name === "NoSuchBucket";
+}
+
+export function createS3Storage(config: S3Config): ObjectStorage & { ensureBucket(): Promise<void> } {
+  const client = new S3Client({
+    endpoint: config.endpoint,
+    region: config.region ?? "us-east-1",
+    forcePathStyle: true,
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
+    credentials: { accessKeyId: config.accessKey, secretAccessKey: config.secretKey },
+  });
+  const Bucket = config.bucket;
+
+  let ready: Promise<void> | undefined;
+  function ensureBucket() {
+    ready ??= (async () => {
+      try {
+        await client.send(new HeadBucketCommand({ Bucket }));
+      } catch (error) {
+        if (!isMissing(error)) throw error;
+        try {
+          await client.send(new CreateBucketCommand({ Bucket }));
+        } catch (createError) {
+          if (!isBucketRace(createError)) throw createError;
+        }
+      }
+    })().catch((error) => {
+      ready = undefined;
+      throw error;
+    });
+    return ready;
+  }
+
+  async function run<T>(command: () => Promise<T>) {
+    await ensureBucket();
+    try {
+      return await command();
+    } catch (error) {
+      if (isNoBucket(error)) ready = undefined;
+      throw error;
+    }
+  }
+
+  return {
+    ensureBucket,
+    async put(key, body, contentType) {
+      await run(() =>
+        client.send(new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType })),
+      );
+    },
+    async get(key) {
+      try {
+        const res = await run(() => client.send(new GetObjectCommand({ Bucket, Key: key })));
+        if (!res.Body) return null;
+        return {
+          body: res.Body.transformToWebStream(),
+          contentType: res.ContentType,
+          size: res.ContentLength,
+        };
+      } catch (error) {
+        if (isMissing(error)) return null;
+        throw error;
+      }
+    },
+    async delete(key) {
+      await run(() => client.send(new DeleteObjectCommand({ Bucket, Key: key })));
+    },
+  };
+}
