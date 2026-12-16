@@ -54,7 +54,7 @@ describe("LibraryHeader", () => {
   describe("on a phone", () => {
     afterEach(() => page.viewport(414, 896));
 
-    it("keeps the controls on one row with the Upload label on one line", async () => {
+    it("keeps the controls on one row inside the header with a one-line short label", async () => {
       await page.viewport(390, 844);
       await emulatePointer("coarse");
       render(LibraryHeader, {
@@ -63,15 +63,21 @@ describe("LibraryHeader", () => {
         density: "comfortable",
       });
       const upload = page.getByRole("button", { name: "Upload images" }).element();
-      const switchButtons = [...upload.parentElement!.querySelectorAll("button")];
-      expect(switchButtons.length).toBeGreaterThan(1);
-      const tops = new Set(switchButtons.map((b) => Math.round(b.getBoundingClientRect().top)));
-      expect(tops.size).toBe(1);
-      const range = document.createRange();
-      range.selectNodeContents(upload);
-      expect(new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size).toBe(1);
-      expect(upload.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(upload.textContent?.trim()).toContain("Upload");
       expect(upload.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+      const buttons = [...upload.parentElement!.querySelectorAll("button")];
+      expect(buttons.length).toBeGreaterThan(1);
+      expect(new Set(buttons.map((b) => Math.round(b.getBoundingClientRect().top))).size).toBe(1);
+      expect(upload.querySelector(".short")!.getClientRects()).toHaveLength(1);
+      expect(upload.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    });
+
+    it("keeps the full label on wider screens", async () => {
+      await page.viewport(1024, 768);
+      render(LibraryHeader, { onupload: () => {} });
+      const upload = page.getByRole("button", { name: "Upload images" }).element();
+      expect(upload.querySelector(".full")!.getBoundingClientRect().width).toBeGreaterThan(0);
+      expect(upload.querySelector(".short")!.getBoundingClientRect().width).toBe(0);
     });
   });
 });

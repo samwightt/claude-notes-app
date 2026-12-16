@@ -14,7 +14,9 @@
   <div class="tools">
     {#if density}<DensitySwitch bind:density />{/if}
     {#if onupload}
-      <button type="button" onclick={onupload}>Upload images</button>
+      <button type="button" aria-label="Upload images" onclick={onupload}>
+        <span class="full">Upload images</span><span class="short" aria-hidden="true">Upload</span>
+      </button>
       <span class="hint">Paste or drop files anywhere</span>
     {/if}
   </div>
@@ -49,14 +51,22 @@
 
   .tools {
     display: flex;
-    flex: none;
     align-items: center;
     gap: var(--space-2);
-    margin-left: auto;
   }
 
-  .tools button {
-    white-space: nowrap;
+  .short {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    .full {
+      display: none;
+    }
+
+    .short {
+      display: inline;
+    }
   }
 
   @media (pointer: coarse) {
