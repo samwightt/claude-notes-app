@@ -65,16 +65,6 @@
     font-weight: bold;
   }
 
-  kbd {
-    padding: 0 var(--space-1);
-    border: 1px solid var(--color-control-border);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font: inherit;
-    font-weight: bold;
-  }
-
   .actions {
     display: flex;
     flex-wrap: wrap;

@@ -11,7 +11,7 @@
   let { title, lead, children, footer }: Props = $props();
 </script>
 
-<div class="shell">
+<div class="shell" data-centered>
   <div class="brand" aria-hidden="true">
     <svg viewBox="0 0 24 24" width="28" height="28">
       <rect width="24" height="24" rx="4" fill="var(--color-accent)" />
