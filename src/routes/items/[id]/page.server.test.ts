@@ -1,0 +1,89 @@
+import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { createTestUser } from "../../../lib/server/db/test-helpers";
+import { items } from "../../../lib/server/db/schema";
+
+vi.mock("../../../lib/server/db", async () => {
+  const { createTestDb } = await import("../../../lib/server/db/test-helpers");
+  return { db: await createTestDb() };
+});
+
+const { db } = await import("../../../lib/server/db");
+const { load } = await import("./+page.server");
+
+const run = (userId: string, id: string) =>
+  load({ locals: { user: { id: userId } }, params: { id } } as never) as Promise<{
+    item: { id: string; originalName: string | null };
+    newerId: string | null;
+    olderId: string | null;
+    boardPage: number;
+  }>;
+
+const ids: string[] = [];
+let bobImage = "";
+let note = "";
+
+describe("/items/[id] load", () => {
+  beforeAll(async () => {
+    await createTestUser(db as never, "alice");
+    await createTestUser(db as never, "bob");
+    const rows = await db
+      .insert(items)
+      .values(
+        Array.from({ length: 61 }, (_, i) => ({
+          userId: "alice",
+          kind: "image" as const,
+          originalName: `a${i}.png`,
+          createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)),
+        })),
+      )
+      .returning({ id: items.id, name: items.originalName });
+    ids.push(
+      ...rows
+        .sort((a, b) => Number(a.name!.slice(1, -4)) - Number(b.name!.slice(1, -4)))
+        .map((r) => r.id),
+    );
+    [{ id: note }] = await db
+      .insert(items)
+      .values({ userId: "alice", kind: "note", body: "hi" })
+      .returning({ id: items.id });
+    [{ id: bobImage }] = await db
+      .insert(items)
+      .values({ userId: "bob", kind: "image" })
+      .returning({ id: items.id });
+  });
+
+  it("links to the newer and older images in board order", async () => {
+    const middle = await run("alice", ids[30]);
+    expect(middle.newerId).toBe(ids[31]);
+    expect(middle.olderId).toBe(ids[29]);
+  });
+
+  it("has no newer neighbour at the top and no older one at the bottom", async () => {
+    expect((await run("alice", ids[60])).newerId).toBeNull();
+    expect((await run("alice", ids[0])).olderId).toBeNull();
+  });
+
+  it("reports the board page the image appears on", async () => {
+    expect((await run("alice", ids[60])).boardPage).toBe(1);
+    expect((await run("alice", ids[1])).boardPage).toBe(1);
+    expect((await run("alice", ids[0])).boardPage).toBe(2);
+  });
+
+  it("404s for notes, missing ids and other users' images", async () => {
+    await expect(run("alice", note)).rejects.toMatchObject({ status: 404 });
+    await expect(run("alice", "nope")).rejects.toMatchObject({ status: 404 });
+    await expect(run("alice", bobImage)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("rejects signed-out requests", async () => {
+    await expect(
+      load({ locals: { user: null }, params: { id: ids[0] } } as never),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("never links across users", async () => {
+    const result = await run("bob", bobImage);
+    expect(result.newerId).toBeNull();
+    expect(result.olderId).toBeNull();
+  });
+});

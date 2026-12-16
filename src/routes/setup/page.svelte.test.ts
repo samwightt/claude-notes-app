@@ -4,12 +4,18 @@ import { render } from "vitest-browser-svelte";
 
 const addPasskey = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const goto = vi.fn<(...args: unknown[]) => Promise<void>>();
+const setInviteToken = vi.fn<(token: string | undefined) => void>();
 
 vi.mock("../../lib/auth-client", () => ({
   authClient: { passkey: { addPasskey: (...args: unknown[]) => addPasskey(...args) } },
+  setInviteToken: (token: string | undefined) => setInviteToken(token),
+}));
+vi.mock("$app/state", () => ({
+  page: { url: new URL("http://localhost/setup"), state: {} },
 }));
 vi.mock("$app/navigation", () => ({
   goto: (...args: unknown[]) => goto(...args),
+  replaceState: () => {},
   invalidateAll: () => Promise.resolve(),
   beforeNavigate: () => {},
   afterNavigate: () => {},
@@ -21,6 +27,7 @@ describe("setup page", () => {
   beforeEach(() => {
     addPasskey.mockReset();
     goto.mockReset();
+    setInviteToken.mockReset();
   });
 
   it("asks for a name and does not register when it is empty", async () => {
@@ -91,7 +98,7 @@ describe("setup page", () => {
     await expect.element(page.getByText("Passkey registration failed")).toBeVisible();
   });
 
-  it("sends the invite token along with the name", async () => {
+  it("hands the invite token to the auth client and keeps it out of the passkey context", async () => {
     addPasskey.mockResolvedValue({ data: {} });
     render(Page, {
       props: { data: { signedIn: false, theme: "device" as const, open: true, invite: "tok" } },
@@ -99,9 +106,9 @@ describe("setup page", () => {
     await page.getByRole("textbox", { name: "Name" }).fill("Sam");
     await page.getByRole("button", { name: "Create with passkey" }).click();
     await vi.waitFor(() => expect(addPasskey).toHaveBeenCalled());
+    expect(setInviteToken).toHaveBeenCalledWith("tok");
     expect(JSON.parse((addPasskey.mock.calls[0][0] as { context: string }).context)).toEqual({
       name: "Sam",
-      invite: "tok",
     });
   });
 
