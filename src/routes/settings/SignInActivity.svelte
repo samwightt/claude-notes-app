@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatDate } from "#lib/format-date.js";
   import { enhance } from "$app/forms";
 
   type Activity = {
@@ -11,7 +12,6 @@
 
   let { activity }: { activity: Activity[] } = $props();
 
-  const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
   const methodLabel = { passkey: "Passkey", password: "Password" };
 </script>
 
@@ -39,7 +39,7 @@
     <tbody>
       {#each activity as event (event.id)}
         <tr class:failed={!event.success}>
-          <td>{dateFormat.format(event.createdAt)}</td>
+          <td>{formatDate("medium", event.createdAt)}</td>
           <td>{event.success ? "Signed in" : "Failed attempt"}</td>
           <td>{methodLabel[event.method]}</td>
           <td>{event.device}</td>
