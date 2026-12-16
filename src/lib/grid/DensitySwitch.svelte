@@ -1,6 +1,7 @@
 <script lang="ts">
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { DENSITIES, DENSITY_LABELS, nextDensity, type Density } from "#lib/density.js";
+  import { sendJson } from "#lib/http/send-json.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
 
   type Props = {
@@ -10,12 +11,7 @@
   let { density = $bindable(), save = saveDensity }: Props = $props();
 
   async function saveDensity(value: Density) {
-    const response = await fetch("/api/density", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ density: value }),
-    }).catch(() => null);
-    return !!response?.ok;
+    return (await sendJson("/api/density", { method: "PUT", body: { density: value } })).ok;
   }
 
   async function choose(value: Density) {

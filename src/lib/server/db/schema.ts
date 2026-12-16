@@ -27,6 +27,8 @@ export const linkFetchStatuses = ["pending", "ready", "failed"] as const;
 export type LinkFetchStatus = (typeof linkFetchStatuses)[number];
 export const linkFetchStatus = pgEnum("link_fetch_status", linkFetchStatuses);
 
+export const itemSearchText = sql`(coalesce("title", '') || ' ' || coalesce("body", ''))`;
+
 export const items = pgTable(
   "items",
   {
@@ -96,6 +98,8 @@ export const items = pgTable(
     index("items_user_id_normalized_url_idx").on(t.userId, t.normalizedUrl),
     index("items_content_sha256_idx").on(t.contentSha256),
     index("items_user_id_created_at_idx").on(t.userId, t.createdAt),
+    index("items_search_vector_idx").using("gin", sql`to_tsvector('simple', ${itemSearchText})`),
+    index("items_search_trgm_idx").using("gin", sql`${itemSearchText} gin_trgm_ops`),
     unique("items_user_import_source_unique").on(t.userId, t.importSource),
   ],
 );
@@ -111,6 +115,7 @@ export const tags = pgTable(
     description: text(),
   },
   (t) => [
+    index("tags_name_trgm_idx").using("gin", sql`${t.name} gin_trgm_ops`),
     unique("tags_user_id_name_unique").on(t.userId, t.name),
     uniqueIndex("tags_user_id_lower_name_unique").on(t.userId, sql`lower(${t.name})`),
   ],
