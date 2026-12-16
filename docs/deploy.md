@@ -25,6 +25,12 @@ Magpie runs as a Docker Compose stack (`compose.prod.yaml`): the web app, the ba
 5. Publish it over HTTPS: `tailscale serve --bg 3000` (serves `https://<hostname>` to the tailnet, proxying to `127.0.0.1:3000`).
 6. Open the HTTPS URL, create the first account on `/setup` and register a passkey. If you set `SETUP_TOKEN` it is asked for here; leave it unset on a private tailnet. Later accounts need an invite from Settings.
 
+## Installing on iPhone, iPad and the Mac
+
+Open the HTTPS URL in Safari, then Share, then Add to Home Screen. It launches full screen with the Magpie icon and needs no service worker or offline support. On a Mac, use Safari's File, Add to Dock, or Chrome's install button. Sign in with a passkey as usual; passkeys belong to the hostname, so an installed copy and the Safari tab share them. iOS cannot make a home-screen app a share target, which is why saving from the share sheet uses a Shortcut instead.
+
+The icons are generated from one file: edit `assets/icon.svg` and run `pnpm icons`, then commit `static/icons`.
+
 ## Updating
 
 ```
@@ -55,4 +61,5 @@ CI builds the image on amd64 only. These need checking by hand on the Mac (arm64
 - `docker compose -f compose.prod.yaml build` succeeds, including `sharp` and the OCR image.
 - All services reach healthy; `migrate` exits 0.
 - A passkey can be registered and a large photo uploaded over the `tailscale serve` URL.
+- Installed from Safari on an iPhone and iPad, the app launches full screen with the Magpie icon, the status bar and notch area look right in both orientations, back and forward work, and passkey sign-in works from the installed app.
 - After a reboot the stack comes back and the data is still there.
