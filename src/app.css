@@ -160,6 +160,18 @@ textarea::placeholder {
   color: var(--color-text-muted);
 }
 
+.panel-body {
+  padding: var(--space-3);
+}
+
+.panel-body > :first-child {
+  margin-top: 0;
+}
+
+.panel-body > :last-child {
+  margin-bottom: 0;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

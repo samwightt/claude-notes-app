@@ -174,6 +174,24 @@ describe("button label alignment", () => {
   });
 });
 
+describe("panel body spacing", () => {
+  it("gives the same gap under the title bar whether the body starts with text or a control", () => {
+    const host = mount(
+      '<div class="panel-body" id="a"><p>Text first</p><p>More</p></div>' +
+        '<div class="panel-body" id="b"><button>Control first</button></div>',
+    );
+    const padding = parseFloat(getComputedStyle(host.querySelector("#a")!).paddingTop);
+    expect(padding).toBeGreaterThan(0);
+    for (const id of ["#a", "#b"]) {
+      const body = host.querySelector(id)!.getBoundingClientRect();
+      const first = host.querySelector(`${id} > :first-child`)!.getBoundingClientRect();
+      const last = host.querySelector(`${id} > :last-child`)!.getBoundingClientRect();
+      expect(first.top - body.top).toBeCloseTo(padding, 0);
+      expect(body.bottom - last.bottom).toBeCloseTo(padding, 0);
+    }
+  });
+});
+
 describe("form field background", () => {
   const fieldBackground = (scheme: "light" | "dark") => {
     document.documentElement.style.colorScheme = scheme;
