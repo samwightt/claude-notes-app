@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { stubConfigEnv } from "../test-env";
 
 const generateThumbnail = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const storage = { name: "storage" };
@@ -13,6 +14,8 @@ const hashImage = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const sweepMissingThumbnails = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const purgeTrash = vi.fn<(...args: unknown[]) => Promise<number>>();
 const purgeInvites = vi.fn<(...args: unknown[]) => Promise<number>>();
+const sweepMissingOcr = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const repairOcr = vi.fn<(id: string, userId: string) => Promise<boolean>>();
 const repairThumbnail = vi.fn<(id: string, userId: string) => Promise<boolean>>();
 
 vi.mock("./thumbnail", async (importOriginal) => ({
@@ -25,15 +28,17 @@ vi.mock("./fetch-link", () => ({ fetchLink }));
 vi.mock("./hash-image", () => ({ hashImage }));
 vi.mock("../auth/purge-invites", () => ({ purgeInvites }));
 vi.mock("./purge-trash", () => ({ purgeTrash }));
-vi.mock("./sweep", () => ({ sweepMissingThumbnails }));
+vi.mock("./sweep", () => ({ sweepMissingThumbnails, sweepMissingOcr }));
 vi.mock("./queue", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./queue")>()),
   repairThumbnail,
+  repairOcr,
 }));
 
 const { taskList } = await import("./tasks");
 const {
   FETCH_LINK_TASK,
+  OCR_SWEEP_TASK,
   OCR_TASK,
   THUMBNAIL_TASK,
   SWEEP_TASK,
@@ -130,6 +135,10 @@ describe("ocr task", () => {
   const ocrTask = taskList[OCR_TASK] as (payload: unknown, helpers: unknown) => Promise<void>;
 
   beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    stubConfigEnv({ OCR_URL: "http://ocr:8866" });
     recognizeItemText.mockReset().mockResolvedValue(true);
   });
 
@@ -138,14 +147,53 @@ describe("ocr task", () => {
     expect(recognizeItemText).toHaveBeenCalledWith("abc", "u1", { db, storage, ocr });
   });
 
-  it("drops malformed payloads", async () => {
+  it("logs and drops malformed payloads", async () => {
     await ocrTask({ nope: 1 }, {});
     expect(recognizeItemText).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining(OCR_TASK), { nope: 1 });
+  });
+
+  it("completes without running when OCR is not configured", async () => {
+    vi.unstubAllEnvs();
+    stubConfigEnv();
+    await expect(ocrTask({ itemId: "abc", userId: "u1" }, {})).resolves.toBeUndefined();
+    expect(recognizeItemText).not.toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("OCR_URL"));
+  });
+
+  it("completes the job and logs when the image can never be decoded", async () => {
+    recognizeItemText.mockRejectedValue(new UnprocessableImageError("abc", "corrupt"));
+    await expect(ocrTask({ itemId: "abc", userId: "u1" }, {})).resolves.toBeUndefined();
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("abc"),
+      expect.any(UnprocessableImageError),
+    );
   });
 
   it("lets failures through so the job is retried", async () => {
     recognizeItemText.mockRejectedValue(new Error("service down"));
     await expect(ocrTask({ itemId: "abc", userId: "u1" }, {})).rejects.toThrow("service down");
+  });
+});
+
+describe("ocr sweep task", () => {
+  const sweepTask = taskList[OCR_SWEEP_TASK] as (p: unknown, h: unknown) => Promise<void>;
+
+  beforeEach(() => {
+    sweepMissingOcr.mockReset().mockResolvedValue({});
+  });
+
+  it("sweeps with the OCR repair function", async () => {
+    stubConfigEnv({ OCR_URL: "http://ocr:8866" });
+    await sweepTask({}, {});
+    expect(sweepMissingOcr).toHaveBeenCalledWith({ db, enqueue: repairOcr });
+  });
+
+  it("does nothing when OCR is not configured", async () => {
+    vi.unstubAllEnvs();
+    stubConfigEnv();
+    await sweepTask({}, {});
+    expect(sweepMissingOcr).not.toHaveBeenCalled();
   });
 });
 

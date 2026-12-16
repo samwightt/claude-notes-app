@@ -5,6 +5,7 @@ import { library } from "../library";
 import { prepareImage } from "../images/decode";
 import type { OcrClient } from "../ocr";
 import type { ObjectStorage } from "../storage";
+import { UnprocessableImageError } from "./thumbnail";
 
 export const OCR_INPUT_SIZE = 2000;
 
@@ -30,19 +31,29 @@ export async function recognizeItemText(
   const stored = await storage.get(item.storageKey);
   if (!stored) throw new Error(`${item.storageKey} is not in storage`);
 
-  const open = await prepareImage(await readAll(stored.body), item.mimeType);
-  const normalized = await open()
-    .resize(OCR_INPUT_SIZE, OCR_INPUT_SIZE, { fit: "inside", withoutEnlargement: true })
-    .flatten({ background: "#ffffff" })
-    .png()
-    .toBuffer();
+  let normalized: Buffer;
+  try {
+    const open = await prepareImage(await readAll(stored.body), item.mimeType);
+    normalized = await open()
+      .resize(OCR_INPUT_SIZE, OCR_INPUT_SIZE, { fit: "inside", withoutEnlargement: true })
+      .flatten({ background: "#ffffff" })
+      .png()
+      .toBuffer();
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    await db
+      .update(items)
+      .set({ ocrError: reason })
+      .where(owned.items.owned(eq(items.id, itemId)));
+    throw new UnprocessableImageError(itemId, reason);
+  }
 
   const result = await ocr.recognize(new Uint8Array(normalized));
   const text = typeof result?.text === "string" ? result.text.replaceAll("\0", "").trim() : null;
   if (text === null) throw new Error("OCR service returned no text field");
   await db
     .update(items)
-    .set({ ocrText: text, ocrAt: new Date() })
+    .set({ ocrText: text, ocrAt: new Date(), ocrError: null })
     .where(owned.items.owned(eq(items.id, itemId)));
   return true;
 }

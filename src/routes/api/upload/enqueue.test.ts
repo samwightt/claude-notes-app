@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const enqueueOcr = vi.fn<(id: string, userId: string) => Promise<void>>();
+const enqueueOcr = vi.fn<(id: string, userId: string) => Promise<boolean>>();
 const enqueueThumbnail = vi.fn<(id: string, userId: string) => Promise<void>>();
 const enqueueHash = vi.fn<(id: string, userId: string) => Promise<void>>();
 const saveImageUpload =
@@ -39,7 +39,7 @@ describe("POST /api/upload thumbnail job", () => {
     stubConfigEnv();
     enqueueThumbnail.mockReset().mockResolvedValue();
     enqueueHash.mockReset().mockResolvedValue();
-    enqueueOcr.mockReset().mockResolvedValue();
+    enqueueOcr.mockReset().mockResolvedValue(true);
     saveImageUpload.mockReset().mockResolvedValue({ id: "item-1", exactDuplicates: ["old"] });
   });
 

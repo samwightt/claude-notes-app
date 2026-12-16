@@ -4,6 +4,7 @@ import { db } from "./lib/server/db";
 import { enqueueMissingHashes } from "./lib/server/jobs/hash-image";
 import {
   enqueueHash,
+  OCR_SWEEP_TASK,
   PURGE_INVITES_TASK,
   PURGE_TRASH_TASK,
   SWEEP_TASK,
@@ -16,7 +17,7 @@ const runner = await run({
   connectionString: getDatabaseConfig().databaseUrl,
   concurrency: 2,
   taskList,
-  crontab: `*/15 * * * * ${SWEEP_TASK}\n17 3 * * * ${PURGE_INVITES_TASK}\n29 3 * * * ${PURGE_TRASH_TASK}`,
+  crontab: `*/15 * * * * ${SWEEP_TASK}\n*/15 * * * * ${OCR_SWEEP_TASK}\n17 3 * * * ${PURGE_INVITES_TASK}\n29 3 * * * ${PURGE_TRASH_TASK}`,
 });
 
 try {

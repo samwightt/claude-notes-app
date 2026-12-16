@@ -1,0 +1,51 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a977df43-67e4-4af7-9963-111a57d9d82b",
+  "prevIds": [
+    "5233c5d0-fe1e-43ee-9c1d-daae6a89099f",
+    "721c26b2-7149-4f21-b648-3aea026965da",
+    "3369c81c-013d-4e5b-ad3d-1b799d2e2235",
+    "0d11fae3-9e52-4841-be21-e821a799b777",
+    "6b98cfaa-33db-493f-9c0f-d70fdfb8a2d7"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "ocrError"
+      ],
+      "writes": [
+        "s|col|public.items.ocrError",
+        "n|col|public.items.ocrError",
+        "e|col|public.items.ocrError"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "ocrError",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
