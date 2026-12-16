@@ -1,18 +1,6 @@
-import type { Layer } from "./registry.js";
+import { arrowAndVim, shiftArrowAndVim, type Layer } from "./keys.js";
 
 export type CatalogAction = { id: string; label: string; keys: string[]; layer?: Layer };
-
-const arrowAndVim = {
-  left: ["ArrowLeft", "h"],
-  right: ["ArrowRight", "l"],
-  up: ["ArrowUp", "k"],
-  down: ["ArrowDown", "j"],
-};
-
-const shiftArrowAndVim = {
-  left: ["Shift+ArrowLeft", "H"],
-  right: ["Shift+ArrowRight", "L"],
-};
 
 export const actionCatalog: CatalogAction[] = [
   { id: "note.edit", label: "Edit note", keys: ["Enter"] },
@@ -43,11 +31,7 @@ export const actionCatalog: CatalogAction[] = [
     label: "Select the next image while editing the group",
     keys: arrowAndVim.down,
   },
-  {
-    id: "group.move-earlier",
-    label: "Move the selected image earlier",
-    keys: shiftArrowAndVim.left,
-  },
+  { id: "group.move-earlier", label: "Move the selected image earlier", keys: shiftArrowAndVim.left },
   { id: "group.move-later", label: "Move the selected image later", keys: shiftArrowAndVim.right },
   { id: "group.remove", label: "Remove the selected image from the group", keys: ["x"] },
   { id: "group.ungroup", label: "Ungroup (dissolve the group)", keys: ["U"] },

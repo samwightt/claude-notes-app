@@ -1,4 +1,4 @@
-import { normalizeKey } from "./registry.js";
+import { normalizeKey } from "./keys.js";
 
 const modifierKeys = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "Dead", "Process"]);
 

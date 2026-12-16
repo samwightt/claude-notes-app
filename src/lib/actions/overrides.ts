@@ -1,4 +1,5 @@
-import { keyPairs, layers, type Registry } from "./registry.js";
+import { keyPairs, layers } from "./keys.js";
+import type { Registry } from "./registry.js";
 
 export type Overrides = Record<string, string[]>;
 

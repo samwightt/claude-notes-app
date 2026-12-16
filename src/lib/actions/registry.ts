@@ -1,7 +1,8 @@
 import { actionCatalog, type CatalogAction } from "./catalog.js";
 
-export const layers = ["dialog", "form", "toast", "page"] as const;
-export type Layer = (typeof layers)[number];
+import { arrowAndVim, keyPairs, layers, normalizeKey, shiftArrowAndVim, type Layer } from "./keys.js";
+
+export { arrowAndVim, layers, normalizeKey, shiftArrowAndVim, type Layer };
 
 export type Action = {
   id: string;
@@ -22,27 +23,6 @@ function layerRank(action: Action) {
 }
 
 export type Registry = ReturnType<typeof createRegistry>;
-
-export const arrowAndVim = {
-  left: ["ArrowLeft", "h"],
-  right: ["ArrowRight", "l"],
-  up: ["ArrowUp", "k"],
-  down: ["ArrowDown", "j"],
-};
-
-export const shiftArrowAndVim = {
-  left: ["Shift+ArrowLeft", "H"],
-  right: ["Shift+ArrowRight", "L"],
-  up: ["Shift+ArrowUp", "K"],
-  down: ["Shift+ArrowDown", "J"],
-};
-
-export const keyPairs = [...Object.values(arrowAndVim), ...Object.values(shiftArrowAndVim)];
-
-export function normalizeKey(event: KeyboardEvent) {
-  if (event.shiftKey && event.key.startsWith("Arrow")) return `Shift+${event.key}`;
-  return !event.shiftKey && event.key.length === 1 ? event.key.toLowerCase() : event.key;
-}
 
 export function createRegistry(
   options: { onCollision?: (collision: Collision) => void; catalog?: CatalogAction[] } = {},

@@ -68,8 +68,10 @@ export async function setupAuth({
     });
   }
 
-  async function headersFor(userId: string) {
-    const session = await context.internalAdapter.createSession(userId);
+  async function headersFor(userId: string, { ageMs = 0 }: { ageMs?: number } = {}) {
+    const session = await context.internalAdapter.createSession(userId, false, {
+      createdAt: new Date(Date.now() - ageMs),
+    });
     const signature = await makeSignature(session.token, testSecret);
     const value = encodeURIComponent(`${session.token}.${signature}`);
     return new Headers({ cookie: `${context.authCookies.sessionToken.name}=${value}` });
