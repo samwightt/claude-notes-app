@@ -80,15 +80,18 @@
     onupload={empty ? undefined : () => uploader?.choose()}
     switcher={empty ? undefined : switcher}
     bind:density
-  />
-  <div class="actions">
-    <AddLink onsaved={invalidateAll} />
-    <NoteComposer />
+  >
+    {#snippet actions()}
+      <AddLink onsaved={invalidateAll} />
+      <NoteComposer />
+    {/snippet}
+  </LibraryHeader>
+  <div class="filters">
+    <TagFilter tags={data.tags} active={data.tag} query={data.query} />
+    {#if !empty}
+      <DateFilterBar query={data.query} onchange={(href) => void goto(href, { reset: false })} />
+    {/if}
   </div>
-  <TagFilter tags={data.tags} active={data.tag} query={data.query} />
-  {#if !empty}
-    <DateFilterBar query={data.query} onchange={(href) => void goto(href, { reset: false })} />
-  {/if}
   {#if empty}
     <EmptyLibrary {dragging} onchoose={() => uploader?.choose()} />
   {:else if data.items.length === 0}
@@ -120,13 +123,17 @@
     color: var(--color-text-muted);
   }
 
-  .actions {
+  .filters {
     display: flex;
     flex-wrap: wrap;
-    align-items: start;
-    gap: var(--space-2);
-    padding: var(--space-2);
+    align-items: center;
+    column-gap: var(--space-2);
     border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface-raised);
+  }
+
+  .filters:not(:has(nav, .bar)) {
+    display: none;
   }
 
   .none {
