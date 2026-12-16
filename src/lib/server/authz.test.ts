@@ -45,6 +45,10 @@ describe("authz account rules", () => {
     expect(isPublicPath("/setup")).toBe(true);
     expect(isPublicPath("/api/auth/passkey")).toBe(true);
     expect(isPublicPath("/login/")).toBe(true);
+    expect(isPublicPath("/manifest.webmanifest")).toBe(true);
+    expect(isPublicPath("/icons/apple-touch-icon.png")).toBe(true);
+    expect(gate(null, "/manifest.webmanifest")).toBe("allow");
+    expect(isPublicPath("/iconsx")).toBe(false);
     expect(isPublicPath("/")).toBe(false);
     expect(isPublicPath("/api/upload")).toBe(false);
     expect(isPublicPath("/items/x/original")).toBe(false);

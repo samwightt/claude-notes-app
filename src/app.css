@@ -29,6 +29,7 @@
   --color-text-muted: light-dark(#4f545b, #c4c8ce);
   --color-accent: light-dark(#7a4600, #f2b457);
   --color-accent-contrast: #1c1d20;
+  --color-statusbar: #2b2d31;
   --color-overlay: light-dark(rgb(236 238 240 / 0.88), rgb(28 29 32 / 0.85));
   --color-warning: light-dark(#9a3b00, #ff9a5c);
   --color-error: light-dark(#a31f18, #ffa39d);
@@ -98,10 +99,19 @@
 body {
   --focus-ring: 2px solid var(--color-accent);
   margin: 0;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--color-page);
   color: var(--color-text);
   font: var(--font-size) / 1.4 var(--font-sans);
+}
+
+body::before {
+  content: "";
+  display: block;
+  height: env(safe-area-inset-top);
+  margin-right: calc(-1 * env(safe-area-inset-right));
+  margin-left: calc(-1 * env(safe-area-inset-left));
+  background: var(--color-statusbar);
 }
 
 a {

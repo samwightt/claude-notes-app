@@ -1,6 +1,8 @@
 {
+  "id": "/",
   "name": "Magpie",
   "short_name": "Magpie",
+  "lang": "en",
   "description": "Save anything, find it later.",
   "start_url": "/",
   "scope": "/",

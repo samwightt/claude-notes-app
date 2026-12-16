@@ -29,7 +29,7 @@ Magpie runs as a Docker Compose stack (`compose.prod.yaml`): the web app, the ba
 
 Open the HTTPS URL in Safari, then Share, then Add to Home Screen. It launches full screen with the Magpie icon and needs no service worker or offline support. On a Mac, use Safari's File, Add to Dock, or Chrome's install button. Sign in with a passkey as usual; passkeys belong to the hostname, so an installed copy and the Safari tab share them. iOS cannot make a home-screen app a share target, which is why saving from the share sheet uses a Shortcut instead.
 
-The icons are generated from one file: edit `assets/icon.svg` and run `pnpm icons`, then commit `static/icons`.
+The status bar area is painted dark in both themes so its white text stays readable. The icons are generated from one file: edit `assets/icon.svg` and run `pnpm icons`, then commit `static/icons`.
 
 ## Updating
 

@@ -10,7 +10,7 @@ export type Resource =
   | { type: "link"; userId: string }
   | { type: "invite"; userId: string };
 
-const publicPaths = ["/login", "/setup", "/api/auth"];
+const publicPaths = ["/login", "/setup", "/api/auth", "/manifest.webmanifest", "/icons"];
 
 export function isPublicPath(pathname: string) {
   return publicPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
