@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const enqueueThumbnail = vi.fn<(id: string) => Promise<void>>();
-const enqueueOcr = vi.fn<(id: string) => Promise<void>>();
-const enqueueHash = vi.fn<(id: string) => Promise<void>>();
+const enqueueOcr = vi.fn<(id: string, userId: string) => Promise<void>>();
+const enqueueThumbnail = vi.fn<(id: string, userId: string) => Promise<void>>();
+const enqueueHash = vi.fn<(id: string, userId: string) => Promise<void>>();
 const saveImageUpload =
   vi.fn<(...args: unknown[]) => Promise<{ id: string; exactDuplicates: string[] }>>();
 
@@ -44,8 +44,13 @@ describe("POST /api/upload thumbnail job", () => {
     const response = await upload();
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({ id: "item-1", exactDuplicates: ["old"] });
-    expect(enqueueThumbnail).toHaveBeenCalledWith("item-1");
-    expect(enqueueHash).toHaveBeenCalledWith("item-1");
+    expect(enqueueThumbnail).toHaveBeenCalledWith("item-1", "u");
+    expect(enqueueHash).toHaveBeenCalledWith("item-1", "u");
+  });
+
+  it("saves the upload for the signed-in user", async () => {
+    await upload();
+    expect(saveImageUpload).toHaveBeenCalledWith(expect.objectContaining({ userId: "u" }));
   });
 
   it("still succeeds when the queue is unavailable", async () => {
@@ -64,7 +69,7 @@ describe("POST /api/upload thumbnail job", () => {
 
   it("enqueues OCR for the new item", async () => {
     await upload();
-    expect(enqueueOcr).toHaveBeenCalledWith("item-1");
+    expect(enqueueOcr).toHaveBeenCalledWith("item-1", "u");
   });
 
   it("still succeeds when the OCR job cannot be queued", async () => {

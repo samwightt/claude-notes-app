@@ -9,7 +9,7 @@ import { hashImage } from "./hash-image";
 import { HASH_TASK, OCR_TASK, repairThumbnail, SWEEP_TASK, THUMBNAIL_TASK } from "./queue";
 import { sweepMissingThumbnails } from "./sweep";
 
-const thumbnailPayload = v.object({ itemId: v.string() });
+const thumbnailPayload = v.object({ itemId: v.string(), userId: v.string() });
 
 export const taskList: TaskList = {
   [THUMBNAIL_TASK]: async (payload) => {
@@ -18,9 +18,9 @@ export const taskList: TaskList = {
       console.error(`Dropping ${THUMBNAIL_TASK} job with an invalid payload`, payload);
       return;
     }
-    const { itemId } = parsed.output;
+    const { itemId, userId } = parsed.output;
     try {
-      const made = await generateThumbnail(itemId, { db, storage: getStorage() });
+      const made = await generateThumbnail(itemId, userId, { db, storage: getStorage() });
       if (!made)
         console.error(
           `Dropping ${THUMBNAIL_TASK} job for ${itemId}: invalid id, unknown item or not an image`,
@@ -36,11 +36,12 @@ export const taskList: TaskList = {
   [OCR_TASK]: async (payload) => {
     const parsed = v.safeParse(thumbnailPayload, payload);
     if (!parsed.success) return;
-    await recognizeItemText(parsed.output.itemId, { db, storage: getStorage(), ocr: getOcr() });
+    const { itemId, userId } = parsed.output;
+    await recognizeItemText(itemId, userId, { db, storage: getStorage(), ocr: getOcr() });
   },
   [HASH_TASK]: async (payload) => {
     const parsed = v.safeParse(thumbnailPayload, payload);
     if (!parsed.success) return;
-    await hashImage(parsed.output.itemId, { db, storage: getStorage() });
+    await hashImage(parsed.output.itemId, parsed.output.userId, { db, storage: getStorage() });
   },
 };

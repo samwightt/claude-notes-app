@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../../../lib/server/db/schema";
-import { createTestDb } from "../../../lib/server/db/test-helpers";
+import { createTestDb, createTestUser } from "../../../lib/server/db/test-helpers";
 import { enqueueHash, enqueueThumbnail } from "../../../lib/server/jobs/queue";
 import { createMemoryStorage } from "../../../lib/server/storage/test-helpers";
 
@@ -18,7 +18,7 @@ vi.mock("../../../lib/server/db", () => ({
 vi.mock("../../../lib/server/jobs/queue", () => ({
   enqueueThumbnail: vi.fn<(id: string) => Promise<void>>(),
   enqueueHash: vi.fn<(id: string) => Promise<void>>(),
-  enqueueOcr: vi.fn<(id: string) => Promise<void>>(async () => {}),
+  enqueueOcr: vi.fn<(id: string, userId: string) => Promise<void>>(async () => {}),
 }));
 
 const { POST } = await import("./+server");
@@ -37,7 +37,11 @@ async function request(form: FormData, headers: Record<string, string | null> = 
     if (value === null) finalHeaders.delete(name);
     else finalHeaders.set(name, value);
   }
-  return new Request("http://localhost/api/upload", { method: "POST", body, headers: finalHeaders });
+  return new Request("http://localhost/api/upload", {
+    method: "POST",
+    body,
+    headers: finalHeaders,
+  });
 }
 
 const call = (user: unknown, req: Request) => POST({ request: req, locals: { user } } as never);
@@ -63,6 +67,7 @@ describe("POST /api/upload", () => {
     testStorage.current = storage;
     db = await createTestDb();
     testDb.current = db;
+    await createTestUser(db, "u");
   });
 
   it("rejects unauthenticated requests", async () => {
@@ -89,11 +94,16 @@ describe("POST /api/upload", () => {
 
     const rows = await db.select().from(items);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ id, mimeType: "image/png", originalName: "meme.png" });
+    expect(rows[0]).toMatchObject({
+      id,
+      userId: "u",
+      mimeType: "image/png",
+      originalName: "meme.png",
+    });
     expect(rows[0].fileLastModified?.toISOString()).toBe("2024-01-02T00:00:00.000Z");
     expect(storage.keys()).toEqual([rows[0].storageKey]);
-    expect(enqueueThumbnail).toHaveBeenCalledWith(id);
-    expect(enqueueHash).toHaveBeenCalledWith(id);
+    expect(enqueueThumbnail).toHaveBeenCalledWith(id, "u");
+    expect(enqueueHash).toHaveBeenCalledWith(id, "u");
   });
 
   it.each([

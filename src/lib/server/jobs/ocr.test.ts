@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { describe, expect, it } from "vite-plus/test";
 import { items } from "../db/schema";
-import { createTestDb } from "../db/test-helpers";
+import { createTestDb, createTestUser } from "../db/test-helpers";
 import { createMemoryOcr } from "../ocr/memory";
 import { createMemoryStorage } from "../storage/test-helpers";
 import { OCR_INPUT_SIZE, recognizeItemText } from "./ocr";
@@ -19,10 +19,11 @@ async function image(width: number, height: number, format: "png" | "webp" | "av
 
 async function setup(values: Partial<typeof items.$inferInsert> = {}, original?: Uint8Array) {
   const db = await createTestDb();
+  await createTestUser(db, "u1");
   const storage = createMemoryStorage();
   const [item] = await db
     .insert(items)
-    .values({ kind: "image", storageKey: "images/a.png", mimeType: "image/png", ...values })
+    .values({ userId: "u1", kind: "image", storageKey: "images/a.png", mimeType: "image/png", ...values })
     .returning();
   if (item.storageKey) {
     await storage.put(item.storageKey, original ?? (await image(40, 20)), "image/png");
@@ -39,7 +40,7 @@ describe("recognizeItemText", () => {
   it("stores the recognized text on the item", async () => {
     const { db, storage, item } = await setup();
     const ocr = createMemoryOcr(() => " hello\nworld \n");
-    expect(await recognizeItemText(item.id, { db, storage, ocr })).toBe(true);
+    expect(await recognizeItemText(item.id, "u1", { db, storage, ocr })).toBe(true);
     const saved = await row(db, item.id);
     expect(saved.ocrText).toBe("hello\nworld");
     expect(saved.ocrAt).toBeInstanceOf(Date);
@@ -48,14 +49,14 @@ describe("recognizeItemText", () => {
   it("sends the engine a normalized PNG", async () => {
     const { db, storage, item } = await setup({}, await image(40, 20, "webp"));
     const ocr = createMemoryOcr();
-    await recognizeItemText(item.id, { db, storage, ocr });
+    await recognizeItemText(item.id, "u1", { db, storage, ocr });
     expect(Array.from(ocr.calls[0].slice(0, 4))).toEqual(PNG_SIGNATURE);
   });
 
   it("downscales large images before sending them", async () => {
     const { db, storage, item } = await setup({}, await image(4000, 1000));
     const ocr = createMemoryOcr();
-    await recognizeItemText(item.id, { db, storage, ocr });
+    await recognizeItemText(item.id, "u1", { db, storage, ocr });
     const meta = await sharp(ocr.calls[0]).metadata();
     expect(meta.width).toBe(OCR_INPUT_SIZE);
     expect(meta.height).toBe(OCR_INPUT_SIZE / 4);
@@ -64,7 +65,7 @@ describe("recognizeItemText", () => {
   it("does not enlarge small images", async () => {
     const { db, storage, item } = await setup();
     const ocr = createMemoryOcr();
-    await recognizeItemText(item.id, { db, storage, ocr });
+    await recognizeItemText(item.id, "u1", { db, storage, ocr });
     expect((await sharp(ocr.calls[0]).metadata()).width).toBe(40);
   });
 
@@ -74,7 +75,7 @@ describe("recognizeItemText", () => {
       await image(40, 20, "avif"),
     );
     const ocr = createMemoryOcr();
-    await recognizeItemText(item.id, { db, storage, ocr });
+    await recognizeItemText(item.id, "u1", { db, storage, ocr });
     expect(Array.from(ocr.calls[0].slice(0, 4))).toEqual(PNG_SIGNATURE);
   });
 
@@ -87,13 +88,13 @@ describe("recognizeItemText", () => {
       heic,
     );
     const ocr = createMemoryOcr(() => "x");
-    await recognizeItemText(item.id, { db, storage, ocr });
+    await recognizeItemText(item.id, "u1", { db, storage, ocr });
     expect(Array.from(ocr.calls[0].slice(0, 4))).toEqual(PNG_SIGNATURE);
   });
 
   it("records an empty result for images without text", async () => {
     const { db, storage, item } = await setup();
-    await recognizeItemText(item.id, { db, storage, ocr: createMemoryOcr() });
+    await recognizeItemText(item.id, "u1", { db, storage, ocr: createMemoryOcr() });
     const saved = await row(db, item.id);
     expect(saved.ocrText).toBe("");
     expect(saved.ocrAt).not.toBeNull();
@@ -106,7 +107,7 @@ describe("recognizeItemText", () => {
         throw new Error("connection refused");
       },
     };
-    await expect(recognizeItemText(item.id, { db, storage, ocr })).rejects.toThrow(
+    await expect(recognizeItemText(item.id, "u1", { db, storage, ocr })).rejects.toThrow(
       "connection refused",
     );
     const saved = await row(db, item.id);
@@ -117,38 +118,47 @@ describe("recognizeItemText", () => {
   it("throws when the original is missing from storage", async () => {
     const { db, item } = await setup();
     await expect(
-      recognizeItemText(item.id, { db, storage: createMemoryStorage(), ocr: createMemoryOcr() }),
+      recognizeItemText(item.id, "u1", { db, storage: createMemoryStorage(), ocr: createMemoryOcr() }),
     ).rejects.toThrow("not in storage");
   });
 
   it("overwrites earlier text when run again", async () => {
     const { db, storage, item } = await setup();
-    await recognizeItemText(item.id, { db, storage, ocr: createMemoryOcr(() => "old") });
-    await recognizeItemText(item.id, { db, storage, ocr: createMemoryOcr(() => "new") });
+    await recognizeItemText(item.id, "u1", { db, storage, ocr: createMemoryOcr(() => "old") });
+    await recognizeItemText(item.id, "u1", { db, storage, ocr: createMemoryOcr(() => "new") });
     expect((await row(db, item.id)).ocrText).toBe("new");
   });
 
   it("strips NUL characters that Postgres cannot store", async () => {
     const { db, storage, item } = await setup();
-    await recognizeItemText(item.id, { db, storage, ocr: createMemoryOcr(() => "a\0b") });
+    await recognizeItemText(item.id, "u1", { db, storage, ocr: createMemoryOcr(() => "a\0b") });
     expect((await row(db, item.id)).ocrText).toBe("ab");
   });
 
   it("throws on a malformed service response", async () => {
     const { db, storage, item } = await setup();
     const ocr = { recognize: async () => ({}) as never };
-    await expect(recognizeItemText(item.id, { db, storage, ocr })).rejects.toThrow("no text");
+    await expect(recognizeItemText(item.id, "u1", { db, storage, ocr })).rejects.toThrow("no text");
     expect((await row(db, item.id)).ocrAt).toBeNull();
   });
 
   it("skips ids that are invalid, missing, or not images", async () => {
     const { db, storage, item } = await setup({ kind: "note", storageKey: null });
     const ocr = createMemoryOcr();
-    expect(await recognizeItemText("nope", { db, storage, ocr })).toBe(false);
+    expect(await recognizeItemText("nope", "u1", { db, storage, ocr })).toBe(false);
     expect(
-      await recognizeItemText("00000000-0000-4000-8000-000000000000", { db, storage, ocr }),
+      await recognizeItemText("00000000-0000-4000-8000-000000000000", "u1", { db, storage, ocr }),
     ).toBe(false);
-    expect(await recognizeItemText(item.id, { db, storage, ocr })).toBe(false);
+    expect(await recognizeItemText(item.id, "u1", { db, storage, ocr })).toBe(false);
     expect(ocr.calls).toHaveLength(0);
+  });
+
+  it("does not read or write another user's item", async () => {
+    const { db, storage, item } = await setup();
+    await createTestUser(db, "u2");
+    const ocr = createMemoryOcr(() => "secret");
+    expect(await recognizeItemText(item.id, "u2", { db, storage, ocr })).toBe(false);
+    expect(ocr.calls).toHaveLength(0);
+    expect((await row(db, item.id)).ocrText).toBeNull();
   });
 });

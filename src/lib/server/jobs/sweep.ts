@@ -11,7 +11,7 @@ const BATCH_SIZE = 200;
 export interface SweepDeps {
   db: Database;
   storage: ObjectStorage;
-  enqueue: (itemId: string) => Promise<boolean>;
+  enqueue: (itemId: string, userId: string) => Promise<boolean>;
   now?: Date;
   graceMs?: number;
 }
@@ -56,7 +56,7 @@ export async function sweepMissingThumbnails({
       const present = await Promise.all(keys.map((key) => exists(storage, key)));
       if (present.every(Boolean)) continue;
       try {
-        if (await enqueue(item.id)) result.enqueued++;
+        if (await enqueue(item.id, item.userId)) result.enqueued++;
         else result.skipped++;
       } catch (error) {
         result.failed++;

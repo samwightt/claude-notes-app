@@ -54,8 +54,7 @@
     "typescript": "^6.0.3",
     "vite": "catalog:",
     "vite-plus": "catalog:",
-    "vitest-browser-svelte": "^3.1.0",
-    "yaml": "^2.9.1"
+    "vitest-browser-svelte": "^3.1.0"
   },
   "engines": {
     "node": ">=22 <23"

@@ -10,7 +10,7 @@ const recognizeItemText = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const ocr = { name: "ocr" };
 const hashImage = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const sweepMissingThumbnails = vi.fn<(...args: unknown[]) => Promise<unknown>>();
-const repairThumbnail = vi.fn<(id: string) => Promise<boolean>>();
+const repairThumbnail = vi.fn<(id: string, userId: string) => Promise<boolean>>();
 
 vi.mock("./thumbnail", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./thumbnail")>()),
@@ -38,13 +38,15 @@ describe("thumbnail task", () => {
   });
 
   it("generates the thumbnail for the payload's item", async () => {
-    await task({ itemId: "abc" }, {});
-    expect(generateThumbnail).toHaveBeenCalledWith("abc", { db, storage });
+    await task({ itemId: "abc", userId: "u" }, {});
+    expect(generateThumbnail).toHaveBeenCalledWith("abc", "u", { db, storage });
   });
 
   it("drops malformed payloads instead of retrying them", async () => {
     await task({ nope: 1 }, {});
     await task(null, {});
+    await task({ itemId: "abc" }, {});
+    await task({ userId: "u" }, {});
     expect(generateThumbnail).not.toHaveBeenCalled();
   });
 
@@ -57,13 +59,13 @@ describe("thumbnail task", () => {
 
   it("logs the item id when the item is unknown or not an image", async () => {
     generateThumbnail.mockResolvedValue(false);
-    await task({ itemId: "abc" }, {});
+    await task({ itemId: "abc", userId: "u" }, {});
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining("abc"));
   });
 
   it("completes the job and logs when the image can never be decoded", async () => {
     generateThumbnail.mockRejectedValue(new UnprocessableImageError("abc", "corrupt"));
-    await expect(task({ itemId: "abc" }, {})).resolves.toBeUndefined();
+    await expect(task({ itemId: "abc", userId: "u" }, {})).resolves.toBeUndefined();
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("abc"),
       expect.any(UnprocessableImageError),
@@ -74,7 +76,7 @@ describe("thumbnail task", () => {
     generateThumbnail.mockImplementation(async () => {
       throw new Error("boom");
     });
-    await expect(task({ itemId: "abc" }, {})).rejects.toThrow("boom");
+    await expect(task({ itemId: "abc", userId: "u" }, {})).rejects.toThrow("boom");
   });
 });
 
@@ -86,15 +88,16 @@ describe("hash task", () => {
   });
 
   it("hashes the payload's item", async () => {
-    await hashTask({ itemId: "abc" }, {});
-    expect(hashImage).toHaveBeenCalledWith("abc", { db, storage });
+    await hashTask({ itemId: "abc", userId: "u" }, {});
+    expect(hashImage).toHaveBeenCalledWith("abc", "u", { db, storage });
   });
 
   it("drops malformed payloads and lets failures retry", async () => {
     await hashTask({ nope: 1 }, {});
+    await hashTask({ itemId: "abc" }, {});
     expect(hashImage).not.toHaveBeenCalled();
     hashImage.mockRejectedValue(new Error("boom"));
-    await expect(hashTask({ itemId: "abc" }, {})).rejects.toThrow("boom");
+    await expect(hashTask({ itemId: "abc", userId: "u" }, {})).rejects.toThrow("boom");
   });
 });
 
@@ -118,8 +121,8 @@ describe("ocr task", () => {
   });
 
   it("recognizes text for the payload's item with the configured engine", async () => {
-    await ocrTask({ itemId: "abc" }, {});
-    expect(recognizeItemText).toHaveBeenCalledWith("abc", { db, storage, ocr });
+    await ocrTask({ itemId: "abc", userId: "u1" }, {});
+    expect(recognizeItemText).toHaveBeenCalledWith("abc", "u1", { db, storage, ocr });
   });
 
   it("drops malformed payloads", async () => {
@@ -129,6 +132,6 @@ describe("ocr task", () => {
 
   it("lets failures through so the job is retried", async () => {
     recognizeItemText.mockRejectedValue(new Error("service down"));
-    await expect(ocrTask({ itemId: "abc" }, {})).rejects.toThrow("service down");
+    await expect(ocrTask({ itemId: "abc", userId: "u1" }, {})).rejects.toThrow("service down");
   });
 });

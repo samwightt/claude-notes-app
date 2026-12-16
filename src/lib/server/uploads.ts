@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { drizzle } from "drizzle-orm/node-postgres";
-import { items } from "./db/schema";
+import { library } from "./library";
 import { extractImageMetadata } from "./images/exif";
 import { sha256Hex } from "./images/hash";
 import type { Database } from "./db/types";
@@ -25,8 +24,6 @@ export class UploadError extends Error {
 
 const HEIC_BRANDS = new Set(["heic", "heix", "heim", "heis", "hevc", "hevx", "hevm", "hevs"]);
 const HEIF_BRANDS = new Set(["mif1", "msf1"]);
-
-type Db = Pick<ReturnType<typeof drizzle>, "insert" | "select">;
 
 function compatibleBrands(bytes: Uint8Array) {
   const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0);
@@ -60,7 +57,8 @@ export function sniffImageType(bytes: Uint8Array): string | null {
 }
 
 export interface SaveImageInput {
-  db: Db;
+  db: Database;
+  userId: string;
   storage: ObjectStorage;
   file: File;
   lastModified?: number | null;
@@ -69,6 +67,7 @@ export interface SaveImageInput {
 
 export async function saveImageUpload({
   db,
+  userId,
   storage,
   file,
   lastModified,
@@ -98,22 +97,21 @@ export async function saveImageUpload({
 
   await storage.put(storageKey, bytes, mimeType);
   try {
-    const [row] = await db
-      .insert(items)
-      .values({
-        id,
-        kind: "image",
-        storageKey,
-        originalName,
-        mimeType,
-        sizeBytes: bytes.byteLength,
-        contentSha256,
-        fileLastModified,
-        ...metadata,
-      })
-      .returning({ id: items.id });
-    const exactDuplicates = await findExactDuplicates(db as Database, contentSha256, {
+    const owned = library(db, userId);
+    const row = await owned.items.insert({
+      id,
+      kind: "image",
+      storageKey,
+      originalName,
+      mimeType,
+      sizeBytes: bytes.byteLength,
+      contentSha256,
+      fileLastModified,
+      ...metadata,
+    });
+    const exactDuplicates = await findExactDuplicates(db, contentSha256, {
       excludeId: row.id,
+      scope: owned.items.owned(),
     }).catch(() => []);
     return { id: row.id, exactDuplicates };
   } catch (error) {
