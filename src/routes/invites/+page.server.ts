@@ -1,7 +1,7 @@
 import { error, fail } from "@sveltejs/kit";
 import type { Actions, PageServerLoad } from "./$types";
 import { getAuthAdapter } from "../../lib/server/auth";
-import { authz, requireUser } from "../../lib/server/authz";
+import { authz, requireFullSession, requireUser } from "../../lib/server/authz";
 import { db } from "../../lib/server/db";
 import { getConfig } from "../../lib/server/config";
 import {
@@ -23,6 +23,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 export const actions: Actions = {
   create: async ({ locals, url }) => {
     const user = requireUser(locals.user, signInMessage);
+    requireFullSession(locals.restricted);
     let created: Awaited<ReturnType<typeof createInvite>>;
     try {
       const adapter = await getAuthAdapter();
