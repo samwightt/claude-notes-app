@@ -129,7 +129,7 @@ describe("NoteDetail", () => {
   });
 
   it("shows the body as a bordered field aligned with the date line", async () => {
-    render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
+    render(NoteDetail, { ...tagProps, note, boardPage: 1, newerId: null, olderId: null });
     const reader = page.getByRole("button", { name: "Edit note" }).element();
     const style = getComputedStyle(reader);
     const { backgroundColor, boxShadow } = style;
