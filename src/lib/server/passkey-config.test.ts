@@ -28,6 +28,10 @@ describe("passkeyOptions", () => {
     );
   });
 
+  it("requires user verification, so presence alone cannot sign in", () => {
+    expect(passkeyOptions("x").authenticatorSelection.userVerification).toBe("required");
+  });
+
   it("requires discoverable credentials, since sign-in has no username", () => {
     expect(passkeyOptions("x").authenticatorSelection.residentKey).toBe("required");
   });
@@ -39,7 +43,7 @@ describe("generated WebAuthn options", () => {
     const options = await auth.api.generatePasskeyAuthenticationOptions({ headers: new Headers() });
     expect(options.rpId).toBe("magpie.tail1234.ts.net");
     expect(options.allowCredentials ?? []).toEqual([]);
-    expect(options.userVerification).toBe("preferred");
+    expect(options.userVerification).toBe("required");
   });
 
   it("registration options allow any authenticator attachment and require resident keys", async () => {
@@ -49,7 +53,10 @@ describe("generated WebAuthn options", () => {
       query: { context: "u1:Alice" },
     });
     expect(options.rp).toEqual({ name: "Magpie", id: "magpie.tail1234.ts.net" });
-    expect(options.authenticatorSelection).toMatchObject({ residentKey: "required" });
+    expect(options.authenticatorSelection).toMatchObject({
+      residentKey: "required",
+      userVerification: "required",
+    });
     expect(options.authenticatorSelection).not.toHaveProperty("authenticatorAttachment");
     expect(options.excludeCredentials ?? []).toEqual([]);
   });

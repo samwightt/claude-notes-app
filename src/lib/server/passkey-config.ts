@@ -4,7 +4,7 @@ export function passkeyOptions(rpID: string) {
     rpName: "Magpie",
     authenticatorSelection: {
       residentKey: "required" as const,
-      userVerification: "preferred" as const,
+      userVerification: "required" as const,
     },
   };
 }
