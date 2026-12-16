@@ -75,7 +75,7 @@ describe("trashing and restoring", () => {
       url: new URL("http://localhost/"),
     } as never)) as { total: number };
     expect(board1.total).toBe(0);
-    expect((await trashed("alice")).images).toMatchObject([{ id: itemId, daysLeft: 30 }]);
+    expect((await trashed("alice")).images).toMatchObject([{ id: itemId, daysLeft: 14 }]);
 
     expect((await call(restore, { id: "alice" })).status).toBe(204);
     expect((await trashed("alice")).images).toEqual([]);
