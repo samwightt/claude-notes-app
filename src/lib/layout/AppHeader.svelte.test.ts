@@ -6,19 +6,24 @@ import "../../app.css";
 import AppHeader from "./AppHeader.svelte";
 
 describe("AppHeader", () => {
-  it("links to settings when signed in", async () => {
-    render(AppHeader, { signedIn: true });
-    await expect
-      .element(page.getByRole("link", { name: "Settings" }))
-      .toHaveAttribute("href", "/settings");
+  const account = {
+    name: "Ada",
+    entries: ["settings", "invites", "shortcuts", "sign-out"] as (
+      | "settings"
+      | "invites"
+      | "shortcuts"
+      | "sign-out"
+    )[],
+  };
+
+  it("shows the account menu with the user's name when signed in", async () => {
+    render(AppHeader, { signedIn: true, account });
+    await expect.element(page.getByRole("button", { name: "Account menu for Ada" })).toBeVisible();
   });
 
-  it("links to the invite page when signed in and registers an action for it", async () => {
+  it("registers an invite action when signed in", async () => {
     const navigate = vi.fn<(path: string) => unknown>();
-    const screen = await render(AppHeader, { signedIn: true, navigate });
-    await expect
-      .element(page.getByRole("link", { name: "Invite" }))
-      .toHaveAttribute("href", "/invites");
+    const screen = await render(AppHeader, { signedIn: true, account, navigate });
     expect(registry.list().find((a) => a.id === "nav.invites")?.label).toBe("Invite a user");
     expect(registry.dispatch("i")).toBe(true);
     expect(navigate).toHaveBeenCalledWith("/invites");
@@ -35,14 +40,11 @@ describe("AppHeader", () => {
       .not.toBeInTheDocument();
   });
 
-  it("hides invites when signed out", async () => {
+  it("hides the account menu when signed out", async () => {
     render(AppHeader, { signedIn: false });
-    await expect.element(page.getByRole("link", { name: "Invite" })).not.toBeInTheDocument();
-  });
-
-  it("hides settings when signed out", async () => {
-    render(AppHeader, { signedIn: false });
-    await expect.element(page.getByRole("link", { name: "Settings" })).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("button", { name: /Account menu/ }))
+      .not.toBeInTheDocument();
     await expect.element(page.getByRole("link", { name: "Magpie" })).toBeVisible();
   });
 
@@ -85,7 +87,7 @@ describe("AppHeader", () => {
 
   it("eases link colour through the motion token and not under reduced motion", async () => {
     render(AppHeader, { signedIn: true });
-    const link = page.getByRole("link", { name: "Settings" }).element();
+    const link = page.getByRole("link", { name: "Trash" }).element();
     const style = getComputedStyle(link);
     expect(style.transitionProperty).toBe("color");
     expect(style.transitionDuration).toBe("0.1s");

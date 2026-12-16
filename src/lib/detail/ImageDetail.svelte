@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatDate } from "#lib/format-date.js";
   import { goto } from "$app/navigation";
   import DetailHeader from "./DetailHeader.svelte";
   import type { DetailData } from "./types.js";
@@ -23,7 +24,6 @@
   const location = $derived(formatLocation(item.latitude, item.longitude));
   const name = $derived(item.title ?? item.originalName ?? "Image");
   const boardHref = $derived(pageHref(data.boardPage));
-  const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" });
 
   async function moveToTrash() {
     if (await setTrashed(item.id, true)) await goto(boardHref);
@@ -80,7 +80,7 @@
     <aside aria-label="Image details"><dl>
       <dt>Date</dt>
       <dd>
-        <time datetime={when.date.toISOString()}>{dateFormat.format(when.date)}</time>
+        <time datetime={when.date.toISOString()}>{formatDate("long", when.date)}</time>
         <span class="source">{dateSourceLabel[when.source]}</span>
       </dd>
       {#if location}

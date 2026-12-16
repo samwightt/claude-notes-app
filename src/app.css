@@ -26,7 +26,7 @@
   --color-control-border: light-dark(#62676e, #94989f);
   --color-border-light: light-dark(#ffffff, #55595f);
   --color-text: light-dark(#1f2124, #d8dadd);
-  --color-text-muted: light-dark(#4f545b, #bcc0c6);
+  --color-text-muted: light-dark(#4f545b, #c4c8ce);
   --color-accent: light-dark(#7a4600, #f2b457);
   --color-accent-contrast: #1c1d20;
   --color-overlay: light-dark(rgb(236 238 240 / 0.88), rgb(28 29 32 / 0.85));
@@ -145,6 +145,16 @@ textarea::placeholder {
   color: var(--color-text-muted);
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 button,
 .button {
   --button-bg: var(--gradient-button);
@@ -195,8 +205,7 @@ button:active:not(:disabled),
 button:disabled:not([aria-busy="true"]) {
   --button-bg: var(--gradient-bar);
   color: var(--color-text-muted);
-  border-style: dashed;
-  border-color: var(--color-control-border);
+  border-color: var(--color-border);
   font-weight: normal;
   cursor: not-allowed;
   filter: none;
@@ -233,6 +242,7 @@ button[aria-busy="true"] {
   button,
   .button,
   nav a,
+  [role="menuitem"],
   select,
   textarea,
   label:has(> input:is([type="radio"], [type="checkbox"])),

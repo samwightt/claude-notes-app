@@ -98,7 +98,7 @@
       {:else}
         <div class="actions">
           <button type="button" onclick={() => (renaming = row.id)}>
-            Rename<span class="sr"> {label(row)}</span>
+            Rename <span class="visually-hidden">{label(row)}</span>
           </button>
           <button
             type="button"
@@ -107,7 +107,7 @@
             aria-describedby={onlyOne ? "last-passkey-note" : undefined}
             onclick={() => (removing = row.id)}
           >
-            Remove<span class="sr"> {label(row)}</span>
+            Remove <span class="visually-hidden">{label(row)}</span>
           </button>
         </div>
       {/if}
@@ -176,13 +176,5 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-  }
-
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 </style>

@@ -4,7 +4,7 @@ import { items } from "../db/schema";
 import { library } from "../library";
 import { trashCutoff } from "../../trash/retention";
 import type { ObjectStorage } from "../storage";
-import { displayKey, thumbnailKey } from "../storage/keys";
+import { storageKeysOf } from "../storage/keys";
 
 export async function purgeTrash(
   { db, storage }: { db: Database; storage: ObjectStorage },
@@ -20,12 +20,7 @@ export async function purgeTrash(
     const removed = await library(db, userId).items.purgeTrashedBefore(cutoff);
     purged += removed.length;
     for (const item of removed) {
-      if (!item.storageKey) continue;
-      for (const key of [
-        item.storageKey,
-        thumbnailKey(item.storageKey),
-        displayKey(item.storageKey),
-      ]) {
+      for (const key of storageKeysOf(item)) {
         try {
           await storage.delete(key);
         } catch (error) {

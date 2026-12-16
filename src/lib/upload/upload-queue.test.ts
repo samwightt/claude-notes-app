@@ -154,4 +154,23 @@ describe("transfer helpers", () => {
     expect(hasFiles(transfer)).toBe(true);
     expect(hasFiles({ files: [], types: ["text/plain"] } as unknown as DataTransfer)).toBe(false);
   });
+
+  it("reports failures with their file and a settled summary per run", async () => {
+    const upload: Uploader = async (f) => {
+      if (f.name === "bad.png") throw new UploadError({ kind: "http", status: 415 });
+    };
+    const onFailed = vi.fn<(entry: unknown, file: File) => void>();
+    const onSettled = vi.fn<(summary: { succeeded: number; failed: number }) => void>();
+    const queue = createUploadQueue({ upload, onFailed, onSettled });
+    const bad = file("bad.png");
+    queue.add([file("ok.png"), bad]);
+    await tick();
+    expect(onFailed).toHaveBeenCalledOnce();
+    expect(onFailed.mock.calls[0][0]).toMatchObject({ name: "bad.png", status: "error" });
+    expect(onFailed.mock.calls[0][1]).toBe(bad);
+    expect(onSettled).toHaveBeenCalledWith({ succeeded: 1, failed: 1 });
+    queue.add([file("next.png")]);
+    await tick();
+    expect(onSettled).toHaveBeenLastCalledWith({ succeeded: 1, failed: 0 });
+  });
 });

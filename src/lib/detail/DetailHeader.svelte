@@ -17,11 +17,12 @@
   } = $props();
 
   const hints = useHints();
+  const label = $derived(noun.charAt(0).toUpperCase() + noun.slice(1));
 </script>
 
 <header>
   <h2>{name}</h2>
-  <nav aria-label={`${noun[0].toUpperCase()}${noun.slice(1)} navigation`}>
+  <nav aria-label={`${label} navigation`}>
     {#if newerId}
       <a
         class="button secondary"
@@ -93,17 +94,29 @@
     }
   }
 
+  nav > * {
+    white-space: nowrap;
+  }
+
   @media (max-width: 640px) {
     header {
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-areas:
+        "title trash"
+        "nav nav";
+      grid-template-columns: minmax(0, 1fr) auto;
     }
 
     h2 {
-      flex: 1 1 100%;
+      grid-area: title;
+    }
+
+    .danger {
+      grid-area: trash;
     }
 
     nav {
-      flex: 1;
+      grid-area: nav;
     }
 
     nav > * {
