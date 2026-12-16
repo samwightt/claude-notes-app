@@ -54,10 +54,15 @@ const detailActions = new Set([
   "note.trash",
   "link.refetch",
   "link.trash",
+  "link.open",
+  "link.copy",
 ]);
+
+const boardActions = new Set(["upload.choose", "upload.retry"]);
 
 export function pageOf(id: string) {
   if (detailActions.has(id)) return "detail";
+  if (boardActions.has(id)) return "board";
   return pageScopes[id.split(".")[0]] ?? "global";
 }
 

@@ -68,6 +68,9 @@ describe("shortcut overrides", () => {
     expect(pageOf("filmstrip.next")).toBe("detail");
     expect(pageOf("note.edit")).toBe("detail");
     expect(pageOf("note.new")).toBe("board");
+    expect(pageOf("upload.retry")).toBe("board");
+    expect(pageOf("link.open")).toBe("detail");
+    expect(pageOf("upload.dismiss")).toBe("global");
     expect(pageOf("nav.settings")).toBe("global");
     expect(pageOf("unknown")).toBe("global");
   });
