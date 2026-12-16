@@ -109,8 +109,9 @@
 
   label {
     display: flex;
-    flex: 1 1 16em;
+    flex: 1 1 12em;
     flex-direction: column;
+    text-align: left;
     gap: var(--space-1);
   }
 
