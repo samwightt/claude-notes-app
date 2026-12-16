@@ -5,6 +5,7 @@ import "../app.css";
 import { openPanel } from "#lib/capture/open-panel.svelte.js";
 import { registry } from "#lib/actions/registry.js";
 import Page from "./+page.svelte";
+import { boardCounts } from "#lib/grid/count-label.js";
 
 vi.mock("$app/navigation", () => ({
   invalidateAll: vi.fn<() => Promise<void>>(),
@@ -15,7 +16,7 @@ vi.mock("$app/navigation", () => ({
 
 const empty = {
   items: [],
-  counts: { images: 0, notes: 0, links: 0 },
+  counts: boardCounts({ images: 0, notes: 0, links: 0 }),
   total: 0,
   page: 1,
   pages: 1,
@@ -71,7 +72,7 @@ describe("library page", () => {
           { id: "n", kind: "note", name: "Memo", excerpt: "" },
           { id: "i", kind: "image", name: "a.png" },
         ],
-        counts: { images: 1, notes: 1 },
+        counts: boardCounts({ images: 1, notes: 1 }),
         total: 2,
         page: 1,
         pages: 1,
@@ -96,7 +97,7 @@ describe("library page", () => {
         ...empty,
         items: [{ id: "i", kind: "image", name: "a.png" }],
         total: 1,
-        counts: { images: 1, notes: 0, links: 0 },
+        counts: boardCounts({ images: 1, notes: 0, links: 0 }),
       },
     } as never);
     const input = document.querySelector<HTMLInputElement>("[data-testid='upload-input']")!;
@@ -134,7 +135,12 @@ describe("library page", () => {
       hasFavicon: false,
     };
     render(Page, {
-      data: { ...empty, items: [link], total: 1, counts: { images: 0, notes: 0, links: 1 } },
+      data: {
+        ...empty,
+        items: [link],
+        total: 1,
+        counts: boardCounts({ images: 0, notes: 0, links: 1 }),
+      },
     } as never);
     await expect
       .element(page.getByRole("link", { name: "a.example, preview pending" }))
@@ -152,7 +158,7 @@ describe("library page", () => {
       { id: "i", kind: "image", name: "a.png", createdAt: "2026-01-02T12:00:00Z" },
       { id: "n", kind: "note", name: "Memo", excerpt: "Memo", createdAt: "2026-01-01T12:00:00Z" },
     ],
-    counts: { images: 1, notes: 1, links: 0 },
+    counts: boardCounts({ images: 1, notes: 1, links: 0 }),
     total: 2,
     page: 1,
     pages: 1,
@@ -220,7 +226,7 @@ describe("library page", () => {
       data: {
         ...empty,
         items,
-        counts: { images: 130, notes: 0, links: 0 },
+        counts: boardCounts({ images: 130, notes: 0, links: 0 }),
         total: 130,
         page: 2,
         pages: 3,
@@ -244,7 +250,7 @@ describe("library page", () => {
         ...empty,
         items: [{ id: "i", kind: "image", name: "a.png" }],
         total: 1,
-        counts: { images: 1, notes: 0, links: 0 },
+        counts: boardCounts({ images: 1, notes: 0, links: 0 }),
       },
     } as never);
     const link = page.getByRole("button", { name: "Add link" });

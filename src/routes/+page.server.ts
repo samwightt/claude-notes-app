@@ -17,7 +17,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const { items, tags, settings } = library(db, user.id);
   const { page: requested, filter, tag: requestedTag } = parseBoardQuery(url.searchParams);
   const tag = requestedTag ? await tags.resolveName(requestedTag) : null;
-  const { images, notes, links, groups, total } = await items.countBoard(filter, tag);
+  const counts = await items.countBoard(filter, tag);
+  const { total } = counts;
   const pages = pageCount(total);
   if (requested > pages) redirect(303, pageHref(pages, url.searchParams));
   const rows = await items.listBoard({
@@ -39,7 +40,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     page: requested,
     pages,
     total,
-    counts: { images, notes, links, groups },
+    counts,
     items: rows.map((row) => toBoardItem(row, summaries.get(row.id))),
     addLinkForm: await superValidate(valibot(addLinkSchema)),
   };

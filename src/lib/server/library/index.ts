@@ -1,3 +1,4 @@
+import { boardCounts } from "../../grid/count-label";
 import {
   and,
   asc,
@@ -388,7 +389,7 @@ export function library(db: Executor, userId: string) {
         const notes = totalOf("note");
         const links = totalOf("link");
         const groups = totalOf("set");
-        return { images, notes, links, groups, total: images + notes + links + groups };
+        return boardCounts({ images, notes, links, groups });
       },
       listBoard: ({
         limit,

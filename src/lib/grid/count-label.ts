@@ -1,9 +1,18 @@
-type Counts = { images: number; notes: number; links?: number; groups?: number };
+export type BoardCounts = {
+  images: number;
+  notes: number;
+  links: number;
+  groups: number;
+  total: number;
+};
 
-export function countLabel(counts: Counts) {
-  const links = counts.links ?? 0;
-  const groups = counts.groups ?? 0;
-  const total = counts.images + counts.notes + links + groups;
+export function boardCounts(parts: Partial<Omit<BoardCounts, "total">> = {}): BoardCounts {
+  const { images = 0, notes = 0, links = 0, groups = 0 } = parts;
+  return { images, notes, links, groups, total: images + notes + links + groups };
+}
+
+export function countLabel(counts: BoardCounts) {
+  const { links, groups, total } = counts;
   const noun = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   if (groups > 0) return noun(total, "item", "items");
   if (counts.notes === 0 && links === 0) return noun(counts.images, "image", "images");
@@ -12,8 +21,8 @@ export function countLabel(counts: Counts) {
   return noun(total, "item", "items");
 }
 
-export function rangeLabel(counts: Counts, page: number, pageSize: number) {
-  const total = counts.images + counts.notes + (counts.links ?? 0) + (counts.groups ?? 0);
+export function rangeLabel(counts: BoardCounts, page: number, pageSize: number) {
+  const { total } = counts;
   const label = countLabel(counts);
   if (total <= pageSize) return label;
   const start = (page - 1) * pageSize + 1;
