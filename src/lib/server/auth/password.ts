@@ -137,7 +137,11 @@ export function passwordAuth({ enabled, db }: { enabled: boolean; db: Database }
         async (ctx) => {
           if (!enabled) throw disabled();
           const parsed = v.safeParse(signInBody, ctx.body);
-          if (!parsed.success || parsed.output.password.length > MAX_PASSWORD_LENGTH) {
+          if (
+            !parsed.success ||
+            parsed.output.password.length > MAX_PASSWORD_LENGTH ||
+            parsed.output.username.includes(":")
+          ) {
             throw wrongSignIn();
           }
           const { username, password, rememberMe } = parsed.output;

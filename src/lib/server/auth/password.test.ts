@@ -604,6 +604,13 @@ describe("per-account throttle on current-password checks", () => {
     expect(keys).toContain("user:u1");
   });
 
+  it("cannot be spent by signing in with a username shaped like the key", async () => {
+    const env = await setupUser();
+    for (let i = 0; i < 12; i++) await env.signIn("user:u1", wrong);
+    expect((await env.signIn("user:u1", wrong)).status).toBe(401);
+    expect((await env.change(goodPassword)).status).toBe(200);
+  });
+
   it("lets the user try again once the lockout has passed", async () => {
     const env = await setupUser();
     for (let i = 0; i < 11; i++) await env.remove(wrong);
