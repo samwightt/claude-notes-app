@@ -52,7 +52,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
           hasFavicon: !!row.faviconKey,
         };
       }
-      return { id: row.id, kind: "image" as const, name: row.title ?? row.originalName };
+      return {
+        id: row.id,
+        kind: "image" as const,
+        name: row.title ?? row.originalName,
+        thumbnailFailed: !!row.thumbnailError,
+      };
     }),
     addLinkForm: await superValidate(valibot(addLinkSchema)),
   };

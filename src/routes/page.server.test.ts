@@ -20,7 +20,13 @@ const run = (userId: string, search = "") =>
     total: number;
     counts: { images: number; notes: number };
     dateQuery: string;
-    items: Array<{ id: string; kind: string; name: string | null; excerpt?: string }>;
+    items: Array<{
+      id: string;
+      kind: string;
+      name: string | null;
+      excerpt?: string;
+      thumbnailFailed?: boolean;
+    }>;
   }>;
 
 describe("/ load", () => {
@@ -94,6 +100,24 @@ describe("/ load", () => {
 
   it("ignores invalid date params instead of failing", async () => {
     expect((await run("alice", "?field=x&from=2026-02-31&to=nope&tz=abc")).total).toBe(62);
+  });
+
+  it("flags images whose thumbnail generation failed", async () => {
+    await createTestUser(db as never, "dana");
+    await db.insert(items).values([
+      { userId: "dana", kind: "image" as const, ...imageFile(), originalName: "ok.png" },
+      {
+        userId: "dana",
+        kind: "image" as const,
+        ...imageFile(),
+        originalName: "bad.png",
+        thumbnailError: "decode failed",
+      },
+    ]);
+    const data = await run("dana");
+    expect(Object.fromEntries(data.items.map((item) => [item.name, item.thumbnailFailed]))).toEqual(
+      { "ok.png": false, "bad.png": true },
+    );
   });
 
   it("only shows the signed-in user's images", async () => {
