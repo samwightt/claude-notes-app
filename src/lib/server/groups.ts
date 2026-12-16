@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, sql } from "drizzle-orm";
 import { USER_SOURCE } from "../item-events";
 import { library } from "./library";
 import { items } from "./db/schema";
@@ -218,6 +218,38 @@ export async function appendToGroup(
       position === undefined ? undefined : Math.max(position, 0),
     );
     return group.id;
+  });
+}
+
+export const MAX_GROUP_BATCH = 200;
+
+export async function groupMany(db: Db, userId: string, imageIds: string[]) {
+  const ids = [...new Set(imageIds)];
+  if (ids.length < 2) throw new GroupError("Select at least two images to group them");
+  if (ids.length > MAX_GROUP_BATCH)
+    throw new GroupError(`Group at most ${MAX_GROUP_BATCH} images at once`);
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select()
+      .from(items)
+      .where(and(eq(items.userId, userId), inArray(items.id, ids)))
+      .for("update");
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const missing = ids.filter((id) => !byId.has(id));
+    if (missing.length > 0) throw new GroupError(`Not found: ${missing.join(", ")}`, 404);
+    const notImages = ids.filter((id) => byId.get(id)!.kind !== "image");
+    if (notImages.length > 0)
+      throw new GroupError(`Only images can be grouped: ${notImages.join(", ")}`);
+    const groupIds = [
+      ...new Set(ids.map((id) => byId.get(id)!.groupId).filter((g): g is string => !!g)),
+    ];
+    if (groupIds.length > 1) {
+      throw new GroupError("The selection spans more than one existing group", 409);
+    }
+    const groupId = groupIds[0] ?? (await createGroup(tx, userId)).id;
+    const joining = ids.filter((id) => byId.get(id)!.groupId !== groupId);
+    for (const id of joining) await addMember(tx, userId, groupId, id);
+    return { groupId, grouped: joining };
   });
 }
 
