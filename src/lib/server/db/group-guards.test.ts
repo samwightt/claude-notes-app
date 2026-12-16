@@ -73,9 +73,7 @@ describe("group guards in the database", () => {
     const { db, group } = await setup(0);
     const stranger = await createTestUser(db, "u2");
     await expect(
-      db
-        .insert(items)
-        .values({ userId: stranger, kind: "image", groupId: group.id, position: 0 }),
+      db.insert(items).values({ userId: stranger, kind: "image", groupId: group.id, position: 0 }),
     ).rejects.toMatchObject({ cause: { message: expect.stringContaining("same user") } });
   });
 
