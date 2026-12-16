@@ -24,10 +24,23 @@ test("browses 61 images across two pages", async ({ page }) => {
   await page.goBack();
   await expect(grid.getByRole("link")).toHaveCount(60);
 
+  await page.keyboard.press("PageDown");
+  await expect(page).toHaveURL(/\/\?page=2$/);
+  await page.keyboard.press("PageUp");
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.keyboard.press("l");
+  await expect(grid.getByRole("link", { name: "img-1.png" })).toBeFocused();
+  await page.keyboard.press("j");
+  const columns = await grid.evaluate(
+    (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
+  );
+  await expect(grid.getByRole("link", { name: `img-${1 + columns}.png` })).toBeFocused();
+  await page.keyboard.press("k");
+  await expect(grid.getByRole("link", { name: "img-1.png" })).toBeFocused();
+  await page.keyboard.press("End");
   await page.keyboard.press("l");
   await expect(page).toHaveURL(/\/\?page=2$/);
-  await page.keyboard.press("h");
-  await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/?page=99");
   await expect(page).toHaveURL(/\/\?page=2$/);

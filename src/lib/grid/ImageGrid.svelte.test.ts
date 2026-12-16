@@ -54,15 +54,52 @@ describe("ImageGrid", () => {
     expect(columnCount(list)).toBeLessThan(before);
   });
 
-  it("keeps j and k moving through images in order whatever the column count", async () => {
+  it("moves j and k by a row and h and l by a tile", async () => {
     await page.viewport(375, 700);
     render(ImageGrid, { images: many, page: 1, pages: 1 });
-    press("j");
-    press("j");
-    press("j");
-    await expect.element(page.getByRole("link", { name: "i2.png" })).toHaveFocus();
-    press("k");
+    const columns = columnCount(document.querySelector("ul")!);
+    expect(columns).toBeGreaterThanOrEqual(3);
+    press("l");
+    await expect.element(page.getByRole("link", { name: "i0.png" })).toHaveFocus();
+    press("l");
     await expect.element(page.getByRole("link", { name: "i1.png" })).toHaveFocus();
+    press("j");
+    await expect.element(page.getByRole("link", { name: `i${1 + columns}.png` })).toHaveFocus();
+    press("ArrowDown");
+    await expect.element(page.getByRole("link", { name: `i${1 + 2 * columns}.png` })).toHaveFocus();
+    press("k");
+    press("ArrowUp");
+    await expect.element(page.getByRole("link", { name: "i1.png" })).toHaveFocus();
+    press("h");
+    await expect.element(page.getByRole("link", { name: "i0.png" })).toHaveFocus();
+    press("ArrowRight");
+    await expect.element(page.getByRole("link", { name: "i1.png" })).toHaveFocus();
+    press("ArrowLeft");
+    await expect.element(page.getByRole("link", { name: "i0.png" })).toHaveFocus();
+  });
+
+  it("changes the row step when the viewport resizes and keeps the same tile", async () => {
+    await page.viewport(1500, 700);
+    render(ImageGrid, { images: many, page: 1, pages: 1 });
+    const list = document.querySelector("ul")!;
+    const wide = columnCount(list);
+    press("l");
+    press("j");
+    await expect.element(page.getByRole("link", { name: `i${wide}.png` })).toHaveFocus();
+    await page.viewport(375, 700);
+    const narrow = columnCount(list);
+    expect(narrow).toBeLessThan(wide);
+    await expect.element(page.getByRole("link", { name: `i${wide}.png` })).toHaveFocus();
+    press("k");
+    await expect.element(page.getByRole("link", { name: `i${wide - narrow}.png` })).toHaveFocus();
+  });
+
+  it("jumps to the first and last image with Home and End", async () => {
+    render(ImageGrid, { images: many, page: 1, pages: 1 });
+    press("End");
+    await expect.element(page.getByRole("link", { name: "i59.png" })).toHaveFocus();
+    press("Home");
+    await expect.element(page.getByRole("link", { name: "i0.png" })).toHaveFocus();
   });
 
   it("links every image to its detail page", async () => {
@@ -75,22 +112,10 @@ describe("ImageGrid", () => {
       .toHaveAttribute("href", "/items/c");
   });
 
-  it("moves focus between images with j/k and the arrow keys", async () => {
-    render(ImageGrid, { images, page: 1, pages: 1 });
-    press("j");
-    await expect.element(page.getByRole("link", { name: "a.png" })).toHaveFocus();
-    press("ArrowDown");
-    await expect.element(page.getByRole("link", { name: "b.png" })).toHaveFocus();
-    press("k");
-    await expect.element(page.getByRole("link", { name: "a.png" })).toHaveFocus();
-    press("ArrowUp");
-    await expect.element(page.getByRole("link", { name: "a.png" })).toHaveFocus();
-  });
-
   it("opens the selected image with Enter when focus has left the grid", async () => {
     render(ImageGrid, { images, page: 1, pages: 1 });
-    press("j");
-    press("j");
+    press("l");
+    press("l");
     (document.activeElement as HTMLElement).blur();
     press("Enter");
     expect(mocks.goto).toHaveBeenCalledWith("/items/b");
@@ -98,7 +123,7 @@ describe("ImageGrid", () => {
 
   it("leaves Enter to a focused link and to other focused controls", async () => {
     render(ImageGrid, { images, page: 1, pages: 1 });
-    press("j");
+    press("l");
     expect(registry.list().some((action) => action.id === "grid.open")).toBe(true);
     const outside = document.createElement("div");
     outside.tabIndex = 0;
@@ -114,18 +139,48 @@ describe("ImageGrid", () => {
     expect(mocks.goto).not.toHaveBeenCalled();
   });
 
-  it("changes page with h/l and the left/right arrows", async () => {
+  it("pages with PageUp and PageDown", async () => {
     render(ImageGrid, { images, page: 2, pages: 3 });
-    press("h");
+    press("PageUp");
     expect(mocks.goto).toHaveBeenLastCalledWith("/");
+    press("PageDown");
+    expect(mocks.goto).toHaveBeenLastCalledWith("/?page=3");
+  });
+
+  it("turns the page when moving past the first or last image", async () => {
+    render(ImageGrid, { images, page: 2, pages: 3 });
+    press("l");
+    press("End");
     press("ArrowRight");
     expect(mocks.goto).toHaveBeenLastCalledWith("/?page=3");
+    press("Home");
+    press("h");
+    expect(mocks.goto).toHaveBeenLastCalledWith("/");
+  });
+
+  it("ignores movement keys on an empty grid", async () => {
+    render(ImageGrid, { images: [], page: 1, pages: 1 });
+    for (const key of ["j", "k", "h", "l", "Home", "End"]) press(key);
+    expect(mocks.goto).not.toHaveBeenCalled();
+    expect(registry.list().some((action) => action.id === "grid.first")).toBe(false);
+  });
+
+  it("starts from the first image again after the page changes", async () => {
+    const view = await render(ImageGrid, { images, page: 1, pages: 2 });
+    press("End");
+    await view.rerender({ images: many.slice(0, 5), page: 2, pages: 2 });
+    press("j");
+    await expect.element(page.getByRole("link", { name: "i0.png" })).toHaveFocus();
   });
 
   it("does not page past the ends", async () => {
     render(ImageGrid, { images, page: 1, pages: 1 });
-    press("h");
+    press("PageUp");
+    press("PageDown");
+    press("End");
     press("l");
+    press("Home");
+    press("h");
     expect(mocks.goto).not.toHaveBeenCalled();
   });
 
@@ -133,7 +188,16 @@ describe("ImageGrid", () => {
     render(ImageGrid, { images, page: 2, pages: 3 });
     const labels = registry.list().map((action) => action.label);
     expect(labels).toEqual(
-      expect.arrayContaining(["Next image", "Previous image", "Newer page", "Older page"]),
+      expect.arrayContaining([
+        "Move left (previous page at the first image)",
+        "Move right (next page at the last image)",
+        "Move up a row",
+        "Move down a row",
+        "First image",
+        "Last image",
+        "Newer page",
+        "Older page",
+      ]),
     );
   });
 });
