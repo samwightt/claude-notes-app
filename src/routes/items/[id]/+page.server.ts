@@ -3,17 +3,43 @@ import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
 import { library } from "../../../lib/server/library";
 import { noteName } from "../../../lib/notes/excerpt";
+import { linkHost } from "../../../lib/link-url";
 import { PAGE_SIZE } from "../../../lib/grid/pagination";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   const { items } = library(db, requireUser(locals.user).id);
   const item = await items.find(params.id);
-  if ((item?.kind !== "image" && item?.kind !== "note") || item.deletedAt) {
+  if (
+    (item?.kind !== "image" && item?.kind !== "note" && item?.kind !== "link") ||
+    item.deletedAt
+  ) {
     error(404, "Item not found");
   }
   const { newerId, olderId, index } = await items.neighbours(item.id);
   const boardPage = Math.floor(index / PAGE_SIZE) + 1;
+  if (item.kind === "link") {
+    return {
+      kind: "link" as const,
+      link: {
+        id: item.id,
+        url: item.url!,
+        host: linkHost(item.url!),
+        title: item.title,
+        description: item.body,
+        siteName: item.siteName,
+        status: item.fetchStatus!,
+        fetchError: item.fetchError,
+        hasImage: Boolean(item.imageKey),
+        hasFavicon: Boolean(item.faviconKey),
+        createdAt: item.createdAt,
+        fetchedAt: item.fetchedAt,
+      },
+      newerId,
+      olderId,
+      boardPage,
+    };
+  }
   if (item.kind === "note") {
     return {
       kind: "note" as const,

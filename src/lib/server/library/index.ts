@@ -23,8 +23,8 @@ type NewTag = Omit<typeof tags.$inferInsert, "userId">;
 
 const uuid = v.pipe(v.string(), v.uuid());
 const boardKinds = inArray(items.kind, ["image", "note", "link"]);
-const detailKinds = inArray(items.kind, ["image", "note"]);
-const trashKinds = inArray(items.kind, ["image", "note"]);
+const detailKinds = inArray(items.kind, ["image", "note", "link"]);
+const trashKinds = inArray(items.kind, ["image", "note", "link"]);
 
 const dateColumns = {
   uploaded: items.createdAt,
@@ -194,6 +194,15 @@ export function library(db: Database, userId: string) {
           .update(items)
           .set({ body })
           .where(and(eq(items.userId, userId), eq(items.id, id), eq(items.kind, "note"), live))
+          .returning({ id: items.id });
+        return rows.length > 0;
+      },
+      async updateLinkText(id: string, text: { title: string | null; body: string | null }) {
+        if (!v.is(uuid, id)) return false;
+        const rows = await db
+          .update(items)
+          .set(text)
+          .where(and(eq(items.userId, userId), eq(items.id, id), eq(items.kind, "link"), live))
           .returning({ id: items.id });
         return rows.length > 0;
       },

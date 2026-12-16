@@ -6,7 +6,7 @@
 
   type TrashedItem = {
     id: string;
-    kind: "image" | "note";
+    kind: "image" | "note" | "link";
     name: string | null;
     excerpt: string | null;
     daysLeft: number;
@@ -39,8 +39,8 @@
     <ul>
       {#each items as item (item.id)}
         <li>
-          <div class="thumb" class:note={item.kind === "note"}>
-            {#if item.kind === "note"}
+          <div class="thumb" class:note={item.kind !== "image"}>
+            {#if item.kind !== "image"}
               <span class="excerpt">{item.excerpt}</span>
             {:else}
               <Thumbnail id={item.id} retry={items} />
