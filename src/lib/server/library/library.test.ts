@@ -511,3 +511,101 @@ describe("library trash", () => {
     expect(await alice.items.listTrashed()).toEqual([]);
   });
 });
+
+describe("library item tags", () => {
+  it("adds a tag once, matching names case-insensitively and trimmed", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    const first = await alice.tags.addToItem(item.id, "  Memes ");
+    const second = await alice.tags.addToItem(item.id, "memes");
+    expect(second?.id).toBe(first?.id);
+    expect(await alice.tags.forItem(item.id)).toEqual([{ id: first!.id, name: "Memes" }]);
+    expect(await alice.tags.list()).toHaveLength(1);
+  });
+
+  it("reuses an existing tag for another image", async () => {
+    const { alice } = await setup();
+    const a = await alice.items.insert({ kind: "image", ...imageFile() });
+    const b = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.tags.addToItem(a.id, "cats");
+    await alice.tags.addToItem(b.id, "CATS");
+    expect(await alice.tags.list()).toHaveLength(1);
+    expect(await alice.tags.forItem(b.id)).toHaveLength(1);
+  });
+
+  it("ignores blank names", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    expect(await alice.tags.addToItem(item.id, "   ")).toBeNull();
+    expect(await alice.tags.list()).toHaveLength(0);
+  });
+
+  it("removes a tag from an image without deleting the tag", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    const tag = await alice.tags.addToItem(item.id, "x");
+    expect(await alice.tags.removeFromItem(item.id, tag!.id)).toBe(true);
+    expect(await alice.tags.forItem(item.id)).toEqual([]);
+    expect(await alice.tags.list()).toHaveLength(1);
+    expect(await alice.tags.removeFromItem(item.id, tag!.id)).toBe(false);
+  });
+
+  it("lists tags in name order", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.tags.addToItem(item.id, "b");
+    await alice.tags.addToItem(item.id, "a");
+    expect((await alice.tags.forItem(item.id)).map((t) => t.name)).toEqual(["a", "b"]);
+  });
+
+  it("cannot read or change another user's item tags", async () => {
+    const { alice, bob } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    const tag = await alice.tags.addToItem(item.id, "private");
+    expect(await bob.tags.addToItem(item.id, "intruder")).toBeNull();
+    expect(await bob.tags.forItem(item.id)).toEqual([]);
+    expect(await bob.tags.removeFromItem(item.id, tag!.id)).toBe(false);
+    expect(await bob.tags.list()).toHaveLength(0);
+    expect(await alice.tags.forItem(item.id)).toHaveLength(1);
+  });
+
+  it("cannot remove another user's tag by id from its own item", async () => {
+    const { alice, bob } = await setup();
+    const aliceItem = await alice.items.insert({ kind: "image", ...imageFile() });
+    const bobItem = await bob.items.insert({ kind: "image", ...imageFile() });
+    const bobTag = await bob.tags.addToItem(bobItem.id, "mine");
+    expect(await alice.tags.removeFromItem(aliceItem.id, bobTag!.id)).toBe(false);
+    expect(await bob.tags.forItem(bobItem.id)).toHaveLength(1);
+  });
+
+  it("bumps the image's updatedAt only when a tag really changes", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    const stamp = async () => (await alice.items.find(item.id))!.updatedAt.getTime();
+    const start = await stamp();
+    await new Promise((r) => setTimeout(r, 5));
+    const tag = await alice.tags.addToItem(item.id, "x");
+    const added = await stamp();
+    expect(added).toBeGreaterThan(start);
+    await new Promise((r) => setTimeout(r, 5));
+    await alice.tags.addToItem(item.id, "X");
+    expect(await stamp()).toBe(added);
+    await alice.tags.removeFromItem(item.id, tag!.id);
+    expect(await stamp()).toBeGreaterThan(added);
+  });
+
+  it("does not tag a trashed image", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.items.trash(item.id);
+    expect(await alice.tags.addToItem(item.id, "late")).toBeNull();
+    expect(await alice.tags.list()).toHaveLength(0);
+  });
+
+  it("returns nothing for ids that are not uuids", async () => {
+    const { alice } = await setup();
+    expect(await alice.tags.forItem("nope")).toEqual([]);
+    expect(await alice.tags.addToItem("nope", "x")).toBeNull();
+    expect(await alice.tags.removeFromItem("nope", "nope")).toBe(false);
+  });
+});
