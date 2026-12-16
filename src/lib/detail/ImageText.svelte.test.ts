@@ -32,7 +32,7 @@ describe("ImageText", () => {
   it("edits on click and saves both fields", async () => {
     const p = props();
     render(ImageText, p);
-    await page.getByRole("button", { name: "Edit title and description" }).click();
+    await page.getByTitle("Edit title and description").click();
     const title = page.getByLabelText("Title");
     await expect.element(title).toHaveFocus();
     await userEvent.fill(title, "Dusk");
@@ -60,7 +60,7 @@ describe("ImageText", () => {
   it("does not save when nothing changed", async () => {
     const p = props();
     render(ImageText, p);
-    await page.getByRole("button", { name: "Edit title and description" }).click();
+    await page.getByTitle("Edit title and description").click();
     await page.getByRole("button", { name: "Save" }).click();
     expect(p.save).not.toHaveBeenCalled();
     await expect.element(page.getByLabelText("Title")).not.toBeInTheDocument();
@@ -69,7 +69,7 @@ describe("ImageText", () => {
   it("keeps the edit open and says so when saving fails", async () => {
     const p = props({ save: vi.fn<Save>().mockResolvedValue(false) });
     render(ImageText, p);
-    await page.getByRole("button", { name: "Edit title and description" }).click();
+    await page.getByTitle("Edit title and description").click();
     await userEvent.fill(page.getByLabelText("Title"), "Dusk");
     await page.getByRole("button", { name: "Save" }).click();
     await expect.element(page.getByLabelText("Title")).toHaveValue("Dusk");

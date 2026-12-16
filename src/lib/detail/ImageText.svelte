@@ -102,7 +102,7 @@
       </div>
     </form>
   {:else}
-    <button type="button" class="reader" onclick={startEditing} aria-label="Edit title and description">
+    <button type="button" class="reader" onclick={startEditing} title="Edit title and description">
       <span class="field-label">Title</span>
       <span class="value" class:empty={!title}>{title ?? "Add a title"}</span>
       <span class="field-label">Description</span>

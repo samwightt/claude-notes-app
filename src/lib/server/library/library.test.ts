@@ -567,6 +567,18 @@ describe("library image neighbours with equal timestamps", () => {
 });
 
 describe("library image text edits", () => {
+  it("makes edited text searchable until the image is trashed", async () => {
+    const { alice } = await setup();
+    const image = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.items.updateImageText(image.id, { title: "Lighthouse", body: "Stormy harbour" });
+    const found = async (q: string) =>
+      (await alice.items.search(q, { limit: 10, offset: 0 })).items.map((i) => i.id);
+    expect(await found("lighthouse")).toEqual([image.id]);
+    expect(await found("harbour")).toEqual([image.id]);
+    await alice.items.trash(image.id);
+    expect(await found("lighthouse")).toEqual([]);
+  });
+
   it("stores the title and description of an owned live image", async () => {
     const { alice, bob } = await setup();
     const image = await alice.items.insert({ kind: "image", ...imageFile() });
