@@ -110,3 +110,18 @@ describe("serveItemImage", () => {
     ).toBeNull();
   });
 });
+
+describe("hardening", () => {
+  it("ignores ids that are not uuids", async () => {
+    const { db, storage } = await setup();
+    expect(await generateThumbnail("nope", { db, storage })).toBe(false);
+    expect(await serveItemImage({ db, storage }, "nope", "original")).toBeNull();
+  });
+
+  it("serves images with nosniff and a sandbox", async () => {
+    const { db, storage, item } = await setup();
+    const response = await serveItemImage({ db, storage }, item.id, "original");
+    expect(response?.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response?.headers.get("content-security-policy")).toBe("sandbox");
+  });
+});

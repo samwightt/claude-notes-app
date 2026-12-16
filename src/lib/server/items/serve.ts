@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import * as v from "valibot";
 import type { Database } from "../db/types";
 import { items } from "../db/schema";
 import { thumbnailKey } from "../jobs/keys";
@@ -11,6 +12,7 @@ export async function serveItemImage(
   itemId: string,
   variant: ItemVariant,
 ) {
+  if (!v.is(v.pipe(v.string(), v.uuid()), itemId)) return null;
   const [item] = await db.select().from(items).where(eq(items.id, itemId)).limit(1);
   if (item?.kind !== "image" || !item.storageKey) return null;
   const key = variant === "thumbnail" ? thumbnailKey(item.storageKey) : item.storageKey;
@@ -20,6 +22,8 @@ export async function serveItemImage(
     headers: {
       "content-type":
         variant === "thumbnail" ? "image/webp" : (object.contentType ?? "application/octet-stream"),
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "sandbox",
       "cache-control": "private, max-age=31536000, immutable",
     },
   });

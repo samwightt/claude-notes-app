@@ -1,11 +1,16 @@
 import type { TaskList } from "graphile-worker";
+import * as v from "valibot";
 import { db } from "../db";
 import { getStorage } from "../storage";
 import { generateThumbnail } from "./thumbnail";
-import { THUMBNAIL_TASK, type ThumbnailPayload } from "./queue";
+import { THUMBNAIL_TASK } from "./queue";
+
+const thumbnailPayload = v.object({ itemId: v.string() });
 
 export const taskList: TaskList = {
   [THUMBNAIL_TASK]: async (payload) => {
-    await generateThumbnail((payload as ThumbnailPayload).itemId, { db, storage: getStorage() });
+    const parsed = v.safeParse(thumbnailPayload, payload);
+    if (!parsed.success) return;
+    await generateThumbnail(parsed.output.itemId, { db, storage: getStorage() });
   },
 };
