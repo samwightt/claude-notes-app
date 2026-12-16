@@ -838,3 +838,15 @@ describe("library tag filter", () => {
     expect(await bob.tags.listWithCounts()).toEqual([]);
   });
 });
+
+describe("library bulk tagging", () => {
+  it("tags many items at once and counts only the ones that are tagged", async () => {
+    const { alice, bob } = await setup();
+    const a = await alice.items.insert({ kind: "note", body: "a" });
+    const b = await alice.items.insert({ kind: "image", ...imageFile() });
+    const other = await bob.items.insert({ kind: "note", body: "b" });
+    expect(await alice.tags.addToItems([a.id, b.id, a.id, other.id, "nope"], "Bulk")).toBe(2);
+    expect(await alice.tags.listWithCounts()).toMatchObject([{ name: "Bulk", count: 2 }]);
+    expect(await bob.tags.forItem(other.id)).toEqual([]);
+  });
+});

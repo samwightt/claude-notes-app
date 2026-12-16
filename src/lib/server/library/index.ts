@@ -426,6 +426,13 @@ export function library(db: Executor, userId: string) {
         }
         return { id: tag.id, name: tag.name };
       },
+      async addToItems(itemIds: string[], rawName: string) {
+        let tagged = 0;
+        for (const itemId of new Set(itemIds)) {
+          if (await this.addToItem(itemId, rawName)) tagged++;
+        }
+        return tagged;
+      },
       async removeFromItem(itemId: string, tagId: string) {
         if (!isUuid(tagId) || !(await itemExists(itemId))) return false;
         const owned = db
