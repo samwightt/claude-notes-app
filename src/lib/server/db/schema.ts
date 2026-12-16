@@ -133,6 +133,7 @@ export const invite = pgTable("invite", {
   expiresAt: timestamp({ withTimezone: true }).notNull(),
   usedAt: timestamp({ withTimezone: true }),
   usedBy: text().references(() => user.id, { onDelete: "set null" }),
+  revokedAt: timestamp({ withTimezone: true }),
 });
 
 export const userSettings = pgTable("user_settings", {

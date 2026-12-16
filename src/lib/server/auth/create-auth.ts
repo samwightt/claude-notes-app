@@ -26,6 +26,7 @@ const authModels = {
         expiresAt: { type: "date", required: true },
         usedAt: { type: "date", required: false },
         usedBy: { type: "string", required: false },
+        revokedAt: { type: "date", required: false },
       },
     },
     appSetup: {
