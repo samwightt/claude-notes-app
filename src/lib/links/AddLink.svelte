@@ -23,25 +23,13 @@
     id: "link",
     open: { id: "link.add", label: "Add a link", keys: ["a"] },
     cancel: { id: "link.cancel", label: "Close the add link form", keys: ["Escape"], layer: "form" },
+    isDirty: () => $form.url.trim() !== "",
     onshow: () => (serverError = null),
     onclose: () => {
       serverError = null;
       reset();
     },
   });
-  usePasteHandlers(() => [
-    {
-      id: "link.paste",
-      description: "Paste a URL to add a link",
-      run: (data) => {
-        const captured = classifyPaste(data);
-        if (captured?.kind !== "url") return false;
-        $form.url = captured.url;
-        void panel.show();
-        return true;
-      },
-    },
-  ]);
 
   let busy = $state(false);
   let serverError = $state<string | null>(null);
@@ -66,6 +54,20 @@
       await onsaved?.();
     },
   });
+
+  usePasteHandlers(() => [
+    {
+      id: "link.paste",
+      description: "Paste a URL to add a link",
+      run: (data) => {
+        const captured = classifyPaste(data);
+        if (captured?.kind !== "url" || !panel.acceptsPaste) return false;
+        $form.url = captured.url;
+        void panel.show();
+        return true;
+      },
+    },
+  ]);
 
   const message = $derived(serverError ?? $errors.url?.[0] ?? null);
 </script>

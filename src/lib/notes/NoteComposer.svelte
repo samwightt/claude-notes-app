@@ -18,6 +18,7 @@
     id: "note",
     open: { id: "note.new", label: "New note", keys: ["n"] },
     cancel: { id: "note.cancel", label: "Cancel the new note", keys: ["Escape"], layer: "form" },
+    isDirty: () => body.trim() !== "",
     onclose: () => {
       body = "";
       pasted = false;
@@ -30,7 +31,7 @@
       description: "Paste text to add a note",
       run: (data) => {
         const captured = classifyPaste(data);
-        if (captured?.kind !== "text") return false;
+        if (captured?.kind !== "text" || !panel.acceptsPaste) return false;
         body = captured.text;
         pasted = true;
         void panel.show();
@@ -40,7 +41,7 @@
   ]);
 
   function submitOnEnter(event: KeyboardEvent) {
-    if (event.key !== "Enter" || event.isComposing) return;
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
     const modified = event.metaKey || event.ctrlKey;
     if (!modified && (!pasted || event.shiftKey)) return;
     event.preventDefault();
@@ -79,6 +80,7 @@
       maxlength={NOTE_MAX_LENGTH}
       placeholder="Write something to keep"
       onkeydown={submitOnEnter}
+      oninput={() => (pasted = false)}
     ></textarea>
   </InlinePanel>
 {/if}

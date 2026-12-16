@@ -137,6 +137,16 @@ describe("AddLink", () => {
       expect(save).toHaveBeenCalledTimes(1);
     });
 
+    it("does not replace a URL the user is editing", async () => {
+      setup();
+      paste("https://example.com/first");
+      const input = page.getByRole("textbox", { name: "Link" });
+      await userEvent.fill(input, "https://example.com/edited");
+      (document.activeElement as HTMLElement).blur();
+      expect(paste("https://example.com/second").defaultPrevented).toBe(false);
+      await expect.element(input).toHaveValue("https://example.com/edited");
+    });
+
     it("ignores prose, text fields and non-URL pastes", async () => {
       setup();
       expect(paste("read https://example.com later").defaultPrevented).toBe(false);

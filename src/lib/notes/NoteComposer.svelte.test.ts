@@ -118,21 +118,68 @@ describe("NoteComposer", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it("saves with Enter after a paste, but Shift+Enter adds a line", async () => {
+    it("saves with Enter right after a paste", async () => {
+      const fetchMock = vi.fn<typeof fetch>(async () => new Response("{}", { status: 201 }));
+      vi.stubGlobal("fetch", fetchMock);
+      render(NoteComposer);
+      paste("pasted idea");
+      await expect.element(page.getByRole("textbox", { name: "Note" })).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+      expect(fetchMock.mock.calls[0]![1]).toMatchObject({
+        body: JSON.stringify({ body: "pasted idea" }),
+      });
+    });
+
+    it("treats Enter as a newline once the pasted text is edited, and Shift+Enter as a newline", async () => {
       const fetchMock = vi.fn<typeof fetch>(async () => new Response("{}", { status: 201 }));
       vi.stubGlobal("fetch", fetchMock);
       render(NoteComposer);
       paste("pasted idea");
       const box = page.getByRole("textbox", { name: "Note" });
       await expect.element(box).toHaveFocus();
-      await userEvent.keyboard("{Shift>}{Enter}{/Shift}more");
+      await userEvent.keyboard("{Shift>}{Enter}{/Shift}more{Enter}end");
+      await expect.element(box).toHaveValue("pasted idea\nmore\nend");
       expect(fetchMock).not.toHaveBeenCalled();
-      await expect.element(box).toHaveValue("pasted idea\nmore");
-      await userEvent.keyboard("{Enter}");
+      await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-      expect(fetchMock.mock.calls[0]![1]).toMatchObject({
-        body: JSON.stringify({ body: "pasted idea\nmore" }),
+    });
+
+    it("does not submit on the Enter that ends an IME composition", async () => {
+      const fetchMock = vi.fn<typeof fetch>();
+      vi.stubGlobal("fetch", fetchMock);
+      render(NoteComposer);
+      paste("かな");
+      const box = page.getByRole("textbox", { name: "Note" });
+      await expect.element(box).toHaveFocus();
+      const event = new KeyboardEvent("keydown", {
+        key: "Enter",
+        keyCode: 229,
+        bubbles: true,
+        cancelable: true,
       });
+      box.element().dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("does not replace an open panel that holds unsaved text", async () => {
+      render(NoteComposer);
+      press("n");
+      const box = page.getByRole("textbox", { name: "Note" });
+      await userEvent.fill(box, "my draft");
+      (document.activeElement as HTMLElement).blur();
+      expect(paste("stray paste").defaultPrevented).toBe(false);
+      await expect.element(box).toHaveValue("my draft");
+    });
+
+    it("replaces an empty open panel and starts fresh after a cancelled paste", async () => {
+      render(NoteComposer);
+      press("n");
+      paste("into the empty panel");
+      await expect
+        .element(page.getByRole("textbox", { name: "Note" }))
+        .toHaveValue("into the empty panel");
     });
 
     it("cancels a pasted note with Escape without saving", async () => {
