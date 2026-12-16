@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { eq } from "drizzle-orm";
 import { resetConfig } from "./config";
 import { items } from "./db/schema";
 import { createTestDb, createTestUser } from "./db/test-helpers";
@@ -54,5 +55,12 @@ describe("assertWithinQuota", () => {
     await add("alice", 100);
     await expect(assertWithinQuota(db, "alice", 1)).rejects.toBeInstanceOf(QuotaError);
     await expect(assertWithinQuota(db, "bob", 100)).resolves.toBeUndefined();
+  });
+
+  it("keeps counting trashed items until they are purged", async () => {
+    const { db, add } = await setup({ MAX_ITEMS_PER_USER: "1" });
+    await add("alice");
+    await db.update(items).set({ deletedAt: new Date() }).where(eq(items.userId, "alice"));
+    await expect(assertWithinQuota(db, "alice")).rejects.toBeInstanceOf(QuotaError);
   });
 });
