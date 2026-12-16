@@ -78,7 +78,6 @@ export async function listInvites(adapter: DBAdapter, createdBy: string, now = n
   const names = new Map(users.map((u) => [u.id, u.name]));
   return rows.map((row) => ({
     id: row.id,
-    createdBy: row.createdBy,
     status: inviteStatus(row, now),
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,
