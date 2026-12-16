@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as v from "valibot";
-import { addLinkSchema, linkHost, linkUrlSchema, normalizeLinkUrl, withScheme } from "./link-url";
+import {
+  addLinkSchema,
+  linkHost,
+  linkSavedMessage,
+  linkUrlSchema,
+  normalizeLinkUrl,
+  singleUrl,
+  urlFromTransfer,
+  withScheme,
+} from "./link-url";
 
 describe("normalizeLinkUrl", () => {
   it("lowercases the host and drops the fragment and credentials", () => {
@@ -83,5 +92,58 @@ describe("linkHost", () => {
 
   it("falls back to the input when it is not a URL", () => {
     expect(linkHost("nope")).toBe("nope");
+  });
+});
+
+describe("linkSavedMessage", () => {
+  it("tells whether the preview was queued", () => {
+    expect(linkSavedMessage(true)).toBe("Link saved");
+    expect(linkSavedMessage(false)).toBe("Saved, but the preview could not be queued");
+  });
+});
+
+describe("singleUrl", () => {
+  it("accepts a bare URL and trims whitespace", () => {
+    expect(singleUrl("  https://example.com/a?b=1\n")).toBe("https://example.com/a?b=1");
+  });
+
+  it("rejects prose, multiple URLs and non-http schemes", () => {
+    expect(singleUrl("see https://example.com for more")).toBeNull();
+    expect(singleUrl("https://a.example https://b.example")).toBeNull();
+    expect(singleUrl("https://a.example\nhttps://b.example")).toBeNull();
+    expect(singleUrl("ftp://example.com")).toBeNull();
+    expect(singleUrl("javascript:alert(1)")).toBeNull();
+    expect(singleUrl("mailto:a@example.com")).toBeNull();
+    expect(singleUrl("example.com")).toBeNull();
+    expect(singleUrl("")).toBeNull();
+  });
+
+  it("reads a text/uri-list, skipping comments and repeats", () => {
+    expect(singleUrl("# source\r\nhttps://example.com/x\r\nhttps://example.com/x\r\n", true)).toBe(
+      "https://example.com/x",
+    );
+    expect(singleUrl("https://a.example\r\nhttps://b.example\r\n", true)).toBeNull();
+  });
+});
+
+describe("urlFromTransfer", () => {
+  const transfer = (data: Record<string, string>, files = 0) => ({
+    files: { length: files } as unknown as FileList,
+    getData: (type: string) => data[type] ?? "",
+  });
+
+  it("prefers text/uri-list and falls back to plain text", () => {
+    expect(urlFromTransfer(transfer({ "text/uri-list": "https://a.example" }))).toBe(
+      "https://a.example",
+    );
+    expect(urlFromTransfer(transfer({ "text/plain": " https://b.example " }))).toBe(
+      "https://b.example",
+    );
+  });
+
+  it("ignores prose and transfers that carry files", () => {
+    expect(urlFromTransfer(transfer({ "text/plain": "hello https://a.example" }))).toBeNull();
+    expect(urlFromTransfer(transfer({ "text/plain": "https://a.example" }, 1))).toBeNull();
+    expect(urlFromTransfer(null)).toBeNull();
   });
 });

@@ -17,5 +17,6 @@ export type DetailData = {
   item: DetailItem;
   newerId: string | null;
   olderId: string | null;
+  strip: string[];
   boardPage: number;
 };

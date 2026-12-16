@@ -5,9 +5,8 @@ import { requireUser } from "../lib/server/authz";
 import { db } from "../lib/server/db";
 import { library } from "../lib/server/library";
 import { noteExcerpt, noteName } from "../lib/notes/excerpt";
-import { enqueueFetchLink } from "../lib/server/jobs/queue";
-import { saveLink } from "../lib/server/link-items";
-import { addLinkSchema, linkHost } from "../lib/link-url";
+import { createLink } from "../lib/server/link-items";
+import { addLinkSchema, linkHost, linkSavedMessage } from "../lib/link-url";
 import { parseDateFilter } from "../lib/grid/date-filter";
 import { PAGE_SIZE, pageCount, pageHref, parsePage } from "../lib/grid/pagination";
 import type { Actions, PageServerLoad } from "./$types";
@@ -63,14 +62,7 @@ export const actions: Actions = {
     const user = requireUser(locals.user);
     const form = await superValidate(request, valibot(addLinkSchema));
     if (!form.valid) return fail(400, { form });
-    const { id } = await saveLink(db, user.id, form.data.url);
-    const queued = await enqueueFetchLink(id, user.id).then(
-      () => true,
-      (error: unknown) => {
-        console.error(`Could not queue the fetch for link ${id}`, error);
-        return false;
-      },
-    );
-    return message(form, queued ? "Link saved" : "Saved, but the preview could not be queued");
+    const { queued } = await createLink(db, user.id, form.data.url);
+    return message(form, linkSavedMessage(queued));
   },
 };

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { createToasts } from "./toasts.svelte.js";
+import { MAX_HISTORY, createToasts } from "./toasts.svelte.js";
 
 afterEach(() => vi.useRealTimers());
 
@@ -107,5 +107,74 @@ describe("toasts", () => {
     expect(vi.getTimerCount()).toBe(0);
     toasts.dismiss(err);
     expect(toasts.items).toEqual([]);
+  });
+
+  describe("history", () => {
+    it("records newest first and caps at 20", () => {
+      vi.useFakeTimers();
+      const toasts = createToasts();
+      for (let i = 1; i <= 25; i++) toasts.success(`m${i}`);
+      expect(toasts.history).toHaveLength(MAX_HISTORY);
+      expect(toasts.history[0].message).toBe("m25");
+      expect(toasts.history[19].message).toBe("m6");
+    });
+
+    it("keeps dismissed and expired toasts", () => {
+      vi.useFakeTimers();
+      const toasts = createToasts(1000);
+      const id = toasts.error("Failed");
+      toasts.success("Saved");
+      toasts.dismiss(id);
+      vi.advanceTimersByTime(1000);
+      expect(toasts.items).toEqual([]);
+      expect(toasts.history.map((e) => e.message)).toEqual(["Saved", "Failed"]);
+      expect(toasts.history[0].kind).toBe("success");
+      expect(toasts.history[0].at).toBeInstanceOf(Date);
+    });
+
+    it("moves a merged toast to the top with its count", () => {
+      vi.useFakeTimers();
+      const toasts = createToasts();
+      toasts.success("A");
+      toasts.success("B");
+      toasts.success("A");
+      expect(toasts.history.map((e) => [e.message, e.count])).toEqual([
+        ["A", 2],
+        ["B", 1],
+      ]);
+    });
+
+    it("does not offer the action in history after the toast button ran it", () => {
+      const toasts = createToasts();
+      const run = vi.fn<() => void>();
+      const id = toasts.success("Moved", { action: { label: "Undo", run } });
+      toasts.runAction(id);
+      toasts.runHistoryAction(id);
+      expect(run).toHaveBeenCalledOnce();
+      expect(toasts.history[0].action).toBeUndefined();
+    });
+
+    it("tracks unread errors until marked read", () => {
+      vi.useFakeTimers();
+      const toasts = createToasts();
+      toasts.success("fine");
+      expect(toasts.hasUnreadError).toBe(false);
+      toasts.error("bad");
+      expect(toasts.hasUnreadError).toBe(true);
+      toasts.markRead();
+      expect(toasts.hasUnreadError).toBe(false);
+    });
+
+    it("runs a history action once even after the toast is gone", () => {
+      vi.useFakeTimers();
+      const toasts = createToasts(1000);
+      const run = vi.fn<() => void>();
+      const id = toasts.success("Moved", { action: { label: "Undo", run } });
+      vi.advanceTimersByTime(1000);
+      toasts.runHistoryAction(id);
+      toasts.runHistoryAction(id);
+      expect(run).toHaveBeenCalledOnce();
+      expect(toasts.history[0].action).toBeUndefined();
+    });
   });
 });

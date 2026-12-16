@@ -12,3 +12,10 @@ export function noteName(body: string | null, length = NAME_LENGTH) {
   if (firstLine === "") return "Empty note";
   return firstLine.length > length ? `${firstLine.slice(0, length).trimEnd()}…` : firstLine;
 }
+
+export function noteRest(body: string | null, length = NAME_LENGTH) {
+  const text = (body ?? "").trim();
+  const [firstLine, ...rest] = text.split(/\r?\n/);
+  if (firstLine.trim().length > length) return text;
+  return rest.join("\n").trim();
+}

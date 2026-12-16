@@ -6,7 +6,7 @@ import AddLink from "./AddLink.svelte";
 import type { SaveLinkResult } from "./client.js";
 
 type Save = (url: string) => Promise<SaveLinkResult>;
-const saved = () => vi.fn<Save>().mockResolvedValue({ ok: true });
+const saved = () => vi.fn<Save>().mockResolvedValue({ ok: true, message: "Link saved" });
 
 function setup(save = saved()) {
   const toasts = { success: vi.fn<(m: string) => number>(), error: vi.fn<(m: string) => number>() };

@@ -1,15 +1,27 @@
 <script lang="ts">
   import { goto, invalidateAll } from "$app/navigation";
   import { onDestroy, tick, untrack } from "svelte";
+  import { arrowAndVim } from "#lib/actions/registry.js";
+  import DetailHeader from "./DetailHeader.svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
   import { createAutosave, putNoteBody } from "#lib/notes/autosave.svelte.js";
-  import { NOTE_MAX_LENGTH } from "#lib/notes/excerpt.js";
+  import { NOTE_MAX_LENGTH, noteName, noteRest } from "#lib/notes/excerpt.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
   import { setTrashed } from "#lib/trash/client.js";
 
   type DetailNote = { id: string; name: string; body: string; createdAt: Date };
-  let { note, boardPage }: { note: DetailNote; boardPage: number } = $props();
+  let {
+    note,
+    boardPage,
+    newerId,
+    olderId,
+  }: {
+    note: DetailNote;
+    boardPage: number;
+    newerId: string | null;
+    olderId: string | null;
+  } = $props();
 
   const boardHref = $derived(pageHref(boardPage));
   const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" });
@@ -22,6 +34,7 @@
   let editing = $state(false);
   // svelte-ignore state_referenced_locally
   let text = $state(note.body);
+  const shown = $derived(note.name === noteName(note.body) ? noteRest(text) : text);
   let field = $state<HTMLTextAreaElement>();
   let reader = $state<HTMLButtonElement>();
   let editor = $state<HTMLElement>();
@@ -111,6 +124,20 @@
       run: () => void moveToTrash(),
     },
     {
+      id: "note.newer",
+      label: "Newer item",
+      keys: arrowAndVim.left,
+      run: () => void goto(`/items/${newerId}`),
+      enabled: () => !editing && newerId !== null,
+    },
+    {
+      id: "note.older",
+      label: "Older item",
+      keys: arrowAndVim.right,
+      run: () => void goto(`/items/${olderId}`),
+      enabled: () => !editing && olderId !== null,
+    },
+    {
       id: "note.back",
       label: "Back to the board",
       keys: ["Escape"],
@@ -125,13 +152,14 @@
 <svelte:document onvisibilitychange={hidden} />
 
 <section class="panel">
-  <header>
-    <h2>{note.name}</h2>
-    <nav aria-label="Note navigation">
-      <a href={boardHref}>Board</a>
-      <button type="button" onclick={moveToTrash}>Move to trash</button>
-    </nav>
-  </header>
+  <DetailHeader
+    name={note.name}
+    noun="note"
+    {newerId}
+    {olderId}
+    {boardHref}
+    ontrash={moveToTrash}
+  />
   <article bind:this={editor}>
     <div class="meta">
       <time datetime={new Date(note.createdAt).toISOString()}>
@@ -163,7 +191,7 @@
         aria-label="Edit note"
         onclick={startEditing}
       >
-        {text}
+        {#if shown}{shown}{:else}<span class="placeholder">Click or press Enter to write more</span>{/if}
       </button>
     {/if}
   </article>
@@ -176,47 +204,9 @@
     background: var(--color-surface);
   }
 
-  header {
-    display: flex;
-    gap: var(--space-2);
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--space-1) var(--space-2);
-    background: var(--gradient-bar);
-    border-bottom: 1px solid var(--color-border);
-    border-radius: var(--radius) var(--radius) 0 0;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: var(--font-size);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  nav {
-    display: flex;
-    flex: none;
-    gap: var(--space-3);
-  }
-
-  nav button {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-accent);
-    font: inherit;
-    font-weight: normal;
-    cursor: pointer;
-  }
-
-  nav button:hover {
-    text-decoration: underline;
-  }
-
   article {
     max-width: 72ch;
+    min-height: 40vh;
     padding: var(--space-3);
   }
 
@@ -261,7 +251,7 @@
     box-sizing: border-box;
     width: 100%;
     margin: var(--space-2) 0 0;
-    font-size: var(--font-size-large);
+    font-size: var(--font-size);
     line-height: 1.5;
   }
 
@@ -292,12 +282,7 @@
     min-height: 6em;
   }
 
-  @media (max-width: 640px) {
-    nav a,
-    nav button {
-      display: inline-flex;
-      align-items: center;
-      min-height: var(--touch-target);
-    }
+  .placeholder {
+    color: var(--color-text-muted);
   }
 </style>

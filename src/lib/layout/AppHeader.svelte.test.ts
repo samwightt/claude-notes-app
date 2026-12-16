@@ -1,7 +1,8 @@
-import { page } from "vite-plus/test/browser";
+import { cdp, page } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import { registry } from "#lib/actions/registry.js";
+import "../../app.css";
 import AppHeader from "./AppHeader.svelte";
 
 describe("AppHeader", () => {
@@ -22,6 +23,16 @@ describe("AppHeader", () => {
     expect(registry.dispatch("i")).toBe(true);
     expect(navigate).toHaveBeenCalledWith("/invites");
     screen.unmount();
+  });
+
+  it("shows the notification bell only when signed in", async () => {
+    const screen = await render(AppHeader, { signedIn: true });
+    await expect.element(page.getByRole("button", { name: /Notifications/ })).toBeVisible();
+    screen.unmount();
+    render(AppHeader, { signedIn: false });
+    await expect
+      .element(page.getByRole("button", { name: /Notifications/ }))
+      .not.toBeInTheDocument();
   });
 
   it("hides invites when signed out", async () => {
@@ -70,5 +81,20 @@ describe("AppHeader", () => {
   it("hides the trash when signed out", async () => {
     render(AppHeader, { signedIn: false });
     await expect.element(page.getByRole("link", { name: "Trash" })).not.toBeInTheDocument();
+  });
+
+  it("eases link colour through the motion token and not under reduced motion", async () => {
+    render(AppHeader, { signedIn: true });
+    const link = page.getByRole("link", { name: "Settings" }).element();
+    const style = getComputedStyle(link);
+    expect(style.transitionProperty).toBe("color");
+    expect(style.transitionDuration).toBe("0.1s");
+    await cdp().send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+    });
+    expect(getComputedStyle(link).transitionDuration).toBe("0s");
+    await cdp().send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+    });
   });
 });

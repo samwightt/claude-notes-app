@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import NotificationBell from "#lib/toast/NotificationBell.svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
 
   type Props = {
@@ -41,6 +42,7 @@
       <a href="/trash">Trash</a>
       <a href="/invites">Invite</a>
       <a href="/settings">Settings</a>
+      <NotificationBell />
     </nav>
   {/if}
 </header>
@@ -60,12 +62,18 @@
     letter-spacing: 0.04em;
   }
 
+  nav {
+    display: flex;
+    align-items: center;
+  }
+
   a {
     display: inline-flex;
     align-items: center;
     padding: 0 var(--space-2);
     color: inherit;
     text-decoration: none;
+    transition: color var(--duration-fast) var(--ease);
   }
 
   a:hover {
