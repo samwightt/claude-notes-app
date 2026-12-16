@@ -39,11 +39,22 @@ const data = (overrides: Partial<DetailItem> = {}, nav: Partial<DetailData> = {}
   item: { ...base, ...overrides },
   newerId: "newer",
   olderId: "older",
+  strip: ["newer", "me", "older"],
   boardPage: 2,
   ...nav,
 });
 
 describe("image detail page", () => {
+  it("shows the filmstrip of neighbouring images with the current one marked", async () => {
+    render(Page, { data: data() });
+    await expect
+      .element(page.getByRole("navigation", { name: "Neighbouring images" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Image 2 of 3" }))
+      .toHaveAttribute("aria-current", "true");
+  });
+
   beforeEach(() => {
     mocks.goto.mockReset();
     mocks.setTrashed.mockReset().mockResolvedValue(true);

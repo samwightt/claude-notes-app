@@ -26,6 +26,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       boardPage,
     };
   }
+  const strip = await items.imageStrip(item.id);
   return {
     kind: "image" as const,
     item: {
@@ -44,6 +45,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     },
     newerId,
     olderId,
+    strip,
     boardPage,
   };
 };

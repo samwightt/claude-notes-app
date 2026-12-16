@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import type { DetailData } from "./types.js";
+  import Filmstrip from "./Filmstrip.svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { pageHref } from "#lib/grid/pagination.js";
@@ -86,8 +87,11 @@
     <button type="button" class="danger" onclick={moveToTrash}>Move to trash</button>
   </header>
   <div class="body">
-    <div class="stage">
-      <img src={`/items/${item.id}/display`} alt={name} />
+    <div class="main">
+      <div class="stage">
+        <img src={`/items/${item.id}/display`} alt={name} />
+      </div>
+      <Filmstrip ids={data.strip} currentId={item.id} />
     </div>
     <aside aria-label="Image details"><dl>
       <dt>Date</dt>
@@ -165,6 +169,10 @@
   .body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 240px;
+  }
+
+  .main {
+    min-width: 0;
   }
 
   .stage {
