@@ -94,6 +94,11 @@ describe("LinkDetail", () => {
     await expect.element(page.getByText("Last fetched")).toBeVisible();
   });
 
+  it("uses the wide page layout like the image detail", async () => {
+    render(LinkDetail, { data: data() });
+    expect(document.querySelector("section.panel")?.hasAttribute("data-wide")).toBe(true);
+  });
+
   it("shows the position next to the title", async () => {
     render(LinkDetail, { data: data() });
     await expect.element(page.getByText("3 of 30")).toBeVisible();

@@ -160,7 +160,7 @@
 <svelte:window onpointerdown={outsideEditor} onbeforeunload={leaving} />
 <svelte:document onvisibilitychange={hidden} />
 
-<section class="panel">
+<section class="panel" data-wide>
   <DetailHeader
     name={note.name}
     noun="note"
