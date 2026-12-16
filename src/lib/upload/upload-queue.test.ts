@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import { UploadError } from "./upload-errors.js";
 import {
   createUploadQueue,
   filesFromTransfer,
@@ -25,7 +26,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe("createUploadQueue", () => {
   it("uploads every file and keeps going when one fails", async () => {
     const upload: Uploader = async (f) => {
-      if (f.name === "bad.png") throw new Error("Only images.");
+      if (f.name === "bad.png") throw new UploadError({ kind: "http", status: 415 });
     };
     const onSettled = vi.fn<() => void>();
     const queue = createUploadQueue({ upload, onSettled });
@@ -36,7 +37,7 @@ describe("createUploadQueue", () => {
       ["bad.png", "error"],
       ["c.png", "done"],
     ]);
-    expect(queue.entries[1].error).toBe("Only images.");
+    expect(queue.entries[1].error).toContain("isn't supported");
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
@@ -80,6 +81,68 @@ describe("createUploadQueue", () => {
     queue.clearFinished();
     expect(queue.entries.map((e) => e.name)).toEqual(["slow.png"]);
     gate.resolve();
+  });
+});
+
+describe("retrying failed uploads", () => {
+  function flaky() {
+    let fail = true;
+    const upload: Uploader = async () => {
+      if (fail) throw new UploadError({ kind: "network" });
+    };
+    return { upload, heal: () => (fail = false) };
+  }
+
+  it("shows a generic message for unexpected errors", async () => {
+    const queue = createUploadQueue({
+      upload: async () => {
+        throw new Error("raw <html> internal error");
+      },
+    });
+    queue.add([file("a.png")]);
+    await tick();
+    expect(queue.entries[0].error).toBe("Something went wrong. Try again.");
+  });
+
+  it("retries one failed file", async () => {
+    const { upload, heal } = flaky();
+    const onSettled = vi.fn<() => void>();
+    const queue = createUploadQueue({ upload, onSettled });
+    queue.add([file("a.png"), file("b.png")]);
+    await tick();
+    heal();
+    queue.retry(queue.entries[0].id);
+    expect(queue.entries[0]).toMatchObject({ status: "uploading", error: null, progress: 0 });
+    await tick();
+    expect(queue.entries.map((e) => e.status)).toEqual(["done", "error"]);
+    expect(onSettled).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries all failed files and ignores others", async () => {
+    const { upload, heal } = flaky();
+    const queue = createUploadQueue({ upload });
+    queue.add([file("a.png"), file("b.png")]);
+    await tick();
+    heal();
+    queue.retryFailed();
+    await tick();
+    expect(queue.entries.map((e) => e.status)).toEqual(["done", "done"]);
+    const before = queue.entries;
+    queue.retry(before[0].id);
+    queue.retry(999);
+    expect(queue.entries).toEqual(before);
+  });
+
+  it("cannot retry a dismissed file", async () => {
+    const { upload, heal } = flaky();
+    const queue = createUploadQueue({ upload });
+    queue.add([file("a.png")]);
+    await tick();
+    const { id } = queue.entries[0];
+    queue.dismiss(id);
+    heal();
+    queue.retry(id);
+    expect(queue.entries).toEqual([]);
   });
 });
 

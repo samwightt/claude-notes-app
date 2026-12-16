@@ -7,12 +7,18 @@
     entries,
     dismiss,
     clearFinished,
+    retry,
+    retryFailed,
     hideAfter = 4000,
+    collapseAbove = 3,
   }: {
     entries: UploadEntry[];
     dismiss: (id: number) => void;
     clearFinished: () => void;
+    retry: (id: number) => void;
+    retryFailed: () => void;
     hideAfter?: number;
+    collapseAbove?: number;
   } = $props();
 
   const active = $derived(
@@ -23,6 +29,27 @@
   );
   const failed = $derived(entries.filter((entry) => entry.status === "error"));
   const settledOk = $derived(entries.length > 0 && active.length === 0 && failed.length === 0);
+
+  let expandedChoice = $state<boolean | null>(null);
+  const expanded = $derived(expandedChoice ?? entries.length <= collapseAbove);
+  const overall = $derived(
+    entries.length === 0
+      ? 0
+      : entries.reduce(
+          (sum, entry) =>
+            sum +
+            (entry.status === "done" || entry.status === "error"
+              ? 1
+              : entry.status === "uploading"
+                ? entry.progress
+                : 0),
+          0,
+        ) / entries.length,
+  );
+
+  $effect(() => {
+    if (entries.length === 0) expandedChoice = null;
+  });
 
   $effect(() => {
     if (!settledOk) return;
@@ -52,28 +79,58 @@
 {#if entries.length > 0}
   <section class="toast" transition:motionFly aria-label="Uploads">
     <header>
-      <span role="status">{title}</span>
-      {#if finished.length > 0}
-        <button type="button" class="secondary" onclick={clearFinished}>Dismiss all</button>
-      {/if}
+      <span role="status" class="title">{title}</span>
+      <div class="actions">
+        {#if failed.length > 0}
+          <button type="button" onclick={retryFailed}>
+            {failed.length === 1 ? "Retry" : "Retry failed"}
+          </button>
+        {/if}
+        {#if finished.length > 0}
+          <button type="button" class="secondary" onclick={clearFinished}>Dismiss all</button>
+        {/if}
+        <button
+          type="button"
+          class="secondary toggle"
+          aria-expanded={expanded}
+          aria-label={expanded ? "Hide file list" : "Show file list"}
+          onclick={() => (expandedChoice = !expanded)}
+        >
+          <span aria-hidden="true">{expanded ? "▾" : "▴"}</span>
+        </button>
+      </div>
     </header>
-    <ul>
-      {#each entries as entry (entry.id)}
-        <li data-status={entry.status}>
-          <span class="name">{entry.name}</span>
-          {#if entry.status === "error"}
-            <span class="error" role="alert">{entry.error}</span>
-            <button type="button" class="secondary" onclick={() => dismiss(entry.id)}>Dismiss</button>
-          {:else if entry.status === "done"}
-            <span class="state">Uploaded</span>
-          {:else if entry.status === "queued"}
-            <span class="state">Waiting</span>
-          {:else}
-            <progress aria-label="Uploading {entry.name}" max="1" value={entry.progress}></progress>
-          {/if}
-        </li>
-      {/each}
-    </ul>
+    {#if !expanded || active.length > 0}
+      <progress
+        class="overall"
+        aria-label="Overall upload progress"
+        max="1"
+        value={overall}
+      ></progress>
+    {/if}
+    {#if expanded}
+      <ul>
+        {#each entries as entry (entry.id)}
+          <li data-status={entry.status}>
+            <span class="name">{entry.name}</span>
+            {#if entry.status === "error"}
+              <span class="error" role="alert">{entry.error}</span>
+              <button type="button" onclick={() => retry(entry.id)}>Retry</button>
+              <button type="button" class="secondary" onclick={() => dismiss(entry.id)}>
+                Dismiss
+              </button>
+            {:else if entry.status === "done"}
+              <span class="state">Uploaded</span>
+            {:else if entry.status === "queued"}
+              <span class="state">Waiting</span>
+            {:else}
+              <progress aria-label="Uploading {entry.name}" max="1" value={entry.progress}
+              ></progress>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
   </section>
 {/if}
 
@@ -83,7 +140,7 @@
     right: var(--space-3);
     bottom: var(--space-3);
     z-index: 20;
-    width: 320px;
+    width: 360px;
     max-height: 50vh;
     display: flex;
     flex-direction: column;
@@ -97,10 +154,29 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--space-2);
     padding: var(--space-1) var(--space-2);
     background: var(--gradient-bar);
     border-bottom: 1px solid var(--color-border);
     font-weight: bold;
+  }
+
+  .title,
+  .actions button {
+    white-space: nowrap;
+  }
+
+  .actions {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  .overall {
+    display: block;
+    width: 100%;
+    height: 4px;
+    border-bottom: 1px solid var(--color-border);
+    accent-color: var(--color-accent);
   }
 
   ul {
@@ -134,8 +210,14 @@
   }
 
   .error {
+    order: 1;
+    flex-basis: 100%;
     color: var(--color-error);
-    max-width: 50%;
+  }
+
+  li[data-status="error"] {
+    flex-wrap: wrap;
+    row-gap: 2px;
   }
 
   progress {
@@ -143,14 +225,25 @@
     accent-color: var(--color-accent);
   }
 
+  @media (pointer: coarse) {
+    .toast button {
+      min-height: var(--touch-target);
+      min-width: var(--touch-target);
+    }
+
+    li {
+      min-height: var(--touch-target);
+    }
+  }
+
   @media (max-width: 600px) {
     .toast {
-      right: 0;
-      bottom: 0;
-      left: 0;
+      right: var(--space-2);
+      left: var(--space-2);
+      bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
       width: auto;
-      border-width: 1px 0 0;
-      border-radius: 0;
+      max-height: 40vh;
+      overflow: hidden;
     }
   }
 </style>

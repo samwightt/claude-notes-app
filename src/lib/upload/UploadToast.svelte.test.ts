@@ -26,12 +26,14 @@ describe("UploadToast", () => {
   function render(entries: UploadEntry[], hooks = {}) {
     const dismiss = vi.fn<(id: number) => void>();
     const clearFinished = vi.fn<() => void>();
+    const retry = vi.fn<(id: number) => void>();
+    const retryFailed = vi.fn<() => void>();
     component = mount(UploadToast, {
       target: document.body,
-      props: { entries, dismiss, clearFinished, hideAfter: 1000, ...hooks },
+      props: { entries, dismiss, clearFinished, retry, retryFailed, hideAfter: 1000, ...hooks },
     });
     flushSync();
-    return { dismiss, clearFinished };
+    return { dismiss, clearFinished, retry, retryFailed };
   }
 
   it("renders nothing without uploads", () => {
@@ -51,7 +53,9 @@ describe("UploadToast", () => {
     const { dismiss } = render([entry(1, "error", { error: "Too big." })]);
     expect(document.querySelector('[role="alert"]')?.textContent).toBe("Too big.");
     expect(document.body.textContent).toContain("1 failed");
-    document.querySelector<HTMLButtonElement>("li button")!.click();
+    [...document.querySelectorAll<HTMLButtonElement>("li button")]
+      .find((b) => b.textContent?.trim() === "Dismiss")!
+      .click();
     expect(dismiss).toHaveBeenCalledWith(1);
   });
 
@@ -87,8 +91,9 @@ describe("UploadToast", () => {
 
   it("dismisses all finished uploads from the header", () => {
     const { clearFinished } = render([entry(1, "error", { error: "x" })]);
-    const button = document.querySelector<HTMLButtonElement>("header button")!;
-    expect(button.textContent).toBe("Dismiss all");
+    const button = [...document.querySelectorAll<HTMLButtonElement>("header button")].find(
+      (b) => b.textContent === "Dismiss all",
+    )!;
     button.click();
     expect(clearFinished).toHaveBeenCalledTimes(1);
   });
@@ -105,5 +110,63 @@ describe("UploadToast", () => {
   it("has no Escape action while only active uploads are showing", () => {
     render([entry(1, "uploading")]);
     expect(registry.list().some((a) => a.id === "upload.dismiss")).toBe(false);
+  });
+
+  describe("big batches and retry", () => {
+    const many = (n: number, status: UploadEntry["status"] = "uploading") =>
+      Array.from({ length: n }, (_, i) => entry(i + 1, status, { progress: 0.5 }));
+
+    it("shows every file for small batches", () => {
+      render(many(3));
+      expect(document.querySelectorAll("li")).toHaveLength(3);
+    });
+
+    it("collapses more than three files into a summary with an overall bar", () => {
+      render([...many(2, "done"), ...many(3).map((e) => ({ ...e, id: e.id + 10 }))]);
+      expect(document.querySelectorAll("li")).toHaveLength(0);
+      expect(document.body.textContent).toContain("Uploading 3 of 5");
+      const bar = document.querySelector<HTMLProgressElement>(".overall")!;
+      expect(bar.value).toBeCloseTo((2 + 1.5) / 5);
+      const toggle = document.querySelector<HTMLButtonElement>("button.toggle")!;
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("expands and collapses on demand", () => {
+      render(many(5));
+      const toggle = document.querySelector<HTMLButtonElement>("button.toggle")!;
+      toggle.click();
+      flushSync();
+      expect(document.querySelectorAll("li")).toHaveLength(5);
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      toggle.click();
+      flushSync();
+      expect(document.querySelectorAll("li")).toHaveLength(0);
+    });
+
+    it("retries a single file or all failed files", () => {
+      const failed = [
+        entry(1, "error", { error: "Network problem." }),
+        entry(2, "error", { error: "Network problem." }),
+      ];
+      const { retry, retryFailed } = render(failed);
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>("button")];
+      buttons.filter((b) => b.textContent?.trim() === "Retry")[0]!.click();
+      expect(retry).toHaveBeenCalledWith(1);
+      buttons.find((b) => b.textContent?.trim() === "Retry failed")!.click();
+      expect(retryFailed).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers retry from the collapsed summary", () => {
+      const { retryFailed } = render([
+        ...many(4, "done"),
+        entry(9, "error", { error: "Network problem." }),
+      ]);
+      expect(document.querySelectorAll("li")).toHaveLength(0);
+      const button = [...document.querySelectorAll<HTMLButtonElement>("header button")].find(
+        (b) => b.textContent?.trim() === "Retry",
+      )!;
+      button.click();
+      expect(retryFailed).toHaveBeenCalledTimes(1);
+    });
   });
 });
