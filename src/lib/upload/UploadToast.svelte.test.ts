@@ -63,7 +63,7 @@ describe("UploadToast", () => {
     expect(clearFinished).toHaveBeenCalledTimes(1);
   });
 
-  it("stays when something failed or is still uploading", () => {
+  it("stays when something failed", () => {
     const { clearFinished } = render([entry(1, "done"), entry(2, "error", { error: "x" })]);
     vi.advanceTimersByTime(5000);
     expect(clearFinished).not.toHaveBeenCalled();
@@ -73,6 +73,24 @@ describe("UploadToast", () => {
     const { clearFinished } = render([entry(1, "done"), entry(2, "uploading")]);
     vi.advanceTimersByTime(5000);
     expect(clearFinished).not.toHaveBeenCalled();
+  });
+
+  it("cancels the auto-hide when a new upload arrives", () => {
+    const entries = $state([entry(1, "done")]);
+    const { clearFinished } = render(entries);
+    vi.advanceTimersByTime(500);
+    entries.push(entry(2, "uploading"));
+    flushSync();
+    vi.advanceTimersByTime(5000);
+    expect(clearFinished).not.toHaveBeenCalled();
+  });
+
+  it("dismisses all finished uploads from the header", () => {
+    const { clearFinished } = render([entry(1, "error", { error: "x" })]);
+    const button = document.querySelector<HTMLButtonElement>("header button")!;
+    expect(button.textContent).toBe("Dismiss all");
+    button.click();
+    expect(clearFinished).toHaveBeenCalledTimes(1);
   });
 
   it("registers an Escape action that dismisses finished uploads", () => {

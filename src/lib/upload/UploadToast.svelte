@@ -49,11 +49,11 @@
 </script>
 
 {#if entries.length > 0}
-  <section class="toast" aria-label="Uploads" aria-live="polite">
+  <section class="toast" aria-label="Uploads">
     <header>
-      <span>{title}</span>
+      <span role="status">{title}</span>
       {#if finished.length > 0}
-        <button type="button" class="plain" onclick={clearFinished}>Dismiss</button>
+        <button type="button" class="plain" onclick={clearFinished}>Dismiss all</button>
       {/if}
     </header>
     <ul>
