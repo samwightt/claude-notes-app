@@ -71,6 +71,26 @@ describe("library", () => {
   });
 });
 
+describe("library importedSources", () => {
+  it("lists only the caller's imported sources", async () => {
+    const { alice, bob } = await setup();
+    await alice.items.insert({ kind: "note", body: "a", importSource: "mymind:card:1" });
+    await alice.items.insert({ kind: "note", body: "plain" });
+    await bob.items.insert({ kind: "note", body: "b", importSource: "mymind:card:2" });
+    expect([...(await alice.items.importedSources())]).toEqual(["mymind:card:1"]);
+    expect([...(await bob.items.importedSources())]).toEqual(["mymind:card:2"]);
+  });
+
+  it("lets two users import the same source but not one user twice", async () => {
+    const { alice, bob } = await setup();
+    await alice.items.insert({ kind: "note", body: "a", importSource: "s" });
+    await bob.items.insert({ kind: "note", body: "b", importSource: "s" });
+    await expect(
+      alice.items.insert({ kind: "note", body: "again", importSource: "s" }),
+    ).rejects.toThrow(/items_user_import_source_unique|duplicate|Failed query/);
+  });
+});
+
 describe("library findLive", () => {
   it("returns only the owner's live items among the ids and ignores invalid ids", async () => {
     const { alice, bob } = await setup();

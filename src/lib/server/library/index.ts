@@ -144,6 +144,13 @@ export function library(db: Executor, userId: string) {
           .limit(1);
         return row ?? null;
       },
+      async importedSources() {
+        const rows = await db
+          .select({ source: items.importSource })
+          .from(items)
+          .where(and(eq(items.userId, userId), isNotNull(items.importSource)));
+        return new Set(rows.map((row) => row.source!));
+      },
       async findLive(ids: string[]) {
         const valid = ids.filter((id) => isUuid(id));
         if (valid.length === 0) return [];

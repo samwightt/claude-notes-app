@@ -66,6 +66,7 @@ export interface SaveImageInput {
   file: File;
   lastModified?: number | null;
   maxBytes?: number;
+  imported?: { source: string; createdAt: Date | null };
 }
 
 export async function saveImageUpload({
@@ -75,6 +76,7 @@ export async function saveImageUpload({
   file,
   lastModified,
   maxBytes = maxUploadBytes(),
+  imported,
 }: SaveImageInput) {
   if (file.size === 0) throw new UploadError(400, "The file is empty.");
   if (file.size > maxBytes) {
@@ -111,6 +113,10 @@ export async function saveImageUpload({
       contentSha256,
       fileLastModified,
       ...metadata,
+      ...(imported && {
+        importSource: imported.source,
+        ...(imported.createdAt && { createdAt: imported.createdAt }),
+      }),
     });
     await owned.events.record(row.id, { kind: "uploaded", source: USER_SOURCE });
     const exactDuplicates = await findExactDuplicates(db, contentSha256, {
