@@ -96,7 +96,6 @@ describe("library settings", () => {
 describe("library image listing", () => {
   it("counts and pages only the user's own images, newest first", async () => {
     const { alice, bob } = await setup();
-    await alice.items.insert({ kind: "note", body: "not an image" });
     const first = await alice.items.insert({
       kind: "image",
       ...imageFile(),
@@ -117,15 +116,15 @@ describe("library image listing", () => {
     });
     await bob.items.insert({ kind: "image", ...imageFile(), title: "bob's" });
 
-    expect(await alice.items.countImages()).toBe(3);
-    expect(await bob.items.countImages()).toBe(1);
+    expect(await alice.items.countBoard()).toMatchObject({ total: 3 });
+    expect(await bob.items.countBoard()).toMatchObject({ total: 1 });
 
-    const all = await alice.items.listImages({ limit: 10, offset: 0 });
+    const all = await alice.items.listBoard({ limit: 10, offset: 0 });
     expect(all.map((row) => row.id)).toEqual([third.id, second.id, first.id]);
 
     const paged = [
-      ...(await alice.items.listImages({ limit: 2, offset: 0 })),
-      ...(await alice.items.listImages({ limit: 2, offset: 2 })),
+      ...(await alice.items.listBoard({ limit: 2, offset: 0 })),
+      ...(await alice.items.listBoard({ limit: 2, offset: 2 })),
     ];
     expect(paged.map((row) => row.id)).toEqual(all.map((row) => row.id));
   });
@@ -133,11 +132,47 @@ describe("library image listing", () => {
 
 const at = (n: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, n));
 
+describe("library board with notes", () => {
+  it("interleaves notes and images by creation date and counts each kind", async () => {
+    const { alice, bob } = await setup();
+    const image = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
+    const note = await alice.items.insert({ kind: "note", body: "hello", createdAt: at(2) });
+    const newest = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(3) });
+    await bob.items.insert({ kind: "note", body: "bob's note", createdAt: at(4) });
+
+    expect(await alice.items.countBoard()).toEqual({ images: 2, notes: 1, total: 3 });
+    expect((await alice.items.listBoard({ limit: 10, offset: 0 })).map((r) => r.id)).toEqual([
+      newest.id,
+      note.id,
+      image.id,
+    ]);
+  });
+
+  it("counts notes ahead of an image in its board index", async () => {
+    const { alice } = await setup();
+    const image = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
+    await alice.items.insert({ kind: "note", body: "newer", createdAt: at(2) });
+    expect(await alice.items.imageNeighbours(image.id)).toMatchObject({ newerId: null, index: 1 });
+  });
+
+  it("trashes and restores a note like an image", async () => {
+    const { alice, bob } = await setup();
+    const note = await alice.items.insert({ kind: "note", body: "bye" });
+    expect(await bob.items.trash(note.id)).toBe(false);
+    expect(await alice.items.trash(note.id)).toBe(true);
+    expect(await alice.items.countBoard()).toMatchObject({ total: 0 });
+    expect((await alice.items.listTrashed()).map((r) => r.id)).toEqual([note.id]);
+    expect(await bob.items.listTrashed()).toEqual([]);
+    expect(await alice.items.restore(note.id)).toBe(true);
+    expect(await alice.items.countBoard()).toMatchObject({ notes: 1, total: 1 });
+  });
+});
+
 describe("library image neighbours", () => {
   it("finds the adjacent images in board order, scoped to the user", async () => {
     const { alice, bob } = await setup();
     const first = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
-    await alice.items.insert({ kind: "note" });
+    await alice.items.insert({ kind: "note", createdAt: at(0) });
     await bob.items.insert({ kind: "image", ...imageFile() });
     const second = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(2) });
     const third = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(3) });
@@ -169,7 +204,7 @@ describe("library image neighbours with equal timestamps", () => {
     const same = at(5);
     for (let i = 0; i < 4; i++)
       await alice.items.insert({ kind: "image", ...imageFile(), createdAt: same });
-    const board = (await alice.items.listImages({ limit: 10, offset: 0 })).map((r) => r.id);
+    const board = (await alice.items.listBoard({ limit: 10, offset: 0 })).map((r) => r.id);
     for (const [i, id] of board.entries()) {
       expect(await alice.items.imageNeighbours(id)).toEqual({
         newerId: board[i - 1] ?? null,
@@ -208,14 +243,14 @@ describe("library trash", () => {
     const last = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(3) });
     expect(await alice.items.trash(middle.id)).toBe(true);
 
-    expect(await alice.items.countImages()).toBe(2);
-    expect((await alice.items.listImages({ limit: 10, offset: 0 })).map((r) => r.id)).toEqual([
+    expect(await alice.items.countBoard()).toMatchObject({ total: 2 });
+    expect((await alice.items.listBoard({ limit: 10, offset: 0 })).map((r) => r.id)).toEqual([
       last.id,
       first.id,
     ]);
     expect((await alice.items.list()).map((r) => r.id).sort()).toEqual([first.id, last.id].sort());
     expect(await alice.items.imageNeighbours(last.id)).toMatchObject({ olderId: first.id });
-    expect((await alice.items.listTrashedImages()).map((r) => r.id)).toEqual([middle.id]);
+    expect((await alice.items.listTrashed()).map((r) => r.id)).toEqual([middle.id]);
   });
 
   it("restores an image with its metadata intact", async () => {
@@ -228,8 +263,8 @@ describe("library trash", () => {
     });
     await alice.items.trash(item.id);
     expect(await alice.items.restore(item.id)).toBe(true);
-    expect(await alice.items.listTrashedImages()).toEqual([]);
-    expect(await alice.items.listImages({ limit: 10, offset: 0 })).toMatchObject([
+    expect(await alice.items.listTrashed()).toEqual([]);
+    expect(await alice.items.listBoard({ limit: 10, offset: 0 })).toMatchObject([
       { id: item.id, title: "keep", deletedAt: null },
     ]);
   });
@@ -250,9 +285,9 @@ describe("library trash", () => {
     expect(await bob.items.trash(item.id)).toBe(false);
     await alice.items.trash(item.id);
     expect(await bob.items.restore(item.id)).toBe(false);
-    expect(await bob.items.listTrashedImages()).toEqual([]);
+    expect(await bob.items.listTrashed()).toEqual([]);
     expect(await bob.items.purgeTrashedBefore(new Date(Date.now() + 1000))).toEqual([]);
-    expect(await alice.items.listTrashedImages()).toHaveLength(1);
+    expect(await alice.items.listTrashed()).toHaveLength(1);
   });
 
   it("purges only images trashed before the cutoff", async () => {
@@ -277,6 +312,6 @@ describe("library trash", () => {
       position: 0,
     });
     expect(await alice.items.trash(member.id)).toBe(false);
-    expect(await alice.items.listTrashedImages()).toEqual([]);
+    expect(await alice.items.listTrashed()).toEqual([]);
   });
 });

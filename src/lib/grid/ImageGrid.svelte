@@ -8,12 +8,10 @@
   import { pageHref } from "./pagination.js";
   import Thumbnail from "./Thumbnail.svelte";
 
-  type GridImage = { id: string; name: string | null };
-  let {
-    images,
-    page,
-    pages,
-  }: { images: GridImage[]; page: number; pages: number } = $props();
+  type GridItem =
+    | { id: string; kind: "image"; name: string | null }
+    | { id: string; kind: "note"; name: string; excerpt: string };
+  let { items, page, pages }: { items: GridItem[]; page: number; pages: number } = $props();
 
   let list = $state<HTMLUListElement>();
   let selected = $state(-1);
@@ -57,17 +55,17 @@
 
   $effect(() => {
     void page;
-    void images;
+    void items;
     untrack(() => {
-      if (!landing || !list || images.length === 0) return;
-      select(landingIndex(landing, images.length, columnCount(list)));
+      if (!landing || !list || items.length === 0) return;
+      select(landingIndex(landing, items.length, columnCount(list)));
       landing = null;
     });
   });
 
   function move(direction: Direction) {
-    if (images.length === 0 || !list) return;
-    const result = step(currentIndex(), direction, columnCount(list), images.length);
+    if (items.length === 0 || !list) return;
+    const result = step(currentIndex(), direction, columnCount(list), items.length);
     if (result.page === "newer") return newer(result.landing);
     if (result.page === "older") return older(result.landing);
     select(result.index);
@@ -76,14 +74,14 @@
   useActions(() => [
     {
       id: "grid.left",
-      label: "Move left (newer page at the first image)",
+      label: "Move left (newer page at the first item)",
       keys: arrowAndVim.left,
       run: () => move("left"),
       repeat: true,
     },
     {
       id: "grid.right",
-      label: "Move right (older page at the last image)",
+      label: "Move right (older page at the last item)",
       keys: arrowAndVim.right,
       run: () => move("right"),
       repeat: true,
@@ -104,24 +102,24 @@
     },
     {
       id: "grid.first",
-      label: "First image",
+      label: "First item",
       keys: ["Home"],
       run: () => select(0),
-      enabled: () => images.length > 0,
+      enabled: () => items.length > 0,
     },
     {
       id: "grid.last",
-      label: "Last image",
+      label: "Last item",
       keys: ["End"],
-      run: () => select(images.length - 1),
-      enabled: () => images.length > 0,
+      run: () => select(items.length - 1),
+      enabled: () => items.length > 0,
     },
     {
       id: "grid.open",
-      label: "Open selected image",
+      label: "Open selected item",
       keys: ["Enter"],
       run: () => {
-        const image = images[selected];
+        const image = items[selected];
         if (image) void goto(`/items/${image.id}`);
       },
       enabled: () =>
@@ -130,10 +128,10 @@
     },
     {
       id: "grid.trash",
-      label: "Move selected image to trash",
+      label: "Move selected item to trash",
       keys: ["Delete"],
       run: () => {
-        const image = images[selected];
+        const image = items[selected];
         if (image) void setTrashed(image.id, true);
       },
       enabled: () =>
@@ -158,14 +156,19 @@
 </script>
 
 <ul bind:this={list}>
-  {#each images as image, index (image.id)}
+  {#each items as item, index (item.id)}
     <li>
       <a
-        href={`/items/${image.id}`}
-        aria-label={image.name ?? "Image"}
+        href={`/items/${item.id}`}
+        class:note={item.kind === "note"}
+        aria-label={item.name ?? (item.kind === "note" ? "Note" : "Image")}
         onfocus={() => (selected = index)}
       >
-        <Thumbnail id={image.id} retry={images} />
+        {#if item.kind === "note"}
+          <span class="excerpt">{item.excerpt}</span>
+        {:else}
+          <Thumbnail id={item.id} retry={items} />
+        {/if}
       </a>
     </li>
   {/each}
@@ -189,6 +192,32 @@
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     box-shadow: var(--shadow-inset);
+  }
+
+  a.note {
+    position: relative;
+    padding: var(--space-2);
+    background: var(--gradient-bar);
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  a.note::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--space-4);
+    background: linear-gradient(transparent, var(--color-surface-raised));
+    pointer-events: none;
+  }
+
+  .excerpt {
+    display: block;
+    overflow: hidden;
+    font-size: 10px;
+    line-height: 1.35;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   a:hover {

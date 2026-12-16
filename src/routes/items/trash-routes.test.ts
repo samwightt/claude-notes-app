@@ -22,7 +22,7 @@ const duplicates = await import("../api/items/[id]/duplicates/+server");
 
 const trashed = (id: string) =>
   trashPage.load({ locals: { user: { id } } } as never) as Promise<{
-    images: Array<{ id: string; daysLeft: number }>;
+    items: Array<{ id: string; kind: string; daysLeft: number }>;
   }>;
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
@@ -54,7 +54,7 @@ describe.each([
   it("denies another user", async () => {
     await library(db as never, "alice").items.trash(itemId);
     await expect(call(route, { id: "bob" })).rejects.toMatchObject({ status: 404 });
-    expect(await library(db as never, "alice").items.listTrashedImages()).toHaveLength(1);
+    expect(await library(db as never, "alice").items.listTrashed()).toHaveLength(1);
     expect(name).toBeTruthy();
   });
   it("denies an unauthenticated request", async () => {
@@ -75,10 +75,24 @@ describe("trashing and restoring", () => {
       url: new URL("http://localhost/"),
     } as never)) as { total: number };
     expect(board1.total).toBe(0);
-    expect((await trashed("alice")).images).toMatchObject([{ id: itemId, daysLeft: 14 }]);
+    expect((await trashed("alice")).items).toMatchObject([{ id: itemId, daysLeft: 14 }]);
 
     expect((await call(restore, { id: "alice" })).status).toBe(204);
-    expect((await trashed("alice")).images).toEqual([]);
+    expect((await trashed("alice")).items).toEqual([]);
+  });
+
+  it("trashes and restores a note, and keeps it from other users", async () => {
+    const [note] = await db
+      .insert(items)
+      .values({ userId: "alice", kind: "note", body: "memo" })
+      .returning();
+    await expect(call(trash, { id: "bob" }, note.id)).rejects.toMatchObject({ status: 404 });
+    expect((await call(trash, { id: "alice" }, note.id)).status).toBe(204);
+    expect((await trashed("alice")).items).toMatchObject([
+      { id: note.id, kind: "note", name: "memo" },
+    ]);
+    expect((await call(restore, { id: "alice" }, note.id)).status).toBe(204);
+    expect((await trashed("alice")).items).toEqual([]);
   });
 
   it("conflicts when the image is already in the requested state", async () => {
@@ -101,7 +115,7 @@ describe("trashing and restoring", () => {
 
   it("does not show one user's trash to another", async () => {
     await call(trash, { id: "alice" });
-    expect((await trashed("bob")).images).toEqual([]);
+    expect((await trashed("bob")).items).toEqual([]);
   });
 
   it("denies the trash page to an unauthenticated visitor", async () => {

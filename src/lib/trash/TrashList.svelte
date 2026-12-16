@@ -4,16 +4,22 @@
   import { setTrashed } from "./client.js";
   import { remainingLabel } from "./retention.js";
 
-  type TrashedImage = { id: string; name: string | null; daysLeft: number };
-  let { images }: { images: TrashedImage[] } = $props();
+  type TrashedItem = {
+    id: string;
+    kind: "image" | "note";
+    name: string | null;
+    excerpt: string | null;
+    daysLeft: number;
+  };
+  let { items }: { items: TrashedItem[] } = $props();
 
   useActions(() => [
     {
       id: "trash.restore-newest",
-      label: "Restore the most recently trashed image",
+      label: "Restore the most recently trashed item",
       keys: ["r"],
-      run: () => void setTrashed(images[0].id, false),
-      enabled: () => images.length > 0,
+      run: () => void setTrashed(items[0].id, false),
+      enabled: () => items.length > 0,
     },
   ]);
 </script>
@@ -21,19 +27,25 @@
 <section class="panel">
   <h2>
     Trash
-    {#if images.length > 0}
-      <span class="count">{images.length} {images.length === 1 ? "image" : "images"}</span>
+    {#if items.length > 0}
+      <span class="count">{items.length} {items.length === 1 ? "item" : "items"}</span>
     {/if}
   </h2>
-  {#if images.length === 0}
+  {#if items.length === 0}
     <p>The trash is empty.</p>
   {:else}
     <ul>
-      {#each images as image (image.id)}
+      {#each items as item (item.id)}
         <li>
-          <div class="thumb"><Thumbnail id={image.id} retry={images} /></div>
-          <span class="left">{remainingLabel(image.daysLeft)}</span>
-          <button type="button" aria-label={`Restore ${image.name ?? "image"}`} onclick={() => setTrashed(image.id, false)}>
+          <div class="thumb" class:note={item.kind === "note"}>
+            {#if item.kind === "note"}
+              <span class="excerpt">{item.excerpt}</span>
+            {:else}
+              <Thumbnail id={item.id} retry={items} />
+            {/if}
+          </div>
+          <span class="left">{remainingLabel(item.daysLeft)}</span>
+          <button type="button" aria-label={`Restore ${item.name ?? "item"}`} onclick={() => setTrashed(item.id, false)}>
             Restore
           </button>
         </li>
@@ -94,6 +106,20 @@
     background: var(--color-surface-raised);
     box-shadow: var(--shadow-inset);
     opacity: 0.8;
+  }
+
+  .thumb.note {
+    padding: var(--space-2);
+    background: var(--gradient-bar);
+  }
+
+  .excerpt {
+    display: block;
+    overflow: hidden;
+    font-size: 10px;
+    line-height: 1.35;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   .left {

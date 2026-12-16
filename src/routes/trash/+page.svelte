@@ -6,4 +6,4 @@
 
 <svelte:head><title>Trash</title></svelte:head>
 
-<TrashList images={data.images} />
+<TrashList items={data.items} />
