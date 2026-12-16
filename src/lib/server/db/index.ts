@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 
 // Tests set DATABASE_URL=pglite:// to run against in-memory PGlite (no Docker needed).
-// PGlite has no pg_search, so search features need the real ParadeDB container.
+// PGlite supports the contrib extensions we need (pg_trgm, ltree, citext).
 async function connect() {
   const url = process.env.DATABASE_URL!;
   if (url.startsWith("pglite:")) {

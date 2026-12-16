@@ -3,7 +3,7 @@ node = "22"
 pnpm = "10"
 
 [tasks."up"]
-description = "Start Postgres (ParadeDB) and RustFS"
+description = "Start Postgres and RustFS"
 run = "docker compose up -d --wait"
 
 [tasks."down"]
