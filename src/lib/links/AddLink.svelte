@@ -33,7 +33,7 @@
         toasts.error(result.error);
         return;
       }
-      toasts.success(result.message ?? "Link saved");
+      toasts.success(result.message);
       close();
       await onsaved?.();
     },

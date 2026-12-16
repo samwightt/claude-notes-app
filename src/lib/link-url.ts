@@ -58,3 +58,11 @@ export function linkHost(url: string) {
     return url;
   }
 }
+
+export const LINK_SAVE_FAILED = "Could not save the link";
+export const LINK_SAVED = "Link saved";
+export const LINK_SAVED_NO_PREVIEW = "Saved, but the preview could not be queued";
+
+export function linkSavedMessage(queued: boolean) {
+  return queued ? LINK_SAVED : LINK_SAVED_NO_PREVIEW;
+}

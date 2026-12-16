@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as v from "valibot";
-import { addLinkSchema, linkHost, linkUrlSchema, normalizeLinkUrl, withScheme } from "./link-url";
+import {
+  addLinkSchema,
+  linkHost,
+  linkSavedMessage,
+  linkUrlSchema,
+  normalizeLinkUrl,
+  withScheme,
+} from "./link-url";
 
 describe("normalizeLinkUrl", () => {
   it("lowercases the host and drops the fragment and credentials", () => {
@@ -83,5 +90,12 @@ describe("linkHost", () => {
 
   it("falls back to the input when it is not a URL", () => {
     expect(linkHost("nope")).toBe("nope");
+  });
+});
+
+describe("linkSavedMessage", () => {
+  it("tells whether the preview was queued", () => {
+    expect(linkSavedMessage(true)).toBe("Link saved");
+    expect(linkSavedMessage(false)).toBe("Saved, but the preview could not be queued");
   });
 });
