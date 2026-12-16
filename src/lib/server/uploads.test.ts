@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "./db/schema";
 import { createTestDb, createTestUser } from "./db/test-helpers";
+import { resetConfig } from "./config";
 import { createMemoryStorage } from "./storage/test-helpers";
 import { addMember, createGroup, getGroup } from "./groups";
+import { stubConfigEnv } from "./test-env";
 import { saveImageUpload, saveImageUploadIntoGroup, sniffImageType, UploadError } from "./uploads";
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0];
@@ -12,6 +14,12 @@ const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0];
 
 const file = (bytes: number[] | string, name: string, type = "") =>
   new File([typeof bytes === "string" ? bytes : new Uint8Array(bytes)], name, { type });
+
+beforeEach(() => stubConfigEnv());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  resetConfig();
+});
 
 async function setup() {
   const db = await createTestDb();

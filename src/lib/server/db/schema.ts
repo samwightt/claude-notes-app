@@ -104,4 +104,13 @@ export const userSettings = pgTable("user_settings", {
     .default("device"),
 });
 
+export const appSetup = pgTable(
+  "app_setup",
+  {
+    id: integer().primaryKey().default(1),
+    firstUserId: text().references(() => user.id, { onDelete: "set null" }),
+    claimedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check("app_setup_singleton", sql`${table.id} = 1`)],
+);
 export * from "./auth-schema";

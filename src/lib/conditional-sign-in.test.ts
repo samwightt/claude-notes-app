@@ -25,7 +25,11 @@ describe("startConditionalSignIn", () => {
 
   it("does not call onSuccess when the ceremony errors or is aborted", async () => {
     const onSuccess = vi.fn<() => void>();
-    await startConditionalSignIn(client({ error: { message: "x" } }).client, onSuccess, async () => true);
+    await startConditionalSignIn(
+      client({ error: { message: "x" } }).client,
+      onSuccess,
+      async () => true,
+    );
     await startConditionalSignIn(client(null).client, onSuccess, async () => true);
     expect(onSuccess).not.toHaveBeenCalled();
   });

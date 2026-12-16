@@ -1,12 +1,19 @@
-import { APIError, betterAuth, getCurrentAdapter, type BetterAuthPlugin } from "better-auth";
+import {
+  APIError,
+  betterAuth,
+  getCurrentAdapter,
+  type BetterAuthPlugin,
+  type DBAdapter,
+} from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { passkey } from "@better-auth/passkey";
 import * as schema from "../db/schema";
 import { passkeyOptions } from "../passkey-config";
+import { lastPasskeyGuard } from "./passkey-guard";
 import { completeRegistration, resolveNewUser } from "./registration";
 
-const inviteModel = {
-  id: "invite",
+const authModels = {
+  id: "magpie-models",
   schema: {
     invite: {
       fields: {
@@ -16,6 +23,12 @@ const inviteModel = {
         expiresAt: { type: "date", required: true },
         usedAt: { type: "date", required: false },
         usedBy: { type: "string", required: false },
+      },
+    },
+    appSetup: {
+      fields: {
+        firstUserId: { type: "string", required: false },
+        claimedAt: { type: "date", required: true },
       },
     },
   },
@@ -31,10 +44,15 @@ export async function afterRegistration(
   user: { id: string; name: string },
   context: string | null | undefined,
 ) {
+  const adapter = await getCurrentAdapter(ctx.context.adapter as never);
+  const existing = await (adapter as DBAdapter).findOne({
+    model: "user",
+    where: [{ field: "id", value: user.id }],
+  });
+  if (existing) return;
   if (!ctx.body.createSession) {
     throw new APIError("BAD_REQUEST", { message: "Registration must create a session" });
   }
-  const adapter = await getCurrentAdapter(ctx.context.adapter as never);
   await completeRegistration(adapter as never, user, context);
 }
 
@@ -60,7 +78,8 @@ export function createAuth({ db, baseURL, secret, rpID = "localhost", plugins = 
           afterVerification: ({ ctx, user, context }) => afterRegistration(ctx, user, context),
         },
       }),
-      inviteModel,
+      authModels,
+      lastPasskeyGuard,
       ...plugins,
     ],
   });

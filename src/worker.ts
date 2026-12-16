@@ -1,14 +1,17 @@
 import { run } from "graphile-worker";
+import { getDatabaseConfig, getWorkerConfig } from "./lib/server/config";
 import { db } from "./lib/server/db";
 import { enqueueMissingHashes } from "./lib/server/jobs/hash-image";
-import { enqueueHash, SWEEP_TASK } from "./lib/server/jobs/queue";
+import { enqueueHash, PURGE_INVITES_TASK, SWEEP_TASK } from "./lib/server/jobs/queue";
 import { taskList } from "./lib/server/jobs/tasks";
 
+getWorkerConfig();
+
 const runner = await run({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: getDatabaseConfig().databaseUrl,
   concurrency: 2,
   taskList,
-  crontab: `*/15 * * * * ${SWEEP_TASK}`,
+  crontab: `*/15 * * * * ${SWEEP_TASK}\n17 3 * * * ${PURGE_INVITES_TASK}`,
 });
 
 try {

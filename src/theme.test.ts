@@ -21,8 +21,18 @@ const pick = (value: string, side: 0 | 1) =>
 const resolve = (side: 0 | 1) =>
   Object.fromEntries(Object.entries(declarations).map(([k, v]) => [k, pick(v, side)]));
 
-const light = resolve(0);
-const dark = resolve(1);
+const layout = new Set([
+  "--touch-target",
+  "--font-sans",
+  "--font-size",
+  "--font-size-large",
+  "--radius",
+]);
+const isLayout = (name: string) => layout.has(name) || name.startsWith("--space-");
+const themed = (v: Record<string, string>) =>
+  Object.keys(v)
+    .filter((n) => !isLayout(n))
+    .sort();
 
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => {

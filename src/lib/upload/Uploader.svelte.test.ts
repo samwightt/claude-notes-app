@@ -54,10 +54,9 @@ describe("Uploader", () => {
     const input = page.getByTestId("upload-input").element() as HTMLInputElement;
     chooseInto(input, [image("one.png"), image("two.png")]);
 
-    await expect.poll(() => mocks.upload.mock.calls.map(([file]) => file.name)).toEqual([
-      "one.png",
-      "two.png",
-    ]);
+    await expect
+      .poll(() => mocks.upload.mock.calls.map(([file]) => file.name))
+      .toEqual(["one.png", "two.png"]);
     expect(input.value).toBe("");
     await expect.element(page.getByText("one.png")).toBeVisible();
   });

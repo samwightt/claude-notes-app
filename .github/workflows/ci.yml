@@ -13,6 +13,7 @@ jobs:
         with:
           install_args: node pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm fmt --check
       - run: pnpm lint
       - run: pnpm check
       - run: pnpm exec playwright install --with-deps chromium

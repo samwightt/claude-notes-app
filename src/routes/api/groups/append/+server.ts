@@ -1,12 +1,12 @@
-import { error, json } from "@sveltejs/kit";
+import { json } from "@sveltejs/kit";
+import { requireUser } from "../../../../lib/server/authz";
 import { db } from "../../../../lib/server/db";
 import { appendToGroup } from "../../../../lib/server/groups";
 import { asId, asPosition, mapGroupErrors, readJson } from "../../../../lib/server/groups-http";
 import type { RequestHandler } from "./$types";
 
 export const POST: RequestHandler = async ({ request, locals }) => {
-  const user = locals.user;
-  if (!user) error(401);
+  const user = requireUser(locals.user);
   const body = await readJson(request);
   const targetId = asId(body.targetId, "targetId");
   const imageId = asId(body.imageId, "imageId");

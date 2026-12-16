@@ -1,11 +1,12 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../db/schema";
 import { createTestDb, createTestUser } from "../db/test-helpers";
 import { findDuplicates } from "../images/duplicates";
 import { sha256Hex } from "../images/hash";
 import { renderCircles, renderStripes, resizedJpegCopy } from "../images/test-images";
 import { createMemoryStorage } from "../storage/test-helpers";
+import { stubConfigEnv } from "../test-env";
 import { enqueueMissingHashes, hashImage } from "./hash-image";
 
 async function addImage(
@@ -22,6 +23,8 @@ async function addImage(
     .returning();
   return row;
 }
+
+beforeEach(() => stubConfigEnv());
 
 describe("hashImage", () => {
   it("stores the SHA-256 and perceptual hash of the original", async () => {
