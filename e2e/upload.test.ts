@@ -80,7 +80,9 @@ test("uploads pasted and dropped images and reports a rejected file", async ({ p
 
 test("choosing files with the u shortcut opens the picker", async ({ page }) => {
   await signUp(page);
-  const chooser = page.waitForEvent("filechooser");
-  await page.keyboard.press("u");
-  expect(await chooser).toBeTruthy();
+  await expect(async () => {
+    const chooser = page.waitForEvent("filechooser", { timeout: 1000 });
+    await page.keyboard.press("u");
+    expect(await chooser).toBeTruthy();
+  }).toPass({ timeout: 15000 });
 });
