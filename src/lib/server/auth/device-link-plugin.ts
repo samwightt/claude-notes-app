@@ -5,8 +5,14 @@ import * as v from "valibot";
 import { deviceLinkPaths } from "../../device-link-paths";
 import { restrictedSessionMessage, restrictedSessionPaths } from "../authz";
 import type { Database } from "../db/types";
-import { DEVICE_SESSION_TTL_MS, redeemDeviceLink } from "./device-links";
+import { DEVICE_SESSION_TTL_MS, redeemDeviceLink, revokePendingDeviceLinks } from "./device-links";
 import { recordSignIn } from "./sign-in-activity";
+
+const linkRevokingPaths = [
+  "/passkey/delete-passkey",
+  "/revoke-sessions",
+  "/revoke-other-sessions",
+] as const;
 
 const invalid = () =>
   new APIError("UNAUTHORIZED", { message: "This link is invalid or has expired." });
@@ -32,6 +38,13 @@ export function deviceLinkAuth({ db }: { db: Database }) {
             if ((session?.session as { viaDeviceLink?: boolean } | undefined)?.viaDeviceLink) {
               throw new APIError("FORBIDDEN", { message: restrictedSessionMessage });
             }
+          }),
+        },
+        {
+          matcher: (ctx) => (linkRevokingPaths as readonly string[]).includes(ctx.path ?? ""),
+          handler: createAuthMiddleware(async (ctx) => {
+            const session = await getSessionFromCtx(ctx);
+            if (session) await revokePendingDeviceLinks(db, session.user.id);
           }),
         },
       ],

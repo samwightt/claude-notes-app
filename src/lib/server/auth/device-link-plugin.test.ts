@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { deviceLinkPaths } from "../../device-link-paths";
-import { DEVICE_SESSION_TTL_MS, issueDeviceLink, revokeDeviceLink } from "./device-links";
+import {
+  DEVICE_SESSION_TTL_MS,
+  issueDeviceLink,
+  listDeviceLinks,
+  revokeDeviceLink,
+} from "./device-links";
 import { listSignInActivity } from "./sign-in-activity";
 import { restrictedSessionMessage, restrictedSessionPaths } from "../authz";
 import { assertFreshSession } from "./fresh-session";
@@ -167,6 +172,51 @@ describe("device link sign-in", () => {
       const session = await env.auth.api.getSession({ headers });
       expect(session).not.toBeNull();
       expect((session!.session as { viaDeviceLink?: boolean }).viaDeviceLink).toBe(false);
+    });
+  });
+
+  describe("pending links when access is cut off", () => {
+    const post = (env: Awaited<ReturnType<typeof setup>>, path: string, cookie: string) =>
+      env.auth.handler(
+        new Request(`http://localhost/api/auth${path}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost", cookie },
+          body: JSON.stringify({}),
+        }),
+      );
+
+    it.each(["/revoke-sessions", "/revoke-other-sessions"])(
+      "revokes unused links on %s",
+      async (path) => {
+        const env = await setup();
+        await env.addUser("bob");
+        await issueDeviceLink(env.db, "alice");
+        await issueDeviceLink(env.db, "bob");
+        const headers = await env.headersFor("alice");
+        expect((await post(env, path, headers.get("cookie")!)).status).toBe(200);
+        expect(await listDeviceLinks(env.db, "alice")).toEqual([]);
+        expect(await listDeviceLinks(env.db, "bob")).toHaveLength(1);
+      },
+    );
+
+    it("leaves links alone for requests that are not signed in", async () => {
+      const env = await setup();
+      await issueDeviceLink(env.db, "alice");
+      expect((await post(env, "/revoke-sessions", "")).status).toBe(401);
+      expect(await listDeviceLinks(env.db, "alice")).toHaveLength(1);
+    });
+
+    it("does not touch links when the session is a one-time link session", async () => {
+      const env = await setup();
+      const { token } = await issueDeviceLink(env.db, "alice");
+      const res = await env.redeem(token);
+      const cookie = res.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; ");
+      await issueDeviceLink(env.db, "alice");
+      expect((await post(env, "/revoke-sessions", cookie)).status).toBe(403);
+      expect(await listDeviceLinks(env.db, "alice")).toHaveLength(1);
     });
   });
 });

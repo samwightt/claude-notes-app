@@ -4,6 +4,8 @@ import { valibot } from "sveltekit-superforms/adapters";
 import { auth, getAuthAdapter } from "../../lib/server/auth";
 import { listSignInActivity } from "../../lib/server/auth/sign-in-activity";
 import {
+  assertDeviceLinkCapacity,
+  DeviceLinkLimitError,
   issueDeviceLink,
   listDeviceLinks,
   revokeDeviceLink,
@@ -12,7 +14,7 @@ import { hasPassword } from "../../lib/server/auth/sign-in-methods";
 import { getConfig } from "../../lib/server/config";
 import { themeSchema } from "../../lib/theme";
 import { shortcutSchema } from "../../lib/actions/shortcut-schema";
-import { requireFullSession, requireUser } from "../../lib/server/authz";
+import { requireFreshSession, requireFullSession, requireUser } from "../../lib/server/authz";
 import { db } from "../../lib/server/db";
 import { library } from "../../lib/server/library";
 import type { Actions, PageServerLoad } from "./$types";
@@ -74,7 +76,16 @@ export const actions: Actions = {
   createDeviceLink: async ({ locals }) => {
     const user = requireUser(locals.user);
     requireFullSession(locals.restricted);
-    const { token, expiresAt } = await issueDeviceLink(db, user.id);
+    requireFreshSession(locals.sessionCreatedAt);
+    let created;
+    try {
+      await assertDeviceLinkCapacity(db, user.id, getConfig().limits.maxPendingDeviceLinks);
+      created = await issueDeviceLink(db, user.id);
+    } catch (e) {
+      if (e instanceof DeviceLinkLimitError) return fail(429, { message: e.message });
+      throw e;
+    }
+    const { token, expiresAt } = created;
     return {
       deviceLink: {
         url: `${getConfig().auth.origin}/device-link/${token}`,

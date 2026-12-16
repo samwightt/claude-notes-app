@@ -5,6 +5,7 @@ import {
   canSignUp,
   gate,
   isPublicPath,
+  requireFreshSession,
   requireFullSession,
   requireUser,
   restrictedSessionPaths,
@@ -90,6 +91,27 @@ describe("authz account rules", () => {
   it("requireUser returns the user or throws 401", () => {
     expect(requireUser({ id: "alice" })).toEqual({ id: "alice" });
     expect(() => requireUser(null)).toThrowError(expect.objectContaining({ status: 401 }));
+  });
+});
+
+describe("requireFreshSession", () => {
+  const now = Date.parse("2026-03-01T12:00:00Z");
+
+  it("allows a session created within the last ten minutes", () => {
+    expect(() => requireFreshSession(new Date(now - 60_000), now)).not.toThrow();
+  });
+
+  it("denies an older session", () => {
+    expect(() => requireFreshSession(new Date(now - 11 * 60_000), now)).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
+  });
+
+  it("denies a request with no session", () => {
+    expect(() => requireFreshSession(null, now)).toThrow(expect.objectContaining({ status: 403 }));
+    expect(() => requireFreshSession(undefined, now)).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
   });
 });
 

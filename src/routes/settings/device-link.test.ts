@@ -17,9 +17,9 @@ vi.mock("../../lib/server/auth", () => ({
 
 const { actions, load } = await import("./+page.server");
 
-const create = (userId: string | null, restricted = false) =>
+const create = (userId: string | null, restricted = false, sessionCreatedAt = new Date()) =>
   actions.createDeviceLink({
-    locals: { user: userId ? { id: userId } : null, restricted },
+    locals: { user: userId ? { id: userId } : null, restricted, sessionCreatedAt },
     url: new URL("https://evil.example/settings"),
   } as never) as Promise<{ deviceLink: { url: string; expiresAt: string } }>;
 
@@ -87,5 +87,28 @@ describe("settings device links", () => {
     await expect(revoke("u", "nope")).rejects.toMatchObject({ status: 404 });
     await expect(create(null)).rejects.toMatchObject({ status: 401 });
     await expect(revoke(null, "x")).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("needs a recent sign-in to create a link", async () => {
+    const before = (await loadLinks("u")).length;
+    const stale = new Date(Date.now() - 11 * 60_000);
+    await expect(create("u", false, stale)).rejects.toMatchObject({ status: 403 });
+    await expect(create("u", false, null as never)).rejects.toMatchObject({ status: 403 });
+    expect(await loadLinks("u")).toHaveLength(before);
+  });
+
+  it("stops at the pending link cap and frees a slot when one is revoked", async () => {
+    stubConfigEnv({ ORIGIN: "https://magpie.example", MAX_PENDING_DEVICE_LINKS: "2" });
+    for (const link of await loadLinks("v")) await revoke("v", link.id);
+    await create("v");
+    await create("v");
+    const refused = (await create("v")) as unknown as { status: number; data: { message: string } };
+    expect(refused.status).toBe(429);
+    expect(refused.data.message).toContain("2 unused sign-in links");
+    expect(await loadLinks("v")).toHaveLength(2);
+    await expect(create("u")).resolves.toHaveProperty("deviceLink");
+    const [link] = await loadLinks("v");
+    await revoke("v", link.id);
+    await expect(create("v")).resolves.toHaveProperty("deviceLink");
   });
 });

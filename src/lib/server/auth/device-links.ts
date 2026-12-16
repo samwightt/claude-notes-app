@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNotNull, isNull, lt, or } from "drizzle-orm";
 import * as v from "valibot";
 import type { Database } from "../db/types";
 import { deviceLinks } from "../db/schema";
@@ -19,6 +19,64 @@ export async function issueDeviceLink(db: Database, userId: string, now = new Da
     .values({ userId, tokenHash: hashToken(token), createdAt: now, expiresAt })
     .returning();
   return { id: row.id, token, expiresAt };
+}
+
+export class DeviceLinkLimitError extends Error {}
+
+export async function assertDeviceLinkCapacity(
+  db: Database,
+  userId: string,
+  maxPending: number,
+  now = new Date(),
+) {
+  const [row] = await db
+    .select({ total: count() })
+    .from(deviceLinks)
+    .where(
+      and(
+        eq(deviceLinks.userId, userId),
+        isNull(deviceLinks.usedAt),
+        isNull(deviceLinks.revokedAt),
+        gt(deviceLinks.expiresAt, now),
+      ),
+    );
+  if (row.total >= maxPending) {
+    throw new DeviceLinkLimitError(
+      `You already have ${maxPending} unused sign-in links. Revoke one or wait for them to expire.`,
+    );
+  }
+}
+
+export async function revokePendingDeviceLinks(db: Database, userId: string, now = new Date()) {
+  const rows = await db
+    .update(deviceLinks)
+    .set({ revokedAt: now })
+    .where(
+      and(
+        eq(deviceLinks.userId, userId),
+        isNull(deviceLinks.usedAt),
+        isNull(deviceLinks.revokedAt),
+      ),
+    )
+    .returning();
+  return rows.length;
+}
+
+export const DEVICE_LINK_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+export async function purgeDeviceLinks(db: Database, now = new Date()) {
+  const cutoff = new Date(now.getTime() - DEVICE_LINK_RETENTION_MS);
+  const rows = await db
+    .delete(deviceLinks)
+    .where(
+      or(
+        lt(deviceLinks.expiresAt, cutoff),
+        and(isNotNull(deviceLinks.usedAt), lt(deviceLinks.usedAt, cutoff)),
+        and(isNotNull(deviceLinks.revokedAt), lt(deviceLinks.revokedAt, cutoff)),
+      ),
+    )
+    .returning();
+  return rows.length;
 }
 
 export function listDeviceLinks(db: Database, userId: string, now = new Date()) {

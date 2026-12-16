@@ -9,6 +9,7 @@ import { getOcr } from "../ocr";
 import { recognizeItemText } from "./ocr";
 import { hashImage } from "./hash-image";
 import { fetchLink } from "./fetch-link";
+import { purgeDeviceLinks } from "../auth/device-links";
 import { purgeInvites } from "../auth/purge-invites";
 import { purgeSignInEvents } from "../auth/sign-in-activity";
 import {
@@ -16,6 +17,7 @@ import {
   HASH_TASK,
   OCR_SWEEP_TASK,
   OCR_TASK,
+  PURGE_DEVICE_LINKS_TASK,
   PURGE_INVITES_TASK,
   PURGE_SIGN_IN_EVENTS_TASK,
   PURGE_TRASH_TASK,
@@ -92,6 +94,9 @@ export const taskList: TaskList = {
     purgeSignInEvents(db),
   ),
   [PURGE_INVITES_TASK]: purgeTask(PURGE_INVITES_TASK, "old invites", () => purgeInvites(db)),
+  [PURGE_DEVICE_LINKS_TASK]: purgeTask(PURGE_DEVICE_LINKS_TASK, "old device links", () =>
+    purgeDeviceLinks(db),
+  ),
   [PURGE_TRASH_TASK]: purgeTask(PURGE_TRASH_TASK, "expired trashed images", () =>
     purgeTrash({ db, storage: getStorage() }),
   ),

@@ -56,6 +56,7 @@ describe("parseConfig", () => {
       bodySizeLimit: 53477376,
       limits: {
         maxPendingInvites: 20,
+        maxPendingDeviceLinks: 5,
         maxItemsPerUser: 100_000,
         maxStorageBytesPerUser: 50 * 1024 ** 3,
         maxTagsPerUser: 10_000,
@@ -124,6 +125,7 @@ describe("parseConfig", () => {
       parseConfig({
         ...testEnv,
         MAX_PENDING_INVITES: "3",
+        MAX_PENDING_DEVICE_LINKS: "2",
         MAX_ITEMS_PER_USER: "10",
         MAX_STORAGE_BYTES_PER_USER: "1000",
         MAX_TAGS_PER_USER: "7",
@@ -131,6 +133,7 @@ describe("parseConfig", () => {
       }).limits,
     ).toEqual({
       maxPendingInvites: 3,
+      maxPendingDeviceLinks: 2,
       maxItemsPerUser: 10,
       maxStorageBytesPerUser: 1000,
       maxTagsPerUser: 7,

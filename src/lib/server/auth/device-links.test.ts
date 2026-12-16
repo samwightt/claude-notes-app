@@ -3,12 +3,17 @@ import { eq } from "drizzle-orm";
 import { createTestDb, createTestUser } from "../db/test-helpers";
 import { deviceLinks } from "../db/schema";
 import {
+  assertDeviceLinkCapacity,
+  DEVICE_LINK_RETENTION_MS,
   DEVICE_LINK_TTL_MS,
+  DeviceLinkLimitError,
   issueDeviceLink,
   listDeviceLinks,
   peekDeviceLink,
+  purgeDeviceLinks,
   redeemDeviceLink,
   revokeDeviceLink,
+  revokePendingDeviceLinks,
 } from "./device-links";
 
 async function setup() {
@@ -110,5 +115,72 @@ describe("device links", () => {
     const { user } = await import("../db/auth-schema");
     await db.delete(user).where(eq(user.id, alice));
     expect(await db.select().from(deviceLinks)).toHaveLength(0);
+  });
+});
+
+describe("device link capacity", () => {
+  const now = new Date("2026-03-01T12:00:00Z");
+
+  it("allows links up to the cap and refuses the next one", async () => {
+    const { db, alice } = await setup();
+    await issueDeviceLink(db, alice, now);
+    await assertDeviceLinkCapacity(db, alice, 2, now);
+    await issueDeviceLink(db, alice, now);
+    await expect(assertDeviceLinkCapacity(db, alice, 2, now)).rejects.toBeInstanceOf(
+      DeviceLinkLimitError,
+    );
+  });
+
+  it("does not count expired, used or revoked links, or another user's", async () => {
+    const { db, alice, bob } = await setup();
+    const expired = await issueDeviceLink(db, alice, new Date(now.getTime() - 3_600_000));
+    const used = await issueDeviceLink(db, alice, now);
+    await redeemDeviceLink(db, used.token, now);
+    const revoked = await issueDeviceLink(db, alice, now);
+    await revokeDeviceLink(db, alice, revoked.id, now);
+    await issueDeviceLink(db, bob, now);
+    expect(expired.token).toBeTruthy();
+    await expect(assertDeviceLinkCapacity(db, alice, 1, now)).resolves.toBeUndefined();
+  });
+});
+
+describe("revoking pending device links", () => {
+  const now = new Date("2026-03-01T12:00:00Z");
+
+  it("revokes only the user's unused links", async () => {
+    const { db, alice, bob } = await setup();
+    const pending = await issueDeviceLink(db, alice, now);
+    const used = await issueDeviceLink(db, alice, now);
+    await redeemDeviceLink(db, used.token, now);
+    const other = await issueDeviceLink(db, bob, now);
+    expect(await revokePendingDeviceLinks(db, alice, now)).toBe(1);
+    expect(await redeemDeviceLink(db, pending.token, now)).toBeNull();
+    expect(await redeemDeviceLink(db, other.token, now)).toBe(bob);
+  });
+
+  it("does nothing when there are none", async () => {
+    const { db, alice } = await setup();
+    expect(await revokePendingDeviceLinks(db, alice, now)).toBe(0);
+  });
+});
+
+describe("purgeDeviceLinks", () => {
+  const now = new Date("2026-03-10T12:00:00Z");
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+  const day = DEVICE_LINK_RETENTION_MS;
+
+  it("removes old expired, used and revoked links and keeps recent ones", async () => {
+    const { db, alice } = await setup();
+    const issue = (at: Date) => issueDeviceLink(db, alice, at);
+    await issue(ago(day + 3_600_000 + DEVICE_LINK_TTL_MS));
+    const oldUsed = await issue(ago(day * 2));
+    await redeemDeviceLink(db, oldUsed.token, ago(day + 1000));
+    const oldRevoked = await issue(ago(day * 2));
+    await revokeDeviceLink(db, alice, oldRevoked.id, ago(day + 1000));
+    const recentExpired = await issue(ago(DEVICE_LINK_TTL_MS + 1000));
+    const pending = await issue(now);
+    expect(await purgeDeviceLinks(db, now)).toBe(3);
+    const left = (await db.select().from(deviceLinks)).map((row) => row.id).sort();
+    expect(left).toEqual([recentExpired.id, pending.id].sort());
   });
 });

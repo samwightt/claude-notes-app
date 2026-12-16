@@ -5,6 +5,7 @@ export const DEFAULT_DUPLICATE_DISTANCE = 6;
 export const DEFAULT_OCR_TIMEOUT_MS = 60_000;
 export const DEFAULT_CLIENT_IP_HEADER = "x-forwarded-for";
 export const DEFAULT_MAX_PENDING_INVITES = 20;
+export const DEFAULT_MAX_PENDING_DEVICE_LINKS = 5;
 export const DEFAULT_MAX_ITEMS_PER_USER = 100_000;
 export const DEFAULT_MAX_STORAGE_BYTES = 50 * 1024 ** 3;
 export const DEFAULT_RETRY_ALL_LIMIT = 50;
@@ -115,6 +116,10 @@ const webEntries = {
     positiveInt("MAX_PENDING_INVITES"),
     String(DEFAULT_MAX_PENDING_INVITES),
   ),
+  MAX_PENDING_DEVICE_LINKS: v.optional(
+    positiveInt("MAX_PENDING_DEVICE_LINKS"),
+    String(DEFAULT_MAX_PENDING_DEVICE_LINKS),
+  ),
   MAX_ITEMS_PER_USER: v.optional(
     positiveInt("MAX_ITEMS_PER_USER"),
     String(DEFAULT_MAX_ITEMS_PER_USER),
@@ -166,6 +171,7 @@ export interface Config extends WorkerConfig {
   bodySizeLimit: number;
   limits: {
     maxPendingInvites: number;
+    maxPendingDeviceLinks: number;
     maxItemsPerUser: number;
     maxStorageBytesPerUser: number;
     maxTagsPerUser: number;
@@ -340,6 +346,7 @@ export function parseConfig(
     bodySizeLimit: e.BODY_SIZE_LIMIT,
     limits: {
       maxPendingInvites: e.MAX_PENDING_INVITES,
+      maxPendingDeviceLinks: e.MAX_PENDING_DEVICE_LINKS,
       maxItemsPerUser: e.MAX_ITEMS_PER_USER,
       maxStorageBytesPerUser: e.MAX_STORAGE_BYTES_PER_USER,
       maxTagsPerUser: e.MAX_TAGS_PER_USER,

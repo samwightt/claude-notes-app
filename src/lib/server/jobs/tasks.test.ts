@@ -14,6 +14,7 @@ const hashImage = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const sweepMissingThumbnails = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const purgeTrash = vi.fn<(...args: unknown[]) => Promise<number>>();
 const purgeInvites = vi.fn<(...args: unknown[]) => Promise<number>>();
+const purgeDeviceLinks = vi.fn<(...args: unknown[]) => Promise<number>>();
 const purgeSignInEvents = vi.fn<(...args: unknown[]) => Promise<number>>();
 const sweepMissingOcr = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const repairOcr = vi.fn<(id: string, userId: string) => Promise<boolean>>();
@@ -28,6 +29,7 @@ vi.mock("../ocr", () => ({ getOcr: () => ocr }));
 vi.mock("./fetch-link", () => ({ fetchLink }));
 vi.mock("./hash-image", () => ({ hashImage }));
 vi.mock("../auth/purge-invites", () => ({ purgeInvites }));
+vi.mock("../auth/device-links", () => ({ purgeDeviceLinks }));
 vi.mock("../auth/sign-in-activity", () => ({ purgeSignInEvents }));
 vi.mock("./purge-trash", () => ({ purgeTrash }));
 vi.mock("./sweep", () => ({ sweepMissingThumbnails, sweepMissingOcr }));
@@ -53,6 +55,7 @@ const {
   OCR_TASK,
   THUMBNAIL_TASK,
   SWEEP_TASK,
+  PURGE_DEVICE_LINKS_TASK,
   PURGE_INVITES_TASK,
   PURGE_SIGN_IN_EVENTS_TASK,
   PURGE_TRASH_TASK,
@@ -236,6 +239,17 @@ describe("purge invites task", () => {
     expect(purgeInvites).toHaveBeenCalledWith(db);
     expect(log).toHaveBeenCalledWith("Purged 2 old invites");
     expect(trackRun).toHaveBeenCalledWith(db, PURGE_INVITES_TASK, expect.any(Function));
+  });
+});
+
+describe("purge device links task", () => {
+  it("purges old device links from the database", async () => {
+    purgeDeviceLinks.mockResolvedValue(4);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    await (taskList[PURGE_DEVICE_LINKS_TASK] as (p: unknown, h: unknown) => Promise<void>)({}, {});
+    expect(purgeDeviceLinks).toHaveBeenCalledWith(db);
+    expect(log).toHaveBeenCalledWith("Purged 4 old device links");
+    expect(trackRun).toHaveBeenCalledWith(db, PURGE_DEVICE_LINKS_TASK, expect.any(Function));
   });
 });
 

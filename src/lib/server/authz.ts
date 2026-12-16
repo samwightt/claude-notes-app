@@ -1,4 +1,5 @@
 import { error } from "@sveltejs/kit";
+import { FRESH_SESSION_MS } from "./auth/fresh-session";
 import type { Database } from "./db/types";
 
 export type Actor = { id: string };
@@ -39,6 +40,12 @@ export const restrictedSessionPaths = [
   "/magpie/password/set",
   "/magpie/password/remove",
 ] as const;
+
+export const staleSessionMessage = "Sign in again to do that.";
+
+export function requireFreshSession(createdAt: Date | null | undefined, now = Date.now()) {
+  if (!createdAt || now - createdAt.getTime() > FRESH_SESSION_MS) error(403, staleSessionMessage);
+}
 
 export function requireFullSession(restricted: boolean | undefined) {
   if (restricted) error(403, restrictedSessionMessage);
