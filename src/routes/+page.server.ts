@@ -7,16 +7,22 @@ import { library } from "../lib/server/library";
 import { noteExcerpt, noteName } from "../lib/notes/excerpt";
 import { createLink } from "../lib/server/link-items";
 import { addLinkSchema, linkHost, linkSavedMessage } from "../lib/link-url";
+import { parseDateFilter } from "../lib/grid/date-filter";
 import { PAGE_SIZE, pageCount, pageHref, parsePage } from "../lib/grid/pagination";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const { items } = library(db, requireUser(locals.user).id);
   const requested = parsePage(url.searchParams.get("page"));
-  const { images, notes, links, total } = await items.countBoard();
+  const filter = parseDateFilter(url.searchParams);
+  const { images, notes, links, total } = await items.countBoard(filter);
   const pages = pageCount(total);
-  if (requested > pages) redirect(303, pageHref(pages));
-  const rows = await items.listBoard({ limit: PAGE_SIZE, offset: (requested - 1) * PAGE_SIZE });
+  if (requested > pages) redirect(303, pageHref(pages, url.searchParams));
+  const rows = await items.listBoard({
+    limit: PAGE_SIZE,
+    offset: (requested - 1) * PAGE_SIZE,
+    filter,
+  });
   return {
     page: requested,
     pages,

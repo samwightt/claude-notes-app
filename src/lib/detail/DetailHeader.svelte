@@ -93,17 +93,29 @@
     }
   }
 
+  nav > * {
+    white-space: nowrap;
+  }
+
   @media (max-width: 640px) {
     header {
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-areas:
+        "title trash"
+        "nav nav";
+      grid-template-columns: minmax(0, 1fr) auto;
     }
 
     h2 {
-      flex: 1 1 100%;
+      grid-area: title;
+    }
+
+    .danger {
+      grid-area: trash;
     }
 
     nav {
-      flex: 1;
+      grid-area: nav;
     }
 
     nav > * {
