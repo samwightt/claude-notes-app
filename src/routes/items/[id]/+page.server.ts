@@ -16,10 +16,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   ) {
     error(404, "Item not found");
   }
-  const { newerId, olderId, index } =
-    item.kind === "link"
-      ? await items.boardNeighbours(item.id)
-      : await items.imageNeighbours(item.id);
+  const { newerId, olderId, index } = await items.neighbours(item.id);
   const boardPage = Math.floor(index / PAGE_SIZE) + 1;
   if (item.kind === "link") {
     return {
@@ -52,6 +49,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         body: item.body ?? "",
         createdAt: item.createdAt,
       },
+      newerId,
+      olderId,
       boardPage,
     };
   }

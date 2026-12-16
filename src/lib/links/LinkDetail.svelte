@@ -3,6 +3,7 @@
   import { onDestroy, untrack } from "svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
+  import DetailHeader from "#lib/detail/DetailHeader.svelte";
   import { pageHref } from "#lib/grid/pagination.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
   import { setTrashed } from "#lib/trash/client.js";
@@ -150,31 +151,14 @@
 <svelte:head><title>{name}</title></svelte:head>
 
 <section class="panel">
-  <header>
-    <h2>{name}</h2>
-    <nav aria-label="Item navigation">
-      {#if data.newerId}
-        <a class="button secondary" href={`/items/${data.newerId}`} title="Newer item (← or h)"
-          >← Newer</a
-        >
-      {:else}
-        <button type="button" class="secondary" disabled title="This is the newest item"
-          >← Newer</button
-        >
-      {/if}
-      <a class="button secondary" href={boardHref} title="Back to the board (Esc)">Board</a>
-      {#if data.olderId}
-        <a class="button secondary" href={`/items/${data.olderId}`} title="Older item (→ or l)"
-          >Older →</a
-        >
-      {:else}
-        <button type="button" class="secondary" disabled title="This is the oldest item"
-          >Older →</button
-        >
-      {/if}
-    </nav>
-    <button type="button" class="danger" onclick={moveToTrash}>Move to trash</button>
-  </header>
+  <DetailHeader
+    {name}
+    noun="item"
+    newerId={data.newerId}
+    olderId={data.olderId}
+    {boardHref}
+    ontrash={moveToTrash}
+  />
   <div class="body">
     <div class="stage" class:pending>
       {#if showImage}
@@ -260,42 +244,6 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-surface);
-  }
-
-  header {
-    display: flex;
-    gap: var(--space-2);
-    align-items: center;
-    justify-content: space-between;
-    margin: 0;
-    padding: var(--space-1) var(--space-2);
-    background: var(--gradient-bar);
-    border-bottom: 1px solid var(--color-border);
-    border-radius: var(--radius) var(--radius) 0 0;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: var(--font-size);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  nav {
-    display: flex;
-    flex: none;
-    gap: var(--space-1);
-  }
-
-  nav > * {
-    min-width: 4.5em;
-  }
-
-  @media (pointer: coarse) {
-    nav > * {
-      min-width: var(--touch-target);
-    }
   }
 
   .body {
@@ -443,22 +391,6 @@
   }
 
   @media (max-width: 640px) {
-    header {
-      flex-wrap: wrap;
-    }
-
-    h2 {
-      flex: 1 1 100%;
-    }
-
-    nav {
-      flex: 1;
-    }
-
-    nav > * {
-      flex: 1;
-    }
-
     .body {
       grid-template-columns: minmax(0, 1fr);
     }
