@@ -48,6 +48,7 @@ describe("Toaster", () => {
     toasts.success("Note saved");
     await expect.element(page.getByText("×3")).toBeVisible();
     expect(page.getByText("Note saved").elements()).toHaveLength(1);
+    expect(page.getByText("3 times").element().classList.contains("visually-hidden")).toBe(true);
     await page.getByRole("button", { name: "Dismiss" }).click();
     await expect.element(page.getByText("Note saved")).not.toBeInTheDocument();
   });

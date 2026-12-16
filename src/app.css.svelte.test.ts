@@ -170,3 +170,15 @@ describe("form field background", () => {
     expect(colors).toEqual(Array(3).fill("rgb(31, 33, 36)"));
   });
 });
+
+describe("visually-hidden utility", () => {
+  it("collapses text visually while keeping it in the document", () => {
+    const span = mount('<span class="visually-hidden">label</span>').querySelector("span")!;
+    const style = getComputedStyle(span);
+    expect(style.position).toBe("absolute");
+    expect(style.width).toBe("1px");
+    expect(style.height).toBe("1px");
+    expect(style.display).not.toBe("none");
+    expect(span.textContent).toBe("label");
+  });
+});
