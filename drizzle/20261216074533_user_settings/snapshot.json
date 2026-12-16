@@ -2,12 +2,18 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "929c1ca1-8ffa-42d7-af4d-e2e8f8eddaea",
-  "prevIds": ["bb77162f-3a6a-4c96-8c05-6cc90da645f7"],
+  "id": "4305a89a-ad40-4b91-a674-a60eaccc5f8f",
+  "prevIds": [
+    "74bb2a69-3a95-4358-aa3c-40d4d134d130"
+  ],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": ["table", "public", "user_settings"],
+      "statementTarget": [
+        "table",
+        "public",
+        "user_settings"
+      ],
       "writes": [
         "s|tbl|public.user_settings",
         "n|tbl|public.user_settings",
@@ -16,11 +22,17 @@
         "n|type|public.user_settings",
         "n|rel|public.user_settings_pkey"
       ],
-      "reads": ["n|sch|public"]
+      "reads": [
+        "n|sch|public"
+      ]
     },
     {
       "statementType": "create_fk",
-      "statementTarget": ["table", "public", "user_settings"],
+      "statementTarget": [
+        "table",
+        "public",
+        "user_settings"
+      ],
       "writes": [
         "s|fk|public.user_settings.user_settings_userId_user_id_fkey",
         "n|fk|public.user_settings.user_settings_userId_user_id_fkey",
@@ -87,10 +99,14 @@
         "table": "user_settings",
         "name": "user_settings_userId_user_id_fkey",
         "nameExplicit": false,
-        "columns": ["userId"],
+        "columns": [
+          "userId"
+        ],
         "schemaTo": "public",
         "tableTo": "user",
-        "columnsTo": ["id"],
+        "columnsTo": [
+          "id"
+        ],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -102,7 +118,9 @@
         "schema": "public",
         "table": "user_settings",
         "name": "user_settings_pkey",
-        "columns": ["userId"],
+        "columns": [
+          "userId"
+        ],
         "nameExplicit": false,
         "entityType": "pks"
       }
