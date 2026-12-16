@@ -1,0 +1,67 @@
+import { afterEach, describe, expect, it } from "vite-plus/test";
+import "./app.css";
+
+function mount(html: string) {
+  const host = document.createElement("div");
+  host.innerHTML = html;
+  document.body.append(host);
+  return host;
+}
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+describe("shared button states", () => {
+  it("dims and blocks a disabled button", () => {
+    const button = mount("<button disabled>Save</button>").querySelector("button")!;
+    const style = getComputedStyle(button);
+    expect(style.opacity).toBe("0.5");
+    expect(style.cursor).toBe("not-allowed");
+  });
+
+  it("shows a busy button as in progress and ignores pointers", () => {
+    const button = mount('<button aria-busy="true">Save</button>').querySelector("button")!;
+    const style = getComputedStyle(button);
+    expect(style.pointerEvents).toBe("none");
+    expect(style.cursor).toBe("progress");
+    expect(style.animationName).toBe("button-busy");
+  });
+
+  it("gives the secondary variant the bar gradient and normal weight", () => {
+    const [primary, secondary] = mount(
+      '<button>A</button><button class="secondary">B</button>',
+    ).querySelectorAll("button");
+    expect(getComputedStyle(secondary).backgroundImage).not.toBe(
+      getComputedStyle(primary).backgroundImage,
+    );
+    expect(getComputedStyle(primary).fontWeight).toBe("700");
+    expect(getComputedStyle(secondary).fontWeight).toBe("400");
+  });
+
+  it("draws the shared focus ring on keyboard focus", () => {
+    const button = mount("<button>Save</button>").querySelector("button")!;
+    button.focus({ focusVisible: true } as FocusOptions);
+    const style = getComputedStyle(button);
+    expect(style.outlineWidth).toBe("2px");
+    expect(style.outlineStyle).toBe("solid");
+  });
+
+  it("styles links with the button class like buttons", () => {
+    const link = mount('<a class="button secondary" href="/">Older</a>').querySelector("a")!;
+    expect(getComputedStyle(link).textDecorationLine).toBe("none");
+    expect(getComputedStyle(link).borderTopWidth).toBe("1px");
+  });
+});
+
+describe("shared input states", () => {
+  it("inherits the page font and dims when disabled", () => {
+    const host = mount('<p><input placeholder="x" /><input disabled /></p>');
+    const [input, disabled] = host.querySelectorAll("input");
+    expect(getComputedStyle(input).fontSize).toBe(
+      getComputedStyle(host.firstElementChild!).fontSize,
+    );
+    expect(getComputedStyle(input).fontFamily).toBe(getComputedStyle(document.body).fontFamily);
+    expect(getComputedStyle(disabled).opacity).toBe("0.5");
+  });
+});

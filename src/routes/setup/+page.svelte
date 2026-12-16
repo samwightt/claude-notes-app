@@ -87,11 +87,6 @@
     width: 100%;
     box-sizing: border-box;
     margin: var(--space-1) 0 var(--space-2);
-    padding: var(--space-1);
-  }
-
-  button {
-    padding: var(--space-1) var(--space-3);
   }
 
   .error {
