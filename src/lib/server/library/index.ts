@@ -15,6 +15,7 @@ import {
 import * as v from "valibot";
 import type { Database } from "../db/types";
 import { DEFAULT_THEME, type Theme } from "../../theme";
+import { DEFAULT_BOARD_VIEW, type BoardView } from "../../grid/board-view";
 import { items, tags, userSettings } from "../db/schema";
 import type { DateFilter } from "../../grid/date-filter";
 
@@ -247,6 +248,19 @@ export function library(db: Database, userId: string) {
           .insert(userSettings)
           .values({ userId, theme })
           .onConflictDoUpdate({ target: userSettings.userId, set: { theme } });
+      },
+      async getBoardView(): Promise<BoardView> {
+        const [row] = await db
+          .select({ boardView: userSettings.boardView })
+          .from(userSettings)
+          .where(eq(userSettings.userId, userId));
+        return row?.boardView ?? DEFAULT_BOARD_VIEW;
+      },
+      async setBoardView(boardView: BoardView) {
+        await db
+          .insert(userSettings)
+          .values({ userId, boardView })
+          .onConflictDoUpdate({ target: userSettings.userId, set: { boardView } });
       },
     },
     tags: {

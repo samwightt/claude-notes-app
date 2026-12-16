@@ -6,15 +6,33 @@
   import { columnCount, landingIndex, step, type Direction, type Landing } from "./navigation.js";
   import { setTrashed } from "#lib/trash/client.js";
   import { pageHref } from "./pagination.js";
+  import type { BoardView } from "./board-view.js";
   import Thumbnail from "./Thumbnail.svelte";
   import LinkTile from "#lib/links/LinkTile.svelte";
   import type { LinkTileItem } from "#lib/links/tile.js";
 
   type GridItem =
-    | { id: string; kind: "image"; name: string | null }
-    | { id: string; kind: "note"; name: string; excerpt: string }
-    | ({ kind: "link" } & LinkTileItem);
-  let { items, page, pages }: { items: GridItem[]; page: number; pages: number } = $props();
+    | { id: string; kind: "image"; name: string | null; createdAt?: string }
+    | { id: string; kind: "note"; name: string; excerpt: string; createdAt?: string }
+    | ({ kind: "link"; createdAt?: string } & LinkTileItem);
+  let {
+    items,
+    page,
+    pages,
+    view = "grid",
+  }: { items: GridItem[]; page: number; pages: number; view?: BoardView } = $props();
+
+  const kindLabels = { image: "Image", note: "Note", link: "Link" } as const;
+  const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
+  function title(item: GridItem) {
+    if (item.kind === "link") return item.title ?? item.host;
+    return item.name ?? "Untitled image";
+  }
+
+  function created(item: GridItem) {
+    return item.createdAt ? dateFormat.format(new Date(item.createdAt)) : "";
+  }
 
   function linkLabel(item: LinkTileItem) {
     const name = item.title ?? item.host;
@@ -181,7 +199,14 @@
   ]);
 </script>
 
-<ul bind:this={list}>
+{#if view === "table"}
+  <div class="head" aria-hidden="true">
+    <span class="thumb"></span><span class="name">Title</span><span class="kind">Kind</span><span
+      class="date">Added</span
+    >
+  </div>
+{/if}
+<ul bind:this={list} class:table={view === "table"} aria-label="Library">
   {#each items as item, index (item.id)}
     <li>
       {#if item.kind === "link"}
@@ -193,7 +218,11 @@
           aria-label={linkLabel(item)}
           onfocus={() => (selected = index)}
         >
-          <LinkTile {item} />
+          {#if view === "table"}
+            {@render row(item)}
+          {:else}
+            <LinkTile {item} />
+          {/if}
         </a>
         <a
           class="open-original"
@@ -211,7 +240,9 @@
           aria-label={item.kind === "note" ? undefined : (item.name ?? "Image")}
           onfocus={() => (selected = index)}
         >
-          {#if item.kind === "note"}
+          {#if view === "table"}
+            {@render row(item)}
+          {:else if item.kind === "note"}
             <span class="excerpt">{item.excerpt}</span>
           {:else}
             <Thumbnail id={item.id} retry={items} />
@@ -221,6 +252,19 @@
     </li>
   {/each}
 </ul>
+
+{#snippet row(item: GridItem)}
+  <span class="thumb">
+    {#if item.kind === "image"}
+      <Thumbnail id={item.id} retry={items} />
+    {:else}
+      <span class="glyph" aria-hidden="true">{item.kind === "note" ? "¶" : "↗"}</span>
+    {/if}
+  </span>
+  <span class="name">{title(item)}</span>
+  <span class="kind">{kindLabels[item.kind]}</span>
+  <span class="date">{created(item)}</span>
+{/snippet}
 
 <style>
   ul {
@@ -234,6 +278,103 @@
 
   li {
     position: relative;
+  }
+
+  ul.table {
+    display: flex;
+    grid-template-columns: none;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+  }
+
+  .head,
+  ul.table a:not(.open-original) {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) 56px 96px;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .head {
+    border-bottom: 1px solid var(--color-border);
+    background: var(--gradient-bar);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+  }
+
+  ul.table a:not(.open-original) {
+    aspect-ratio: auto;
+    min-height: 48px;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  ul.table a.note::after {
+    display: none;
+  }
+
+  ul.table .thumb {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+  }
+
+  .glyph {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-large);
+  }
+
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .kind,
+  .date {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    white-space: nowrap;
+  }
+
+  ul.table a:not(.open-original):hover,
+  ul.table a:not(.open-original):focus-visible {
+    background: var(--color-surface-raised);
+  }
+
+  ul.table .open-original {
+    top: 50%;
+    right: calc(96px + var(--space-4));
+    transform: translateY(-50%);
+  }
+
+  @media (max-width: 480px) {
+    .head .kind,
+    .head .date,
+    ul.table .kind,
+    ul.table .date {
+      display: none;
+    }
+
+    .head,
+    ul.table a:not(.open-original) {
+      grid-template-columns: 48px minmax(0, 1fr);
+    }
+
+    ul.table .open-original {
+      right: var(--space-2);
+    }
   }
 
   a:not(.open-original) {

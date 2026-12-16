@@ -12,7 +12,8 @@ import { PAGE_SIZE, pageCount, pageHref, parsePage } from "../lib/grid/paginatio
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-  const { items } = library(db, requireUser(locals.user).id);
+  const user = requireUser(locals.user);
+  const { items } = library(db, user.id);
   const requested = parsePage(url.searchParams.get("page"));
   const filter = parseDateFilter(url.searchParams);
   const { images, notes, links, total } = await items.countBoard(filter);
@@ -24,6 +25,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     filter,
   });
   return {
+    boardView: await library(db, user.id).settings.getBoardView(),
     page: requested,
     pages,
     total,
@@ -32,6 +34,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       if (row.kind === "note") {
         return {
           id: row.id,
+          createdAt: row.createdAt.toISOString(),
           kind: "note" as const,
           name: row.title ?? noteName(row.body),
           excerpt: noteExcerpt(row.body),
@@ -41,6 +44,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
         const url = row.url ?? "";
         return {
           id: row.id,
+          createdAt: row.createdAt.toISOString(),
           kind: "link" as const,
           url,
           host: linkHost(url),
@@ -51,7 +55,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
           hasFavicon: !!row.faviconKey,
         };
       }
-      return { id: row.id, kind: "image" as const, name: row.title ?? row.originalName };
+      return {
+        id: row.id,
+        createdAt: row.createdAt.toISOString(),
+        kind: "image" as const,
+        name: row.title ?? row.originalName,
+      };
     }),
     addLinkForm: await superValidate(valibot(addLinkSchema)),
   };

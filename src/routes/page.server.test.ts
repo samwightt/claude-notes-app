@@ -9,6 +9,7 @@ vi.mock("../lib/server/db", async () => {
 
 const { db } = await import("../lib/server/db");
 const { load } = await import("./+page.server");
+const { library } = await import("../lib/server/library");
 
 const run = (userId: string, search = "") =>
   load({
@@ -19,7 +20,14 @@ const run = (userId: string, search = "") =>
     pages: number;
     total: number;
     counts: { images: number; notes: number };
-    items: Array<{ id: string; kind: string; name: string | null; excerpt?: string }>;
+    boardView: string;
+    items: Array<{
+      id: string;
+      kind: string;
+      name: string | null;
+      excerpt?: string;
+      createdAt: string;
+    }>;
   }>;
 
 describe("/ load", () => {
@@ -55,6 +63,17 @@ describe("/ load", () => {
     expect(data).toMatchObject({ page: 1, pages: 2, total: 62, counts: { images: 61, notes: 1 } });
     expect(data.items).toHaveLength(60);
     expect(data.items[0].name).toBe("a60.png");
+  });
+
+  it("includes each item's creation date for the table view", async () => {
+    const data = await run("alice", "?page=2");
+    expect(data.items[1].createdAt).toBe("2025-01-01T00:00:00.000Z");
+  });
+
+  it("returns the stored board view for the signed-in user only", async () => {
+    await library(db as never, "bob").settings.setBoardView("table");
+    expect((await run("bob")).boardView).toBe("table");
+    expect((await run("alice")).boardView).toBe("grid");
   });
 
   it("shows the remainder on page 2", async () => {

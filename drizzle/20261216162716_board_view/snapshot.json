@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "030e02e8-34dc-4af8-9910-08952f9afc3f",
+  "prevIds": [
+    "c705b889-9752-468a-b0a1-dedcf8bb3839",
+    "62616218-c886-45dd-94bb-894474f93a70"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user_settings",
+        "boardView"
+      ],
+      "writes": [
+        "s|col|public.user_settings.boardView",
+        "n|col|public.user_settings.boardView",
+        "e|col|public.user_settings.boardView"
+      ],
+      "reads": [
+        "n|tbl|public.user_settings",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_settings",
+        "name": "boardView",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'grid'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

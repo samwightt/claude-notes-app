@@ -1,6 +1,7 @@
 import { page } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
+import { registry } from "#lib/actions/registry.js";
 import Page from "./+page.svelte";
 
 vi.mock("$app/navigation", () => ({
@@ -90,5 +91,69 @@ describe("library page", () => {
     await expect.element(page.getByText("Nothing saved yet.")).not.toBeInTheDocument();
     expect(page.getByRole("button", { name: "Add link" }).elements()).toHaveLength(1);
     expect(page.getByRole("button", { name: "Upload images" }).elements()).toHaveLength(1);
+  });
+
+  const board = (boardView: "grid" | "table") => ({
+    boardView,
+    items: [
+      { id: "i", kind: "image", name: "a.png", createdAt: "2026-01-02T12:00:00Z" },
+      { id: "n", kind: "note", name: "Memo", excerpt: "Memo", createdAt: "2026-01-01T12:00:00Z" },
+    ],
+    counts: { images: 1, notes: 1, links: 0 },
+    total: 2,
+    page: 1,
+    pages: 1,
+  });
+
+  it("shows the stored view and switches it, saving the choice", async () => {
+    const save = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    const screen = await render(Page, { data: board("grid") } as never);
+    await expect
+      .element(page.getByRole("button", { name: "Grid" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Table" }).click();
+    await expect
+      .element(page.getByRole("button", { name: "Table" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect.element(page.getByText("Kind")).toBeInTheDocument();
+    expect(save).toHaveBeenCalledWith(
+      "/api/settings/board-view",
+      expect.objectContaining({ body: '{"view":"table"}' }),
+    );
+    screen.unmount();
+    save.mockRestore();
+  });
+
+  it("starts in table view when that is the stored view", async () => {
+    render(Page, { data: board("table") } as never);
+    await expect
+      .element(page.getByRole("button", { name: "Table" }))
+      .toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("toggles the view with v and goes back when saving fails", async () => {
+    const save = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(null, { status: 500 }));
+    const screen = await render(Page, { data: board("grid") } as never);
+    expect(registry.list().find((a) => a.id === "board.view.toggle")?.label).toBe(
+      "Switch between grid and table view",
+    );
+    registry.dispatch("v");
+    await vi.waitFor(() => expect(save).toHaveBeenCalled());
+    await expect
+      .element(page.getByRole("button", { name: "Grid" }))
+      .toHaveAttribute("aria-pressed", "true");
+    screen.unmount();
+    save.mockRestore();
+  });
+
+  it("has no switch or shortcut when the library is empty", async () => {
+    const screen = await render(Page, { data: { ...empty, boardView: "grid" } } as never);
+    await expect.element(page.getByRole("group", { name: "Board view" })).not.toBeInTheDocument();
+    expect(registry.dispatch("v")).toBe(false);
+    screen.unmount();
   });
 });
