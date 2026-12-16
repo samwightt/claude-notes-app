@@ -24,6 +24,15 @@ describe("filmstrip", () => {
       .not.toHaveAttribute("aria-current");
   });
 
+  it("builds each link with the given href function", async () => {
+    render(Filmstrip, {
+      ids,
+      currentId: "a",
+      hrefFor: (id, index) => `/items/g?n=${index + 1}&i=${id}`,
+    });
+    await expect.element(page.getByRole("link").nth(2)).toHaveAttribute("href", "/items/g?n=3&i=c");
+  });
+
   it("is hidden when there are no neighbours", async () => {
     render(Filmstrip, { ids: ["a"], currentId: "a" });
     await expect.element(page.getByRole("navigation")).not.toBeInTheDocument();

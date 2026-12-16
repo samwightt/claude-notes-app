@@ -24,6 +24,8 @@ export const actionCatalog: CatalogAction[] = [
     layer: "form",
   },
   { id: "filmstrip.next", label: "Next in filmstrip", keys: arrowAndVim.right, layer: "form" },
+  { id: "group.previous", label: "Previous image in group", keys: arrowAndVim.left },
+  { id: "group.next", label: "Next image in group", keys: arrowAndVim.right },
   { id: "shortcuts.toggle", label: "Show keyboard shortcuts", keys: ["?"] },
   { id: "shortcuts.close", label: "Close keyboard shortcuts", keys: ["Escape"], layer: "dialog" },
   { id: "note.new", label: "New note", keys: ["n"] },
