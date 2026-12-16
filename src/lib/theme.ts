@@ -54,3 +54,8 @@ export function renderThemedHtml(html: string, theme: Theme) {
     .replace("%magpie.theme%", themeAttribute(theme))
     .replace("%magpie.themecolor%", themeColorMeta(theme));
 }
+
+export function syncTheme(doc: Document, theme: Theme) {
+  const current = parseTheme(doc.documentElement.getAttribute("data-theme"));
+  if (current !== theme) applyTheme(doc, theme);
+}

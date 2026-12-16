@@ -33,4 +33,11 @@ test("theme setting applies server-side before paint and persists", async ({ pag
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.getByRole("radio", { name: "Light" })).toBeChecked();
+
+  await context.clearCookies();
+  await page.goto("/login");
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
+  await page.getByRole("button", { name: "Sign in with passkey" }).click();
+  await expect(page.getByText("Nothing saved yet.")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
