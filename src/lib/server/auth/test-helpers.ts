@@ -49,7 +49,11 @@ export async function setupAuth({ passwordAuth = false } = {}) {
   }
 
   async function addPassword(userId: string, username: string, password: string) {
-    await adapter.update({ model: "user", where: [{ field: "id", value: userId }], update: { username } });
+    await adapter.update({
+      model: "user",
+      where: [{ field: "id", value: userId }],
+      update: { username },
+    });
     await context.internalAdapter.linkAccount({
       userId,
       providerId: "credential",

@@ -117,9 +117,13 @@ describe("password sign-up", () => {
     expect(res.headers.get("set-cookie")).toContain("session_token");
     const user = await adapter.findOne<{ id: string; username: string; name: string }>({
       model: "user",
+      where: [{ field: "name", value: "Alice" }],
     });
     expect(user).toMatchObject({ username: "alice", name: "Alice" });
-    const claim = await adapter.findOne<{ firstUserId: string }>({ model: "appSetup" });
+    const claim = await adapter.findOne<{ firstUserId: string }>({
+      model: "appSetup",
+      where: [{ field: "id", value: 1 }],
+    });
     expect(claim?.firstUserId).toBe(user?.id);
     expect(
       await adapter.count({

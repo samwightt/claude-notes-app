@@ -67,7 +67,14 @@ type Options = {
   plugins?: BetterAuthPlugin[];
 };
 
-export function createAuth({ db, baseURL, secret, rpID = "localhost", passwordAuth = false, plugins = [] }: Options) {
+export function createAuth({
+  db,
+  baseURL,
+  secret,
+  rpID = "localhost",
+  passwordAuth = false,
+  plugins = [],
+}: Options) {
   return betterAuth({
     baseURL,
     secret,

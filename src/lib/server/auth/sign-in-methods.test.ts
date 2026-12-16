@@ -100,7 +100,7 @@ describe("passkey management endpoints", () => {
     await expect(
       auth.api.unlinkAccount({
         headers: await headersFor("u1"),
-        body: { providerId: "credential" },
+        body: { providerId: "credential" } as never,
       }),
     ).rejects.toMatchObject({ statusCode: 403 });
   });

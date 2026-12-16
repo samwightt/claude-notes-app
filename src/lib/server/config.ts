@@ -74,9 +74,7 @@ const webEntries = {
   PASSKEY_RP_ID: required("PASSKEY_RP_ID"),
   UPLOAD_MAX_BYTES: v.optional(positiveInt("UPLOAD_MAX_BYTES"), String(DEFAULT_UPLOAD_MAX_BYTES)),
   BODY_SIZE_LIMIT: bodySizeLimit,
-  PASSWORD_AUTH: v.optional(
-    v.picklist(["on", "off"], "PASSWORD_AUTH must be on or off"),
-  ),
+  PASSWORD_AUTH: v.optional(v.picklist(["on", "off"], "PASSWORD_AUTH must be on or off")),
   NODE_ENV: v.optional(v.string()),
 };
 
