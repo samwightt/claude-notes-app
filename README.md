@@ -28,6 +28,14 @@ Needs `BETTER_AUTH_SECRET`, `ORIGIN` and `PASSKEY_RP_ID` (see `.env.example`); f
 
 To bump a pinned image, edit the tag in `compose.yaml` (`postgres` to a new minor, `rustfs/rustfs` to a new release), run `mise run up` and `pnpm test`, and read the changelog first. A Postgres major upgrade needs a dump and restore, not just a tag change. The RustFS healthcheck tries `curl` then `wget` inside the image, so recheck it when bumping.
 
+## Tool versions
+
+`.mise.toml` is the source of truth for Node and pnpm; CI installs them with `jdx/mise-action`. `package.json` carries a matching `packageManager` and `engines.node`, and the Playwright container tag in `ci.yml` must equal the pinned `@playwright/test` version. `src/lib/tool-versions.test.ts` fails when any of these drift. To bump pnpm, change `.mise.toml` and `packageManager` together; to bump Playwright, change `@playwright/test` and the image tag together.
+
+## Auth schema
+
+`src/lib/server/db/auth-schema.ts` comes from Better Auth. After upgrading `better-auth` or changing plugins, run `DATABASE_URL=postgres://x@localhost/x BETTER_AUTH_SECRET=<32+ chars> ORIGIN=http://localhost:5173 PASSKEY_RP_ID=localhost pnpm auth:schema`, which runs the `auth` CLI at the installed `better-auth` version. Drop the generated `relations(...)` blocks (they are for Drizzle's v1 API) and run `pnpm fmt`; the tables should otherwise be unchanged.
+
 ## Storage
 
 `src/lib/server/storage` exposes `getStorage()` with `put`, `get` (web stream, `null` when missing) and `delete`. It talks to RustFS via the S3 API using `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` and `S3_BUCKET`, and creates the bucket on first use. It throws if a variable is unset; `mise` loads `.env` into the environment. Unit tests use `createMemoryStorage()` and need no Docker. To check against a real RustFS, run `mise run up` and then `S3_INTEGRATION=1 pnpm test`.
