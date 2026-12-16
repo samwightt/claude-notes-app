@@ -4,6 +4,7 @@ import { items } from "../db/schema";
 import { needsDisplayCopy } from "../images/decode";
 import type { ObjectStorage } from "../storage";
 import {
+  clearedFailure,
   countRepair,
   failureColumns,
   MAX_REPAIRS,
@@ -54,11 +55,11 @@ async function retryOldFailures({ kind, conditions }: SweepSpec, { db, now }: Sw
     isNotNull(items.storageKey),
     ...conditions,
   );
-  const values =
-    kind === "thumbnail"
-      ? { thumbnailError: null, thumbnailErrorAt: null, thumbnailRepairs: 0 }
-      : { ocrError: null, ocrErrorAt: null, ocrRepairs: 0 };
-  const cleared = await db.update(items).set(values).where(where).returning({ id: items.id });
+  const cleared = await db
+    .update(items)
+    .set(clearedFailure(kind))
+    .where(where)
+    .returning({ id: items.id });
   return cleared.length;
 }
 
@@ -88,7 +89,13 @@ async function runSweep(spec: SweepSpec, run: SweepRun) {
       .limit(BATCH_SIZE);
     for (const item of batch) {
       result.checked++;
-      if (needsRepair && !(await needsRepair(item))) continue;
+      try {
+        if (needsRepair && !(await needsRepair(item))) continue;
+      } catch (cause) {
+        result.failed++;
+        console.error(`Sweep could not check ${label} for ${item.id}`, cause);
+        continue;
+      }
       const attempts = kind === "thumbnail" ? item.thumbnailRepairs : item.ocrRepairs;
       if (attempts >= MAX_REPAIRS) {
         await recordFailure(db, kind, item, `gave up after ${MAX_REPAIRS} repair attempts`, now);
@@ -96,13 +103,17 @@ async function runSweep(spec: SweepSpec, run: SweepRun) {
         console.error(`Sweep gave up on ${label} for ${item.id} after ${MAX_REPAIRS} repairs`);
         continue;
       }
+      await countRepair(db, kind, item);
       try {
         if (await enqueue(item.id, item.userId)) {
           result.enqueued++;
-          await countRepair(db, kind, item);
-        } else result.skipped++;
+          continue;
+        }
+        result.skipped++;
+        await countRepair(db, kind, item, -1);
       } catch (cause) {
         result.failed++;
+        await countRepair(db, kind, item, -1);
         console.error(`Sweep could not enqueue ${label} for ${item.id}`, cause);
       }
     }

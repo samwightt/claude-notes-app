@@ -334,6 +334,28 @@ describe("repair cap and retry", () => {
         expect(enqueue).not.toHaveBeenCalled();
       });
 
+      it("retries old failures for every owner and treats a missing timestamp as old", async () => {
+        const { db, add, sweep, read } = await setupKind(kind);
+        await createTestUser(db, "u2");
+        const mine = await add({ [kind.error]: "legacy" });
+        const theirs = await add({
+          userId: "u2",
+          [kind.error]: "oom",
+          [kind.errorAt]: new Date(now.getTime() - RETRY_FAILED_AFTER_MS - 1000),
+        });
+        expect((await sweep()).retried).toBe(2);
+        expect((await read(mine.id))[kind.error]).toBeNull();
+        expect((await read(theirs.id))[kind.error]).toBeNull();
+      });
+
+      it("keeps going when checking or enqueueing throws, without burning a repair", async () => {
+        const { add, sweep, enqueue, read } = await setupKind(kind);
+        const item = await add();
+        enqueue.mockRejectedValueOnce(new Error("down"));
+        expect((await sweep()).failed).toBe(1);
+        expect((await read(item.id))[kind.repairs]).toBe(0);
+      });
+
       it("gives up only on the item that used its repairs, whoever owns it", async () => {
         const { db, add, sweep, read } = await setupKind(kind);
         await createTestUser(db, "u2");
@@ -345,6 +367,14 @@ describe("repair cap and retry", () => {
       });
     });
   }
+
+  it("counts a storage check that throws as failed and carries on", async () => {
+    const { db, storage, add, enqueue } = await setup();
+    await add();
+    vi.spyOn(storage, "exists").mockRejectedValue(new Error("storage down"));
+    const result = await sweepMissingThumbnails({ db, storage, enqueue, now });
+    expect(result).toMatchObject({ failed: 1, enqueued: 0 });
+  });
 
   it("does not give up on an item whose thumbnail already exists", async () => {
     const { db, storage, add, enqueue } = await setup();

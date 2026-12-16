@@ -40,19 +40,19 @@ export async function recordFailure(
   await db.update(items).set(values).where(ownerOf(item));
 }
 
-export async function clearFailure(db: Database, kind: FailureKind, item: ItemRef) {
-  const values =
-    kind === "thumbnail"
-      ? { thumbnailError: null, thumbnailErrorAt: null, thumbnailRepairs: 0 }
-      : { ocrError: null, ocrErrorAt: null, ocrRepairs: 0 };
-  await db.update(items).set(values).where(ownerOf(item));
+export function clearedFailure(kind: FailureKind) {
+  return kind === "thumbnail"
+    ? { thumbnailError: null, thumbnailErrorAt: null, thumbnailRepairs: 0 }
+    : { ocrError: null, ocrErrorAt: null, ocrRepairs: 0 };
 }
 
-export async function countRepair(db: Database, kind: FailureKind, item: ItemRef) {
+export async function clearFailure(db: Database, kind: FailureKind, item: ItemRef) {
+  await db.update(items).set(clearedFailure(kind)).where(ownerOf(item));
+}
+
+export async function countRepair(db: Database, kind: FailureKind, item: ItemRef, by = 1) {
   const { repairs } = failureColumns[kind];
-  const values =
-    kind === "thumbnail"
-      ? { thumbnailRepairs: sql`${repairs} + 1` }
-      : { ocrRepairs: sql`${repairs} + 1` };
+  const count = sql`${repairs} + ${by}`;
+  const values = kind === "thumbnail" ? { thumbnailRepairs: count } : { ocrRepairs: count };
   await db.update(items).set(values).where(ownerOf(item));
 }
