@@ -23,7 +23,7 @@ const { actions, load } = await import("./+page.server");
 
 const loadFor = (userId: string) =>
   load({
-    locals: { user: { id: userId }, theme: "device" },
+    locals: { user: { id: userId }, getTheme: async () => "device" },
     request: new Request("http://x/settings"),
   } as never) as Promise<{
     password: { enabled: boolean; username: string | null; hasPassword: boolean };
