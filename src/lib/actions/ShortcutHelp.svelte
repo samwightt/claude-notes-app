@@ -1,15 +1,17 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { registry, type Action } from "./registry.js";
 
   let open = $state(false);
-  let actions = $state<Action[]>([]);
+  let actions = $state.raw<Action[]>([]);
+  let dialog = $state<HTMLElement>();
 
   const toggle: Action = {
     id: "shortcuts.toggle",
     label: "Show keyboard shortcuts",
     keys: ["?"],
-    run: () => (open = !open),
+    run: toggleOpen,
+    modal: () => open,
   };
   const close: Action = {
     id: "shortcuts.close",
@@ -17,10 +19,27 @@
     keys: ["Escape"],
     run: () => (open = false),
     enabled: () => open,
+    modal: () => open,
   };
 
+  function toggleOpen() {
+    open = !open;
+    if (open) refresh();
+  }
+
+  let previous: HTMLElement | null = null;
+  $effect(() => {
+    if (open) {
+      previous = document.activeElement as HTMLElement | null;
+      dialog?.focus();
+    } else {
+      previous?.focus();
+      previous = null;
+    }
+  });
+
   function refresh() {
-    actions = registry.list();
+    actions = untrack(() => registry.list());
   }
 
   onMount(() => {
@@ -50,6 +69,8 @@
       role="dialog"
       aria-modal="true"
       aria-label="Keyboard shortcuts"
+      tabindex="-1"
+      bind:this={dialog}
     >
       <h2>Keyboard shortcuts</h2>
       <ul>

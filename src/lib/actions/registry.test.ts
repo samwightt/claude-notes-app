@@ -10,6 +10,9 @@ function keyEvent(key: string, init: Partial<KeyboardEvent> & { target?: unknown
   return {
     key,
     ctrlKey: false,
+    shiftKey: false,
+    isComposing: false,
+    repeat: false,
     metaKey: false,
     altKey: false,
     defaultPrevented: false,
@@ -75,6 +78,52 @@ describe("registry", () => {
     registry.register({ id: "a", label: "A", keys: ["a"], run: () => {} });
     off();
     expect(registry.list()).toHaveLength(1);
+  });
+});
+
+describe("guards", () => {
+  it("rejects an arrow binding without its vim key", () => {
+    const registry = createRegistry();
+    expect(() =>
+      registry.register({ id: "a", label: "A", keys: ["ArrowDown"], run: () => {} }),
+    ).toThrow("Action a binds ArrowDown without j");
+  });
+
+  it("only runs modal actions while one is active", () => {
+    const registry = createRegistry();
+    const page = vi.fn<() => void>();
+    const dialog = vi.fn<() => void>();
+    registry.register(
+      { id: "page", label: "Page", keys: ["j"], run: page },
+      { id: "dialog", label: "Dialog", keys: ["Escape"], run: dialog, modal: () => true },
+    );
+    expect(registry.dispatch("j")).toBe(false);
+    expect(registry.dispatch("Escape")).toBe(true);
+    expect(page).not.toHaveBeenCalled();
+    expect(registry.list()).toHaveLength(2);
+  });
+
+  it("ignores repeats unless the action opts in", () => {
+    const registry = createRegistry();
+    const once = vi.fn<() => void>();
+    const again = vi.fn<() => void>();
+    registry.register(
+      { id: "once", label: "Once", keys: ["?"], run: once },
+      { id: "again", label: "Again", keys: ["j"], run: again, repeat: true },
+    );
+    registry.dispatch("?", true);
+    registry.dispatch("j", true);
+    expect(once).not.toHaveBeenCalled();
+    expect(again).toHaveBeenCalledOnce();
+  });
+
+  it("leaves shift+arrow and composing keys alone", () => {
+    const registry = createRegistry();
+    const run = vi.fn<() => void>();
+    registry.register({ id: "a", label: "A", keys: ["ArrowLeft", "h"], run });
+    expect(handleKeydown(registry, keyEvent("ArrowLeft", { shiftKey: true }))).toBe(false);
+    expect(handleKeydown(registry, keyEvent("h", { isComposing: true }))).toBe(false);
+    expect(run).not.toHaveBeenCalled();
   });
 });
 
