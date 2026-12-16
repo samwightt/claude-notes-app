@@ -53,6 +53,7 @@
         class="favicon"
         src={`/items/${item.id}/favicon`}
         alt=""
+        loading="lazy"
         onerror={() => (faviconFailed = true)}
       />
     {/if}
