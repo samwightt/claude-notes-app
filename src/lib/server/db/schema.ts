@@ -34,6 +34,8 @@ export const items = pgTable(
     kind: itemKind().notNull(),
     title: text(),
     body: text(),
+    ocrText: text(),
+    ocrAt: timestamp({ withTimezone: true }),
     storageKey: text(),
     capturedAt: timestamp({ withTimezone: true }),
     latitude: doublePrecision(),

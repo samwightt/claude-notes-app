@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+const enqueueOcr = vi.fn<(id: string, userId: string) => Promise<void>>();
 const enqueueThumbnail = vi.fn<(id: string, userId: string) => Promise<void>>();
 const enqueueHash = vi.fn<(id: string, userId: string) => Promise<void>>();
 const saveImageUpload =
@@ -9,7 +10,7 @@ import { stubConfigEnv } from "../../../lib/server/test-env";
 
 vi.mock("../../../lib/server/db", () => ({ db: {} }));
 vi.mock("../../../lib/server/storage", () => ({ getStorage: () => ({}) }));
-vi.mock("../../../lib/server/jobs/queue", () => ({ enqueueThumbnail, enqueueHash }));
+vi.mock("../../../lib/server/jobs/queue", () => ({ enqueueThumbnail, enqueueHash, enqueueOcr }));
 vi.mock("../../../lib/server/uploads", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../lib/server/uploads")>()),
   saveImageUpload,
@@ -38,6 +39,7 @@ describe("POST /api/upload thumbnail job", () => {
     stubConfigEnv();
     enqueueThumbnail.mockReset().mockResolvedValue();
     enqueueHash.mockReset().mockResolvedValue();
+    enqueueOcr.mockReset().mockResolvedValue();
     saveImageUpload.mockReset().mockResolvedValue({ id: "item-1", exactDuplicates: ["old"] });
   });
 
@@ -63,6 +65,18 @@ describe("POST /api/upload thumbnail job", () => {
 
   it("still succeeds when hashing cannot be queued", async () => {
     enqueueHash.mockRejectedValue(new Error("down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await upload();
+    expect(response.status).toBe(201);
+  });
+
+  it("enqueues OCR for the new item", async () => {
+    await upload();
+    expect(enqueueOcr).toHaveBeenCalledWith("item-1", "u");
+  });
+
+  it("still succeeds when the OCR job cannot be queued", async () => {
+    enqueueOcr.mockRejectedValue(new Error("down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     const response = await upload();
     expect(response.status).toBe(201);

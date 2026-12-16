@@ -3,10 +3,13 @@ import * as v from "valibot";
 import { db } from "../db";
 import { getStorage } from "../storage";
 import { generateThumbnail, UnprocessableImageError } from "./thumbnail";
+import { getOcr } from "../ocr";
+import { recognizeItemText } from "./ocr";
 import { hashImage } from "./hash-image";
 import { purgeInvites } from "../auth/purge-invites";
 import {
   HASH_TASK,
+  OCR_TASK,
   PURGE_INVITES_TASK,
   repairThumbnail,
   SWEEP_TASK,
@@ -37,6 +40,12 @@ export const taskList: TaskList = {
   },
   [SWEEP_TASK]: async () => {
     await sweepMissingThumbnails({ db, storage: getStorage(), enqueue: repairThumbnail });
+  },
+  [OCR_TASK]: async (payload) => {
+    const parsed = v.safeParse(thumbnailPayload, payload);
+    if (!parsed.success) return;
+    const { itemId, userId } = parsed.output;
+    await recognizeItemText(itemId, userId, { db, storage: getStorage(), ocr: getOcr() });
   },
   [PURGE_INVITES_TASK]: async () => {
     const removed = await purgeInvites(db);

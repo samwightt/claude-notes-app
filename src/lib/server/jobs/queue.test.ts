@@ -16,7 +16,10 @@ import { stubConfigEnv } from "../test-env";
 
 const {
   enqueueHash,
+  enqueueOcr,
   enqueueThumbnail,
+  OCR_MAX_ATTEMPTS,
+  OCR_TASK,
   repairThumbnail,
   HASH_MAX_ATTEMPTS,
   HASH_TASK,
@@ -100,5 +103,26 @@ describe("enqueueThumbnail after a failed connection", () => {
     makeWorkerUtils.mockResolvedValue({ addJob, withPgClient });
     await expect(fresh.enqueueThumbnail("a", "u")).rejects.toThrow("down");
     await expect(fresh.enqueueThumbnail("a", "u")).resolves.toBeUndefined();
+  });
+});
+
+describe("enqueueOcr", () => {
+  beforeEach(() => {
+    addJob.mockReset().mockResolvedValue();
+    makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
+  });
+
+  it("adds a keyed, retried OCR job", async () => {
+    await enqueueOcr("a", "u1");
+    expect(addJob).toHaveBeenCalledWith(
+      OCR_TASK,
+      { itemId: "a", userId: "u1" },
+      { jobKey: `${OCR_TASK}:a`, maxAttempts: OCR_MAX_ATTEMPTS },
+    );
+  });
+
+  it("propagates queue failures to the caller", async () => {
+    addJob.mockRejectedValue(new Error("db down"));
+    await expect(enqueueOcr("a", "u1")).rejects.toThrow("db down");
   });
 });

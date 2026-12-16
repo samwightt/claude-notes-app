@@ -16,6 +16,7 @@ const enqueueThumbnail = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>()
 vi.mock("../../../lib/server/jobs/queue", () => ({
   enqueueThumbnail,
   enqueueHash: vi.fn<(id: string) => Promise<void>>().mockResolvedValue(),
+  enqueueOcr: vi.fn<(id: string, userId: string) => Promise<void>>().mockResolvedValue(),
 }));
 
 const { POST } = await import("./+server");
