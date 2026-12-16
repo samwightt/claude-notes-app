@@ -1,8 +1,13 @@
 <script lang="ts">
   import type { Attachment } from "svelte/attachments";
 
-  let { id, name }: { id: string; name: string | null } = $props();
+  let { id, retry }: { id: string; retry?: unknown } = $props();
   let failed = $state(false);
+
+  $effect.pre(() => {
+    void [id, retry];
+    failed = false;
+  });
 
   const checkFailed: Attachment<HTMLImageElement> = (img) => {
     if (img.complete && img.naturalWidth === 0) failed = true;
@@ -10,15 +15,15 @@
 </script>
 
 {#if failed}
-  <span class="placeholder" role="img" aria-label={name ?? "Image without thumbnail"}>
-    <svg viewBox="0 0 24 24" aria-hidden="true">
+  <span class="placeholder" data-testid="thumbnail-placeholder" aria-hidden="true">
+    <svg viewBox="0 0 24 24">
       <path d="M3 5h18v14H3z M6 16l4-5 3 3 2-2 3 4z" fill="currentColor" />
     </svg>
   </span>
 {:else}
   <img
     src={`/items/${id}/thumbnail`}
-    alt={name ?? ""}
+    alt=""
     loading="lazy"
     decoding="async"
     onerror={() => (failed = true)}

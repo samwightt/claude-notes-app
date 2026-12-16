@@ -51,6 +51,18 @@ describe("ImageGrid", () => {
     expect(mocks.goto).toHaveBeenCalledWith("/items/b");
   });
 
+  it("leaves Enter to a focused link and to other focused controls", async () => {
+    render(ImageGrid, { images, page: 1, pages: 1 });
+    press("j");
+    expect(registry.list().some((action) => action.id === "grid.open")).toBe(true);
+    const outside = document.createElement("div");
+    outside.tabIndex = 0;
+    document.body.append(outside);
+    outside.focus();
+    expect(registry.list().some((action) => action.id === "grid.open")).toBe(false);
+    outside.remove();
+  });
+
   it("does nothing on Enter before an image is selected", async () => {
     render(ImageGrid, { images, page: 1, pages: 1 });
     press("Enter");

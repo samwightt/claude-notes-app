@@ -15,8 +15,8 @@
   let list = $state<HTMLUListElement>();
   let selected = $state(-1);
 
-  $effect(() => {
-    void images;
+  $effect.pre(() => {
+    void page;
     selected = -1;
   });
 
@@ -53,7 +53,9 @@
         const image = images[selected];
         if (image) void goto(`/items/${image.id}`);
       },
-      enabled: () => selected >= 0,
+      enabled: () =>
+        selected >= 0 &&
+        (document.activeElement === document.body || !!list?.contains(document.activeElement)),
     },
     {
       id: "grid.newer",
@@ -80,7 +82,7 @@
         aria-label={image.name ?? "Image"}
         onfocus={() => (selected = index)}
       >
-        <Thumbnail id={image.id} name={image.name} />
+        <Thumbnail id={image.id} retry={images} />
       </a>
     </li>
   {/each}
