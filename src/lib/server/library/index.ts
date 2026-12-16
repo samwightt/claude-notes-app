@@ -20,7 +20,8 @@ type NewItem = Omit<typeof items.$inferInsert, "userId">;
 type NewTag = Omit<typeof tags.$inferInsert, "userId">;
 
 const uuid = v.pipe(v.string(), v.uuid());
-const boardKinds = inArray(items.kind, ["image", "note"]);
+const boardKinds = inArray(items.kind, ["image", "note", "link"]);
+const trashKinds = inArray(items.kind, ["image", "note"]);
 
 export function library(db: Database, userId: string) {
   if (!userId) throw new Error("A library needs a user id");
@@ -72,7 +73,8 @@ export function library(db: Database, userId: string) {
         const totalOf = (kind: string) => rows.find((row) => row.kind === kind)?.total ?? 0;
         const images = totalOf("image");
         const notes = totalOf("note");
-        return { images, notes, total: images + notes };
+        const links = totalOf("link");
+        return { images, notes, links, total: images + notes + links };
       },
       listBoard: ({ limit, offset }: { limit: number; offset: number }) =>
         db
@@ -126,7 +128,7 @@ export function library(db: Database, userId: string) {
         db
           .select()
           .from(items)
-          .where(and(eq(items.userId, userId), boardKinds, isNotNull(items.deletedAt)))
+          .where(and(eq(items.userId, userId), trashKinds, isNotNull(items.deletedAt)))
           .orderBy(desc(items.deletedAt), desc(items.id)),
       purgeTrashedBefore: (cutoff: Date) =>
         db

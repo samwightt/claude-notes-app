@@ -5,7 +5,7 @@ const PIXEL = Buffer.from(
   "base64",
 );
 
-const ITEM_IMAGE = /^\/items\/[^/]+\/(thumbnail|display|original)$/;
+const ITEM_IMAGE = /^\/items\/[^/]+\/(thumbnail|display|original|preview|favicon)$/;
 const APP_ROUTE = /^\/(items|api)\//;
 
 const installed = new WeakMap<object, Promise<unknown>>();

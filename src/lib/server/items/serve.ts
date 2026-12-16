@@ -33,3 +33,27 @@ export async function serveItemImage(
     },
   });
 }
+
+export type LinkVariant = "preview" | "favicon";
+
+export async function serveLinkImage(
+  { db, storage }: { db: Database; storage: ObjectStorage },
+  userId: string,
+  itemId: string,
+  variant: LinkVariant,
+) {
+  const item = await library(db, userId).items.find(itemId);
+  if (item?.kind !== "link" || item.deletedAt) return null;
+  const key = variant === "preview" ? item.imageKey : item.faviconKey;
+  if (!key) return null;
+  const object = await storage.get(key);
+  if (!object) return null;
+  return new Response(object.body, {
+    headers: {
+      "content-type": "image/webp",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "sandbox",
+      "cache-control": "private, max-age=3600",
+    },
+  });
+}

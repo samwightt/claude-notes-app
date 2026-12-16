@@ -7,11 +7,21 @@
   import { setTrashed } from "#lib/trash/client.js";
   import { pageHref } from "./pagination.js";
   import Thumbnail from "./Thumbnail.svelte";
+  import LinkTile from "#lib/links/LinkTile.svelte";
+  import type { LinkTileItem } from "#lib/links/tile.js";
 
   type GridItem =
     | { id: string; kind: "image"; name: string | null }
-    | { id: string; kind: "note"; name: string; excerpt: string };
+    | { id: string; kind: "note"; name: string; excerpt: string }
+    | ({ kind: "link" } & LinkTileItem);
   let { items, page, pages }: { items: GridItem[]; page: number; pages: number } = $props();
+
+  function linkLabel(item: LinkTileItem) {
+    const name = item.title ?? item.host;
+    if (item.status === "pending") return `${name}, preview pending`;
+    if (item.status === "failed") return `${name}, preview unavailable`;
+    return name;
+  }
 
   let list = $state<HTMLUListElement>();
   let selected = $state(-1);
@@ -23,12 +33,16 @@
 
   function currentIndex() {
     if (!list?.contains(document.activeElement)) return selected;
-    return [...list.querySelectorAll("a")].indexOf(document.activeElement as HTMLAnchorElement);
+    return [...tiles()].indexOf(document.activeElement as HTMLAnchorElement);
+  }
+
+  function tiles() {
+    return list?.querySelectorAll<HTMLAnchorElement>("a[data-tile]") ?? [];
   }
 
   function select(index: number) {
     selected = index;
-    list?.querySelectorAll("a")[index]?.focus();
+    tiles()[index]?.focus();
   }
 
   let landing: Landing | null = null;
@@ -119,8 +133,9 @@
       label: "Open selected item",
       keys: ["Enter"],
       run: () => {
-        const image = items[selected];
-        if (image) void goto(`/items/${image.id}`);
+        const item = items[selected];
+        if (item?.kind === "link") tiles()[selected]?.click();
+        else if (item) void goto(`/items/${item.id}`);
       },
       enabled: () =>
         selected >= 0 &&
@@ -136,6 +151,7 @@
       },
       enabled: () =>
         selected >= 0 &&
+        items[selected]?.kind !== "link" &&
         (document.activeElement === document.body || !!list?.contains(document.activeElement)),
     },
     {
@@ -158,18 +174,34 @@
 <ul bind:this={list}>
   {#each items as item, index (item.id)}
     <li>
-      <a
-        href={`/items/${item.id}`}
-        class:note={item.kind === "note"}
-        aria-label={item.kind === "note" ? undefined : (item.name ?? "Image")}
-        onfocus={() => (selected = index)}
-      >
-        {#if item.kind === "note"}
-          <span class="excerpt">{item.excerpt}</span>
-        {:else}
-          <Thumbnail id={item.id} retry={items} />
-        {/if}
-      </a>
+      {#if item.kind === "link"}
+        <a
+          data-tile
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link"
+          data-status={item.status}
+          aria-label={linkLabel(item)}
+          onfocus={() => (selected = index)}
+        >
+          <LinkTile {item} />
+        </a>
+      {:else}
+        <a
+          data-tile
+          href={`/items/${item.id}`}
+          class:note={item.kind === "note"}
+          aria-label={item.kind === "note" ? undefined : (item.name ?? "Image")}
+          onfocus={() => (selected = index)}
+        >
+          {#if item.kind === "note"}
+            <span class="excerpt">{item.excerpt}</span>
+          {:else}
+            <Thumbnail id={item.id} retry={items} />
+          {/if}
+        </a>
+      {/if}
     </li>
   {/each}
 </ul>
@@ -198,6 +230,13 @@
     position: relative;
     padding: var(--space-2);
     background: var(--gradient-bar);
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  a.link {
+    display: flex;
+    flex-direction: column;
     color: var(--color-text);
     text-decoration: none;
   }
