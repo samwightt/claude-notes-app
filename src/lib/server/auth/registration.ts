@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { APIError, type DBAdapter } from "better-auth";
 import { inviteHeader, type RegistrationContext } from "../../auth-context";
 import { canSignUp } from "../authz";
+import { inviteStatus, pendingInviteWhere, type InviteRow } from "./invite-state";
 
 export const inviteTtlMs = 7 * 24 * 60 * 60 * 1000;
 const maxNameLength = 100;
@@ -34,12 +35,7 @@ export async function hasUsers(adapter: DBAdapter) {
 }
 
 function usableInviteWhere(token: string) {
-  return [
-    { field: "tokenHash", value: hashToken(token) },
-    { field: "usedAt", value: null },
-    { field: "revokedAt", value: null },
-    { field: "expiresAt", operator: "gt" as const, value: new Date() },
-  ];
+  return [{ field: "tokenHash", value: hashToken(token) }, ...pendingInviteWhere()];
 }
 
 export async function hasUsableInvite(adapter: DBAdapter, token: string | undefined) {
@@ -66,23 +62,6 @@ export async function createInvite(adapter: DBAdapter, createdBy: string, now = 
   return { token, expiresAt };
 }
 
-export type InviteStatus = "pending" | "used" | "expired" | "revoked";
-
-type InviteRow = {
-  id: string;
-  createdAt: Date;
-  expiresAt: Date;
-  usedAt: Date | null;
-  usedBy: string | null;
-  revokedAt: Date | null;
-};
-
-export function inviteStatus(row: InviteRow, now = new Date()): InviteStatus {
-  if (row.usedAt) return "used";
-  if (row.revokedAt) return "revoked";
-  return row.expiresAt <= now ? "expired" : "pending";
-}
-
 export async function listInvites(adapter: DBAdapter, createdBy: string, now = new Date()) {
   const rows = await adapter.findMany<InviteRow>({
     model: "invite",
@@ -107,21 +86,19 @@ export async function listInvites(adapter: DBAdapter, createdBy: string, now = n
   }));
 }
 
-export async function revokeInvite(adapter: DBAdapter, createdBy: string, id: string) {
-  const owned = [
-    { field: "id", value: id },
-    { field: "createdBy", value: createdBy },
-  ];
-  const row = await adapter.findOne<InviteRow>({ model: "invite", where: owned });
-  if (!row) return "missing" as const;
-  if (!row.usedAt && !row.revokedAt) {
-    await adapter.update({
-      model: "invite",
-      where: [...owned, { field: "usedAt", value: null }, { field: "revokedAt", value: null }],
-      update: { revokedAt: new Date() },
-    });
-  }
-  return "ok" as const;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function findInvite(adapter: DBAdapter, id: string) {
+  if (!uuidPattern.test(id)) return null;
+  return adapter.findOne<InviteRow>({ model: "invite", where: [{ field: "id", value: id }] });
+}
+
+export async function revokeInvite(adapter: DBAdapter, id: string) {
+  await adapter.update({
+    model: "invite",
+    where: [{ field: "id", value: id }, ...pendingInviteWhere()],
+    update: { revokedAt: new Date() },
+  });
 }
 
 const closed = () =>
@@ -129,13 +106,17 @@ const closed = () =>
     message: "Signup is closed. Ask an existing user for an invite link.",
   });
 
+function assertSignupAllowed(usersExist: boolean, hasUsableInvite: boolean) {
+  if (!canSignUp({ usersExist, hasUsableInvite })) throw closed();
+}
+
 export async function resolveNewUser(
   adapter: DBAdapter,
   rawContext: string | null | undefined,
   invite?: string,
 ) {
   const { name } = parseContext(rawContext);
-  if (!(await isSignupOpen(adapter, invite))) throw closed();
+  assertSignupAllowed(await hasUsers(adapter), await hasUsableInvite(adapter, invite));
   return { id: randomUUID(), name };
 }
 
@@ -154,7 +135,7 @@ export async function completeRegistration(
 
   parseContext(rawContext);
   const first = !(await hasUsers(adapter));
-  if (!canSignUp({ usersExist: !first, hasUsableInvite: invite !== undefined })) throw closed();
+  assertSignupAllowed(!first, invite !== undefined);
 
   await adapter.create({
     model: "user",

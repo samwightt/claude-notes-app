@@ -1,6 +1,9 @@
 import { page } from "vite-plus/test/browser";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
+import "../app.css";
+import { openPanel } from "#lib/capture/open-panel.svelte.js";
+import { registry } from "#lib/actions/registry.js";
 import Page from "./+page.svelte";
 
 vi.mock("$app/navigation", () => ({
@@ -16,9 +19,27 @@ const empty = {
   total: 0,
   page: 1,
   pages: 1,
+  tag: null,
+  tags: [] as { id: string; name: string; count: number }[],
+  query: "",
 };
 
 describe("library page", () => {
+  afterEach(() => (openPanel.current = null));
+
+  it("shows the tag bar and a message when a tag has no items", async () => {
+    render(Page, {
+      data: {
+        ...empty,
+        tag: "cats",
+        tags: [{ id: "1", name: "cats", count: 0 }],
+        query: "tag=cats",
+      },
+    } as never);
+    await expect.element(page.getByText("Nothing is tagged “cats”.")).toBeVisible();
+    await expect.element(page.getByRole("link", { name: "Clear filter" })).toBeVisible();
+  });
+
   it("shows the empty state with a single upload button", async () => {
     render(Page, { data: empty } as never);
     await expect.element(page.getByText("Nothing saved yet.")).toBeVisible();
@@ -29,8 +50,9 @@ describe("library page", () => {
   it("counts notes and images together in the header", async () => {
     render(Page, {
       data: {
+        ...empty,
         items: [
-          { id: "n", kind: "note", name: "Memo", excerpt: "Memo" },
+          { id: "n", kind: "note", name: "Memo", excerpt: "" },
           { id: "i", kind: "image", name: "a.png" },
         ],
         counts: { images: 1, notes: 1 },
@@ -40,7 +62,7 @@ describe("library page", () => {
       },
     } as never);
     await expect.element(page.getByText("2 items")).toBeVisible();
-    await expect.element(page.getByRole("link", { name: "Memo" })).toBeVisible();
+    await expect.element(page.getByRole("link", { name: "Note Memo" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "New note" })).toBeVisible();
   });
 
@@ -48,6 +70,21 @@ describe("library page", () => {
     render(Page, { data: empty } as never);
     const input = document.querySelector<HTMLInputElement>("[data-testid='upload-input']")!;
     const click = vi.spyOn(input, "click");
+    await page.getByRole("button", { name: "Upload images" }).click();
+    expect(click).toHaveBeenCalledOnce();
+  });
+
+  it("opens the file chooser from the header button on a populated board", async () => {
+    render(Page, {
+      data: {
+        ...empty,
+        items: [{ id: "i", kind: "image", name: "a.png" }],
+        total: 1,
+        counts: { images: 1, notes: 0, links: 0 },
+      },
+    } as never);
+    const input = document.querySelector<HTMLInputElement>("[data-testid='upload-input']")!;
+    const click = vi.spyOn(input, "click").mockImplementation(() => {});
     await page.getByRole("button", { name: "Upload images" }).click();
     expect(click).toHaveBeenCalledOnce();
   });
@@ -68,7 +105,7 @@ describe("library page", () => {
     expect(page.getByRole("button", { name: "Add link" }).elements()).toHaveLength(1);
   });
 
-  it("shows saved links in the grid instead of the empty state and keeps Add link in the toolbar", async () => {
+  it("shows saved links in the grid instead of the empty state and keeps Add link in the actions strip", async () => {
     const link = {
       id: "1",
       kind: "link",
@@ -90,5 +127,71 @@ describe("library page", () => {
     await expect.element(page.getByText("Nothing saved yet.")).not.toBeInTheDocument();
     expect(page.getByRole("button", { name: "Add link" }).elements()).toHaveLength(1);
     expect(page.getByRole("button", { name: "Upload images" }).elements()).toHaveLength(1);
+  });
+
+  it("puts Upload in the Library header and shows the range being viewed", async () => {
+    const items = Array.from({ length: 3 }, (_, i) => ({
+      id: String(i),
+      kind: "image",
+      name: `${i}.png`,
+    }));
+    render(Page, {
+      data: {
+        ...empty,
+        items,
+        counts: { images: 130, notes: 0, links: 0 },
+        total: 130,
+        page: 2,
+        pages: 3,
+      },
+    } as never);
+    await expect
+      .element(page.getByRole("heading", { name: "Library 61–120 of 130 images" }))
+      .toBeVisible();
+    expect(page.getByRole("button", { name: "Upload images" }).elements()).toHaveLength(1);
+  });
+
+  it("keeps New note available in the empty state", async () => {
+    render(Page, { data: empty } as never);
+    await expect.element(page.getByRole("button", { name: "New note" })).toBeVisible();
+    expect(page.getByRole("heading", { name: /Library/ }).element().textContent).not.toMatch(/of/);
+  });
+
+  it("keeps Add link and New note on one row and opens one panel at a time below them", async () => {
+    render(Page, {
+      data: {
+        ...empty,
+        items: [{ id: "i", kind: "image", name: "a.png" }],
+        total: 1,
+        counts: { images: 1, notes: 0, links: 0 },
+      },
+    } as never);
+    const link = page.getByRole("button", { name: "Add link" });
+    const note = page.getByRole("button", { name: "New note" });
+    const before = [link.element().getBoundingClientRect(), note.element().getBoundingClientRect()];
+    expect(before[0].top).toBe(before[1].top);
+
+    registry.dispatch("a");
+    const linkPanel = page.getByRole("form", { name: "Add a link" });
+    await expect.element(linkPanel).toBeVisible();
+    registry.dispatch("n");
+    const notePanel = page.getByRole("form", { name: "New note" });
+    await expect.element(notePanel).toBeVisible();
+    await expect.element(linkPanel).not.toBeInTheDocument();
+
+    const after = [link.element().getBoundingClientRect(), note.element().getBoundingClientRect()];
+    expect(after.map((r) => [r.top, r.left])).toEqual(before.map((r) => [r.top, r.left]));
+    expect(notePanel.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      before[0].bottom,
+    );
+
+    registry.dispatch("Escape");
+    await expect.element(notePanel).not.toBeInTheDocument();
+  });
+
+  it("offers both capture buttons in the empty state too", async () => {
+    render(Page, { data: empty } as never);
+    await expect.element(page.getByRole("button", { name: "Add link" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "New note" })).toBeVisible();
   });
 });

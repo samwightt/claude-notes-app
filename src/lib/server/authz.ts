@@ -7,7 +7,8 @@ export type Viewer = Actor | null | undefined;
 export type Resource =
   | { type: "item"; userId: string }
   | { type: "tag"; userId: string }
-  | { type: "link"; userId: string };
+  | { type: "link"; userId: string }
+  | { type: "invite"; userId: string };
 
 const publicPaths = ["/login", "/setup", "/api/auth"];
 
@@ -35,13 +36,6 @@ export function gate(actor: Viewer, pathname: string): Gate {
 export function requireUser(actor: Viewer, message?: string): Actor {
   if (!actor) error(401, message);
   return actor;
-}
-
-export const accountEntries = ["settings", "invites", "shortcuts", "sign-out"] as const;
-export type AccountEntry = (typeof accountEntries)[number];
-
-export function accountMenu(actor: Viewer): AccountEntry[] {
-  return actor ? [...accountEntries] : [];
 }
 
 // Rules take `db` so a grants table can be read here later without touching callers.

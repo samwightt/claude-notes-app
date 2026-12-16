@@ -1,3 +1,6 @@
+import type { SuperValidated } from "sveltekit-superforms";
+import type { HistoryEvent } from "../item-events";
+
 export type DetailItem = {
   id: string;
   title: string | null;
@@ -13,10 +16,13 @@ export type DetailItem = {
   cameraModel: string | null;
 };
 
-import type { HistoryEvent } from "../item-events";
+export type DetailTag = { id: string; name: string };
 
 export type DetailData = {
   item: DetailItem;
+  tags: DetailTag[];
+  knownTags: string[];
+  addTagForm: SuperValidated<{ name: string }>;
   events: HistoryEvent[];
   newerId: string | null;
   olderId: string | null;

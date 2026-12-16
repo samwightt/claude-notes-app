@@ -6,6 +6,7 @@ export type Toast = {
   count: number;
   action?: ToastAction;
   handled?: boolean;
+  live?: () => boolean;
 };
 export type ToastOptions = { action?: ToastAction; hideAfter?: number };
 
@@ -99,9 +100,9 @@ export class Toasts {
     return id;
   }
 
-  note = (kind: Toast["kind"], message: string, action?: ToastAction) => {
+  note = (kind: Toast["kind"], message: string, action?: ToastAction, live?: () => boolean) => {
     const id = this.#nextId++;
-    this.#record({ id, message, kind, count: 1, action });
+    this.#record({ id, message, kind, count: 1, action, live });
     return id;
   };
 

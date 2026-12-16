@@ -9,7 +9,7 @@ vi.mock("../../../lib/server/db", async () => {
 });
 
 const { db } = await import("../../../lib/server/db");
-const { load } = await import("./+page.server");
+const { load, actions } = await import("./+page.server");
 
 const run = (userId: string, id: string) =>
   load({ locals: { user: { id: userId } }, params: { id } } as never) as Promise<{
@@ -144,5 +144,72 @@ describe("/items/[id] load", () => {
     expect(result.newerId).toBeNull();
     expect(result.olderId).toBeNull();
     expect(result.strip).toEqual([bobImage]);
+  });
+});
+
+const act = (
+  name: "addTag" | "removeTag",
+  userId: string | null,
+  id: string,
+  body: Record<string, string>,
+) =>
+  actions[name]({
+    request: new Request("http://x/items", { method: "POST", body: new URLSearchParams(body) }),
+    locals: { user: userId ? { id: userId } : null },
+    params: { id },
+  } as never) as Promise<unknown>;
+
+const tagsOf = async (userId: string, id: string) =>
+  ((await run(userId, id)) as unknown as { tags: { id: string; name: string }[] }).tags;
+
+describe("/items/[id] tag actions", () => {
+  it("adds a tag once and shows it with the known tag names", async () => {
+    await act("addTag", "alice", ids[0], { name: " Cats " });
+    await act("addTag", "alice", ids[0], { name: "cats" });
+    expect((await tagsOf("alice", ids[0])).map((t) => t.name)).toEqual(["Cats"]);
+    const data = (await run("alice", ids[1])) as unknown as { knownTags: string[] };
+    expect(data.knownTags).toEqual(["Cats"]);
+  });
+
+  it("removes a tag from the image only", async () => {
+    await act("addTag", "alice", ids[2], { name: "dogs" });
+    const [tag] = await tagsOf("alice", ids[2]);
+    await act("removeTag", "alice", ids[2], { tagId: tag.id });
+    expect(await tagsOf("alice", ids[2])).toEqual([]);
+    const data = (await run("alice", ids[2])) as unknown as { knownTags: string[] };
+    expect(data.knownTags).toContain("dogs");
+  });
+
+  it("rejects a blank name and a bad tag id", async () => {
+    expect(await act("addTag", "alice", ids[0], { name: "  " })).toMatchObject({ status: 400 });
+    expect(await act("removeTag", "alice", ids[0], { tagId: "nope" })).toMatchObject({
+      status: 400,
+    });
+  });
+
+  it("denies another user's image", async () => {
+    await expect(act("addTag", "bob", ids[0], { name: "x" })).rejects.toMatchObject({
+      status: 404,
+    });
+    const [tag] = await tagsOf("alice", ids[0]);
+    await expect(act("removeTag", "bob", ids[0], { tagId: tag.id })).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(await tagsOf("alice", ids[0])).toHaveLength(1);
+  });
+
+  it("denies signed-out requests", async () => {
+    await expect(act("addTag", null, ids[0], { name: "x" })).rejects.toMatchObject({
+      status: 401,
+    });
+    await expect(act("removeTag", null, ids[0], { tagId: "x" })).rejects.toMatchObject({
+      status: 401,
+    });
+  });
+
+  it("404s for notes", async () => {
+    await expect(act("addTag", "alice", note, { name: "x" })).rejects.toMatchObject({
+      status: 404,
+    });
   });
 });

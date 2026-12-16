@@ -19,7 +19,13 @@ const run = (userId: string, search = "") =>
     pages: number;
     total: number;
     counts: { images: number; notes: number };
-    items: Array<{ id: string; kind: string; name: string | null; excerpt?: string }>;
+    items: Array<{
+      id: string;
+      kind: string;
+      name: string | null;
+      excerpt?: string;
+      thumbnailFailed?: boolean;
+    }>;
   }>;
 
 describe("/ load", () => {
@@ -60,7 +66,11 @@ describe("/ load", () => {
   it("shows the remainder on page 2", async () => {
     const data = await run("alice", "?page=2");
     expect(data.items.map((item) => item.name)).toEqual(["a0.png", "hi there"]);
-    expect(data.items[1]).toMatchObject({ kind: "note", excerpt: "hi there\nsecond line" });
+    expect(data.items[1]).toMatchObject({
+      kind: "note",
+      name: "hi there",
+      excerpt: "second line",
+    });
   });
 
   it("treats junk page numbers as page 1", async () => {
@@ -94,8 +104,99 @@ describe("/ load", () => {
     expect((await run("alice", "?field=x&from=2026-02-31&to=nope&tz=abc")).total).toBe(62);
   });
 
+  it("flags images whose thumbnail generation failed", async () => {
+    await createTestUser(db as never, "dana");
+    await db.insert(items).values([
+      { userId: "dana", kind: "image" as const, ...imageFile(), originalName: "ok.png" },
+      {
+        userId: "dana",
+        kind: "image" as const,
+        ...imageFile(),
+        originalName: "bad.png",
+        thumbnailError: "decode failed",
+      },
+    ]);
+    const data = await run("dana");
+    expect(Object.fromEntries(data.items.map((item) => [item.name, item.thumbnailFailed]))).toEqual(
+      { "ok.png": false, "bad.png": true },
+    );
+  });
+
+  it("splits note title and body, using the whole body for an explicit title or a very long first line", async () => {
+    await createTestUser(db as never, "erin");
+    const longLine = "x".repeat(80);
+    await db.insert(items).values([
+      { userId: "erin", kind: "note" as const, title: "Custom", body: "first\nsecond" },
+      { userId: "erin", kind: "note" as const, body: `${longLine}\nrest` },
+    ]);
+    const data = await run("erin");
+    const byName = Object.fromEntries(data.items.map((item) => [item.name, item.excerpt]));
+    expect(byName["Custom"]).toBe("first\nsecond");
+    expect(Object.values(byName)).toContain(`${longLine}\nrest`);
+  });
+
   it("only shows the signed-in user's images", async () => {
     const data = await run("bob");
     expect(data.items.map((item) => item.name)).toEqual(["bob.png"]);
+  });
+});
+
+describe("/ load tag filter", () => {
+  it("filters the board by the tag in the URL and lists tags with counts", async () => {
+    const { library } = await import("../lib/server/library");
+    const lib = library(db as never, "alice");
+    const [first] = await lib.items.listBoard({ limit: 1, offset: 0 });
+    await lib.tags.addToItem(first.id, "starred");
+    const result = (await run("alice", "?tag=Starred&sort=oldest")) as unknown as {
+      tag: string;
+      total: number;
+      tags: { name: string; count: number }[];
+      query: string;
+      items: { id: string }[];
+    };
+    expect(result.tag).toBe("Starred");
+    expect(result.total).toBe(1);
+    expect(result.items.map((i) => i.id)).toEqual([first.id]);
+    expect(result.tags).toEqual([expect.objectContaining({ name: "starred", count: 1 })]);
+    expect(result.query).toBe("tag=Starred&sort=oldest");
+  });
+
+  it("shows another user no results for the same tag", async () => {
+    const result = await run("bob", "?tag=starred");
+    expect(result.total).toBe(0);
+  });
+});
+
+describe("/ load tag filter paging", () => {
+  it("pages within a filtered board and redirects past its last page", async () => {
+    const { library } = await import("../lib/server/library");
+    const lib = library(db as never, "alice");
+    const all = await lib.items.listBoard({ limit: 100, offset: 0 });
+    for (const row of all.slice(0, 61)) await lib.tags.addToItem(row.id, "many");
+    const first = (await run("alice", "?tag=many")) as unknown as {
+      pages: number;
+      items: unknown[];
+    };
+    expect(first.pages).toBe(2);
+    expect(first.items).toHaveLength(60);
+    const second = (await run("alice", "?tag=many&page=2")) as unknown as { items: unknown[] };
+    expect(second.items).toHaveLength(1);
+    await expect(run("alice", "?tag=many&page=9")).rejects.toMatchObject({
+      status: 303,
+      location: "/?tag=many&page=2",
+    });
+  });
+
+  it("leaves trashed items out of results and tag counts", async () => {
+    const { library } = await import("../lib/server/library");
+    const lib = library(db as never, "alice");
+    const [row] = await lib.items.listBoard({ limit: 1, offset: 0, tag: "starred" });
+    await lib.items.trash(row.id);
+    const result = (await run("alice", "?tag=starred")) as unknown as {
+      total: number;
+      tags: { name: string; count: number }[];
+    };
+    expect(result.total).toBe(0);
+    expect(result.tags.find((t) => t.name === "starred")?.count).toBe(0);
   });
 });

@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { itemEventKinds } from "../../item-events";
@@ -47,6 +48,8 @@ export const items = pgTable(
     originalName: text(),
     mimeType: text(),
     sizeBytes: bigint({ mode: "number" }),
+    displaySizeBytes: bigint({ mode: "number" }),
+    thumbnailSizeBytes: bigint({ mode: "number" }),
     fileLastModified: timestamp({ withTimezone: true }),
     thumbnailError: text(),
     thumbnailErrorAt: timestamp({ withTimezone: true }),
@@ -105,7 +108,24 @@ export const tags = pgTable(
     name: text().notNull(),
     description: text(),
   },
-  (t) => [unique("tags_user_id_name_unique").on(t.userId, t.name)],
+  (t) => [
+    unique("tags_user_id_name_unique").on(t.userId, t.name),
+    uniqueIndex("tags_user_id_lower_name_unique").on(t.userId, sql`lower(${t.name})`),
+  ],
+);
+
+export const itemTags = pgTable(
+  "item_tags",
+  {
+    itemId: uuid()
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    tagId: uuid()
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.tagId] }), index("item_tags_tag_id_idx").on(t.tagId)],
 );
 
 export const itemLinks = pgTable(
@@ -147,6 +167,18 @@ export const userSettings = pgTable("user_settings", {
     .notNull()
     .default("device"),
 });
+
+export const shortcutOverrides = pgTable(
+  "shortcut_overrides",
+  {
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    actionId: text().notNull(),
+    keys: text().array().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.actionId] })],
+);
 
 export const appSetup = pgTable(
   "app_setup",
@@ -199,3 +231,12 @@ export const itemEvents = pgTable(
 );
 
 export * from "./auth-schema";
+
+export const sweepRuns = pgTable("sweep_runs", {
+  task: text().primaryKey(),
+  ranAt: timestamp({ withTimezone: true }).notNull(),
+  durationMs: integer().notNull(),
+  ok: boolean().notNull(),
+  summary: text(),
+  error: text(),
+});

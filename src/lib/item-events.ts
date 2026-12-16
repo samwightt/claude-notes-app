@@ -5,6 +5,7 @@ export const itemEventKinds = [
   "ocr_done",
   "ocr_failed",
   "added_to_group",
+  "tag_added",
 ] as const;
 export type ItemEventKind = (typeof itemEventKinds)[number];
 
@@ -25,6 +26,7 @@ export const itemEventLabels: Record<ItemEventKind, string> = {
   ocr_done: "Text recognized",
   ocr_failed: "Text recognition failed",
   added_to_group: "Added to a group",
+  tag_added: "Tag added",
 };
 
 export function isFailureEvent(kind: ItemEventKind) {

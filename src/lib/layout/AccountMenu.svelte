@@ -2,14 +2,14 @@
   import { tick } from "svelte";
   import { arrowAndVim, registry } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
+  import type { AccountEntry } from "#lib/layout/account-entries.js";
   import { signOutAndLeave, type SignOutDeps } from "#lib/sign-out.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
 
-  type Entry = "settings" | "invites" | "shortcuts" | "sign-out";
 
   type Props = {
     name: string;
-    entries: Entry[];
+    entries: AccountEntry[];
     signOut: SignOutDeps["signOut"];
     navigate: SignOutDeps["navigate"];
   };
@@ -21,7 +21,10 @@
   let trigger = $state<HTMLButtonElement>();
   let menu = $state<HTMLElement>();
 
-  const items = () => [...(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+  const items = () =>
+    [...(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])].filter((item) =>
+      item.checkVisibility?.() ?? true,
+    );
 
   async function show() {
     open = true;
@@ -130,7 +133,9 @@
         <a role="menuitem" href="/invites" onclick={() => hide(false)}>Invite</a>
       {/if}
       {#if entries.includes("shortcuts")}
-        <button role="menuitem" type="button" onclick={showShortcuts}>Keyboard shortcuts</button>
+        <button role="menuitem" type="button" class="shortcuts" onclick={showShortcuts}>
+          Keyboard shortcuts
+        </button>
       {/if}
       {#if entries.includes("sign-out")}
         <button role="menuitem" type="button" class="sign-out" onclick={doSignOut}>Sign out</button>
@@ -203,7 +208,9 @@
   }
 
   [role="menuitem"] {
-    display: block;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
     padding: var(--space-2) var(--space-3);
     background: none;
     border: 0;
@@ -221,6 +228,12 @@
     background: var(--color-surface);
     color: var(--color-accent);
     box-shadow: inset 2px 0 0 var(--color-accent);
+  }
+
+  @media (pointer: coarse) {
+    .shortcuts {
+      display: none;
+    }
   }
 
   .sign-out {

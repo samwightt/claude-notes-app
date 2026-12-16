@@ -48,21 +48,23 @@ export async function enqueueOcr(itemId: string, userId: string) {
   return true;
 }
 
-async function hasLiveJob(jobKey: string) {
-  const live = await (
-    await getWorkerUtils()
-  ).withPgClient((client) =>
-    client.query(
-      "select 1 from graphile_worker.jobs where key = $1 and (locked_at is not null or attempts < max_attempts)",
-      [jobKey],
-    ),
+export interface JobQueryClient {
+  query(text: string, values: unknown[]): Promise<{ rows: unknown[] }>;
+}
+
+export async function hasLiveJob(client: JobQueryClient, jobKey: string) {
+  const live = await client.query(
+    "select 1 from graphile_worker.jobs where key = $1 and (locked_at is not null or attempts < max_attempts)",
+    [jobKey],
   );
-  return Boolean(live.rowCount);
+  return live.rows.length > 0;
 }
 
 function repairer<T>(task: string, enqueue: (itemId: string, userId: string) => Promise<T>) {
   return async (itemId: string, userId: string) => {
-    if (await hasLiveJob(`${task}:${itemId}`)) return false;
+    const jobKey = `${task}:${itemId}`;
+    if (await (await getWorkerUtils()).withPgClient((client) => hasLiveJob(client, jobKey)))
+      return false;
     return enqueue(itemId, userId);
   };
 }

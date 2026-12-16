@@ -120,12 +120,40 @@ describe("ImageGrid", () => {
     await expect.element(page.getByRole("link", { name: `i${wide - narrow}.png` })).toHaveFocus();
   });
 
+  it("keeps the active filter when turning the page with the keyboard", async () => {
+    render(ImageGrid, { items: many, page: 2, pages: 3, query: "tag=cats&sort=oldest" });
+    press("PageDown");
+    expect(mocks.goto).toHaveBeenLastCalledWith("/?tag=cats&sort=oldest&page=3");
+    await vi.waitFor(() => expect(mocks.goto).toHaveBeenCalledTimes(1));
+    press("PageUp");
+    await vi.waitFor(() => expect(mocks.goto).toHaveBeenCalledTimes(2));
+    expect(mocks.goto).toHaveBeenLastCalledWith("/?tag=cats&sort=oldest");
+  });
+
   it("jumps to the first and last image with Home and End", async () => {
     render(ImageGrid, { items: many, page: 1, pages: 1 });
     press("End");
     await expect.element(page.getByRole("link", { name: "i59.png" })).toHaveFocus();
     press("Home");
     await expect.element(page.getByRole("link", { name: "i0.png" })).toHaveFocus();
+  });
+
+  it("tells a processing thumbnail from one whose generation failed", async () => {
+    render(ImageGrid, {
+      items: [
+        { id: "p", kind: "image" as const, name: "p.png" },
+        { id: "f", kind: "image" as const, name: "f.png", thumbnailFailed: true },
+      ],
+      page: 1,
+      pages: 1,
+    });
+    for (const img of document.querySelectorAll("img")) img.dispatchEvent(new Event("error"));
+    await expect
+      .element(page.getByRole("img", { name: "Thumbnail processing" }))
+      .toBeInTheDocument();
+    await expect
+      .element(page.getByRole("img", { name: "Thumbnail unavailable" }))
+      .toBeInTheDocument();
   });
 
   it("links every image to its detail page", async () => {
@@ -140,16 +168,26 @@ describe("ImageGrid", () => {
 
   it("shows a note as a text tile that links to its detail page", async () => {
     render(ImageGrid, {
-      items: [
-        { id: "n", kind: "note", name: "Shopping list", excerpt: "Shopping list\nmilk\neggs" },
-        ...images,
-      ],
+      items: [{ id: "n", kind: "note", name: "Shopping list", excerpt: "milk\neggs" }, ...images],
       page: 1,
       pages: 1,
     });
-    const tile = page.getByRole("link", { name: "Shopping list milk eggs" });
+    const tile = page.getByRole("link", { name: "Note Shopping list milk eggs" });
     await expect.element(tile).toHaveAttribute("href", "/items/n");
-    await expect.element(tile).toHaveTextContent("Shopping list milk eggs");
+    await expect.element(tile.getByText("Shopping list")).toHaveClass("note-title");
+    await expect.element(tile.getByText(/milk/)).toHaveClass("excerpt");
+  });
+
+  it("omits the body for a one-line note and marks notes and links but not images", async () => {
+    render(ImageGrid, {
+      items: [{ id: "n", kind: "note", name: "Memo", excerpt: "" }, link(), ...images],
+      page: 1,
+      pages: 1,
+    });
+    expect(document.querySelectorAll(".excerpt")).toHaveLength(0);
+    const markers = [...document.querySelectorAll(".kind")].map((el) => el.textContent);
+    expect(markers).toEqual(["Note", "Link"]);
+    expect(document.querySelectorAll(".kind[aria-hidden='true']")).toHaveLength(1);
   });
 
   it("links a link tile to its detail page and offers the original in a new tab", async () => {

@@ -1,0 +1,54 @@
+import { page } from "vite-plus/test/browser";
+import { describe, expect, it } from "vite-plus/test";
+import { render } from "vitest-browser-svelte";
+import { defaults } from "sveltekit-superforms";
+import { valibot } from "sveltekit-superforms/adapters";
+import { addTagSchema } from "./tag-schemas.js";
+import TagEditor from "./TagEditor.svelte";
+
+const form = () => defaults({ name: "" }, valibot(addTagSchema));
+
+describe("tag editor", () => {
+  it("lists the tags with a remove button each", async () => {
+    render(TagEditor, {
+      tags: [
+        { id: "t1", name: "cats" },
+        { id: "t2", name: "memes" },
+      ],
+      knownTags: [],
+      form: form(),
+    });
+    await expect.element(page.getByText("cats", { exact: true })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Remove tag memes" })).toBeVisible();
+  });
+
+  it("links each tag to the board filtered by it", async () => {
+    render(TagEditor, { tags: [{ id: "t1", name: "big cats" }], knownTags: [], form: form() });
+    await expect
+      .element(page.getByRole("link", { name: "big cats" }))
+      .toHaveAttribute("href", "/?tag=big+cats");
+  });
+
+  it("says so when there are no tags", async () => {
+    render(TagEditor, { tags: [], knownTags: [], form: form() });
+    await expect.element(page.getByText("No tags yet.")).toBeVisible();
+  });
+
+  it("suggests known tags the image does not have yet", async () => {
+    const { container } = await render(TagEditor, {
+      tags: [{ id: "t1", name: "Cats" }],
+      knownTags: ["cats", "dogs"],
+      form: form(),
+    });
+    const options = [...container.querySelectorAll("datalist option")].map((o) =>
+      o.getAttribute("value"),
+    );
+    expect(options).toEqual(["dogs"]);
+  });
+
+  it("refuses a blank tag", async () => {
+    render(TagEditor, { tags: [], knownTags: [], form: form() });
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Enter a tag");
+  });
+});

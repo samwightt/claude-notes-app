@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
 import { items, tags } from "../db/schema";
-import { library } from ".";
+import { eq } from "drizzle-orm";
+import { isTrashableKind, library } from ".";
 
 async function setup() {
   const db = await createTestDb();
@@ -68,6 +68,19 @@ describe("library", () => {
   it("refuses an empty user id", async () => {
     const { db } = await setup();
     expect(() => library(db, "")).toThrow("user id");
+  });
+});
+
+describe("library findLive", () => {
+  it("returns only the owner's live items among the ids and ignores invalid ids", async () => {
+    const { alice, bob } = await setup();
+    const mine = await alice.items.insert({ kind: "note", body: "a" });
+    const trashed = await alice.items.insert({ kind: "note", body: "b" });
+    await alice.items.trash(trashed.id);
+    const theirs = await bob.items.insert({ kind: "note", body: "c" });
+    const found = await alice.items.findLive([mine.id, trashed.id, theirs.id, "not-a-uuid"]);
+    expect(found.map((row) => row.id)).toEqual([mine.id]);
+    expect(await alice.items.findLive([])).toEqual([]);
   });
 });
 
@@ -202,6 +215,20 @@ describe("library board with notes", () => {
     expect(await alice.items.neighbours(last.id)).toMatchObject({ olderId: first.id });
   });
 
+  it("refuses to trash or restore kinds that cannot be trashed, for anyone", async () => {
+    const { db, alice, bob } = await setup();
+    const set = await alice.items.insert({ kind: "set" });
+    expect(await alice.items.trash(set.id)).toBe(false);
+    expect(await bob.items.trash(set.id)).toBe(false);
+    await db.update(items).set({ deletedAt: new Date() }).where(eq(items.id, set.id));
+    expect(await alice.items.restore(set.id)).toBe(false);
+    expect(await bob.items.restore(set.id)).toBe(false);
+    expect(await alice.items.listTrashed()).toEqual([]);
+    expect(await alice.items.purgeTrashedBefore(new Date(Date.now() + 1000))).toEqual([]);
+    expect(isTrashableKind("link")).toBe(true);
+    expect(isTrashableKind("set")).toBe(false);
+  });
+
   it("trashes and restores a note like an image", async () => {
     const { alice, bob } = await setup();
     const note = await alice.items.insert({ kind: "note", body: "bye" });
@@ -291,6 +318,37 @@ describe("library image neighbours", () => {
       olderId: null,
       index: 0,
     });
+  });
+});
+
+describe("library shortcut overrides", () => {
+  it("stores, replaces and resets overrides per user", async () => {
+    const { alice, bob } = await setup();
+    await alice.shortcuts.set("detail.newer", ["n"]);
+    await alice.shortcuts.set("detail.newer", ["m", "ArrowUp"]);
+    await alice.shortcuts.set("grid.open", ["o"]);
+    await bob.shortcuts.set("detail.newer", ["b"]);
+
+    expect(await alice.shortcuts.list()).toEqual({
+      "detail.newer": ["m", "ArrowUp"],
+      "grid.open": ["o"],
+    });
+    expect(await bob.shortcuts.list()).toEqual({ "detail.newer": ["b"] });
+
+    await alice.shortcuts.reset("detail.newer");
+    expect(await alice.shortcuts.list()).toEqual({ "grid.open": ["o"] });
+    expect(await bob.shortcuts.list()).toEqual({ "detail.newer": ["b"] });
+  });
+
+  it("resets only the user's own overrides", async () => {
+    const { alice, bob } = await setup();
+    await alice.shortcuts.set("a.b", ["x"]);
+    await bob.shortcuts.set("a.b", ["y"]);
+    await alice.shortcuts.resetAll();
+    expect(await alice.shortcuts.list()).toEqual({});
+    expect(await bob.shortcuts.list()).toEqual({ "a.b": ["y"] });
+    await alice.shortcuts.reset("a.b");
+    expect(await bob.shortcuts.list()).toEqual({ "a.b": ["y"] });
   });
 });
 
@@ -468,6 +526,18 @@ describe("library trash", () => {
 });
 
 describe("library item events", () => {
+  it("records tag additions once, with the tag name, by the user", async () => {
+    const { alice, bob } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.tags.addToItem(item.id, "  Memes ");
+    await alice.tags.addToItem(item.id, "memes");
+    expect((await alice.events.list(item.id)).map((e) => [e.kind, e.source, e.message])).toEqual([
+      ["tag_added", "user", "Memes"],
+    ]);
+    expect(await bob.tags.addToItem(item.id, "memes")).toBeNull();
+    expect(await bob.events.list(item.id)).toEqual([]);
+  });
+
   it("records events for an owned item and lists them oldest first", async () => {
     const { alice } = await setup();
     const item = await alice.items.insert({ kind: "image", ...imageFile() });
@@ -517,5 +587,220 @@ describe("library item events", () => {
     await alice.events.record(item.id, { kind: "uploaded", source: "user" });
     await db.delete(items).where(eq(items.id, item.id));
     expect(await alice.events.list(item.id)).toEqual([]);
+  });
+});
+
+describe("library usage", () => {
+  async function setup() {
+    const db = await createTestDb();
+    const a = await createTestUser(db, "usage-a");
+    const b = await createTestUser(db, "usage-b");
+    return { db, a, b };
+  }
+
+  const image = (userId: string, values: Partial<typeof items.$inferInsert> = {}) => ({
+    userId,
+    kind: "image" as const,
+    storageKey: `images/${crypto.randomUUID()}`,
+    mimeType: "image/png",
+    ...values,
+  });
+
+  it("sums originals, display copies and thumbnails with counts", async () => {
+    const { db, a } = await setup();
+    await db
+      .insert(items)
+      .values([
+        image(a, { sizeBytes: 1000, thumbnailSizeBytes: 100 }),
+        image(a, { sizeBytes: 3000, displaySizeBytes: 700, thumbnailSizeBytes: 150 }),
+      ]);
+    expect(await library(db, a).usage()).toEqual({
+      originals: { count: 2, bytes: 4000 },
+      displays: { count: 1, bytes: 700 },
+      thumbnails: { count: 2, bytes: 250 },
+      totalBytes: 4950,
+    });
+  });
+
+  it("is all zeros for an empty library and ignores notes", async () => {
+    const { db, a } = await setup();
+    await db.insert(items).values({ userId: a, kind: "note", body: "hi", sizeBytes: 99 });
+    expect(await library(db, a).usage()).toEqual({
+      originals: { count: 0, bytes: 0 },
+      displays: { count: 0, bytes: 0 },
+      thumbnails: { count: 0, bytes: 0 },
+      totalBytes: 0,
+    });
+  });
+
+  it("still counts trashed images, whose files remain in storage", async () => {
+    const { db, a } = await setup();
+    await db
+      .insert(items)
+      .values(image(a, { sizeBytes: 40, thumbnailSizeBytes: 2, deletedAt: new Date() }));
+    expect((await library(db, a).usage()).totalBytes).toBe(42);
+  });
+
+  it("never counts another user's files", async () => {
+    const { db, a, b } = await setup();
+    await db
+      .insert(items)
+      .values([
+        image(a, { sizeBytes: 10, thumbnailSizeBytes: 1 }),
+        image(b, { sizeBytes: 5000, displaySizeBytes: 900, thumbnailSizeBytes: 400 }),
+      ]);
+    expect((await library(db, a).usage()).totalBytes).toBe(11);
+    expect((await library(db, b).usage()).totalBytes).toBe(6300);
+  });
+});
+
+describe("library item tags", () => {
+  it("adds a tag once, matching names case-insensitively and trimmed", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    const first = await alice.tags.addToItem(item.id, "  Memes ");
+    const second = await alice.tags.addToItem(item.id, "memes");
+    expect(second?.id).toBe(first?.id);
+    expect(await alice.tags.forItem(item.id)).toEqual([{ id: first!.id, name: "Memes" }]);
+    expect(await alice.tags.list()).toHaveLength(1);
+  });
+
+  it("reuses an existing tag for another image", async () => {
+    const { alice } = await setup();
+    const a = await alice.items.insert({ kind: "image", ...imageFile() });
+    const b = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.tags.addToItem(a.id, "cats");
+    await alice.tags.addToItem(b.id, "CATS");
+    expect(await alice.tags.list()).toHaveLength(1);
+    expect(await alice.tags.forItem(b.id)).toHaveLength(1);
+  });
+
+  it("ignores blank names", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    expect(await alice.tags.addToItem(item.id, "   ")).toBeNull();
+    expect(await alice.tags.list()).toHaveLength(0);
+  });
+
+  it("removes a tag from an image without deleting the tag", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    const tag = await alice.tags.addToItem(item.id, "x");
+    expect(await alice.tags.removeFromItem(item.id, tag!.id)).toBe(true);
+    expect(await alice.tags.forItem(item.id)).toEqual([]);
+    expect(await alice.tags.list()).toHaveLength(1);
+    expect(await alice.tags.removeFromItem(item.id, tag!.id)).toBe(false);
+  });
+
+  it("lists tags in name order", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.tags.addToItem(item.id, "b");
+    await alice.tags.addToItem(item.id, "a");
+    expect((await alice.tags.forItem(item.id)).map((t) => t.name)).toEqual(["a", "b"]);
+  });
+
+  it("cannot read or change another user's item tags", async () => {
+    const { alice, bob } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    const tag = await alice.tags.addToItem(item.id, "private");
+    expect(await bob.tags.addToItem(item.id, "intruder")).toBeNull();
+    expect(await bob.tags.forItem(item.id)).toEqual([]);
+    expect(await bob.tags.removeFromItem(item.id, tag!.id)).toBe(false);
+    expect(await bob.tags.list()).toHaveLength(0);
+    expect(await alice.tags.forItem(item.id)).toHaveLength(1);
+  });
+
+  it("cannot remove another user's tag by id from its own item", async () => {
+    const { alice, bob } = await setup();
+    const aliceItem = await alice.items.insert({ kind: "image", ...imageFile() });
+    const bobItem = await bob.items.insert({ kind: "image", ...imageFile() });
+    const bobTag = await bob.tags.addToItem(bobItem.id, "mine");
+    expect(await alice.tags.removeFromItem(aliceItem.id, bobTag!.id)).toBe(false);
+    expect(await bob.tags.forItem(bobItem.id)).toHaveLength(1);
+  });
+
+  it("bumps the image's updatedAt only when a tag really changes", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    const stamp = async () => (await alice.items.find(item.id))!.updatedAt.getTime();
+    const start = await stamp();
+    await new Promise((r) => setTimeout(r, 5));
+    const tag = await alice.tags.addToItem(item.id, "x");
+    const added = await stamp();
+    expect(added).toBeGreaterThan(start);
+    await new Promise((r) => setTimeout(r, 5));
+    await alice.tags.addToItem(item.id, "X");
+    expect(await stamp()).toBe(added);
+    await alice.tags.removeFromItem(item.id, tag!.id);
+    expect(await stamp()).toBeGreaterThan(added);
+  });
+
+  it("does not tag a trashed image", async () => {
+    const { alice } = await setup();
+    const item = await alice.items.insert({ kind: "image", ...imageFile() });
+    await alice.items.trash(item.id);
+    expect(await alice.tags.addToItem(item.id, "late")).toBeNull();
+    expect(await alice.tags.list()).toHaveLength(0);
+  });
+
+  it("returns nothing for ids that are not uuids", async () => {
+    const { alice } = await setup();
+    expect(await alice.tags.forItem("nope")).toEqual([]);
+    expect(await alice.tags.addToItem("nope", "x")).toBeNull();
+    expect(await alice.tags.removeFromItem("nope", "nope")).toBe(false);
+  });
+});
+
+describe("library tag filter", () => {
+  async function tagged() {
+    const { alice, bob } = await setup();
+    const a = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
+    const b = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(2) });
+    const note = await alice.items.insert({ kind: "note", body: "n", createdAt: at(3) });
+    await alice.tags.addToItem(a.id, "Cats");
+    await alice.tags.addToItem(note.id, "cats");
+    await alice.tags.addToItem(b.id, "dogs");
+    return { alice, bob, a, b, note };
+  }
+
+  it("narrows the board and its counts to the tag, case-insensitively", async () => {
+    const { alice, a, note } = await tagged();
+    const counts = await alice.items.countBoard(undefined, "CATS");
+    expect(counts).toMatchObject({ images: 1, notes: 1, total: 2 });
+    const rows = await alice.items.listBoard({ limit: 10, offset: 0, tag: "cats" });
+    expect(rows.map((r) => r.id)).toEqual([note.id, a.id]);
+  });
+
+  it("pages within the filtered results", async () => {
+    const { alice, a, note } = await tagged();
+    const first = await alice.items.listBoard({ limit: 1, offset: 0, tag: "cats" });
+    const second = await alice.items.listBoard({ limit: 1, offset: 1, tag: "cats" });
+    expect([first[0].id, second[0].id]).toEqual([note.id, a.id]);
+  });
+
+  it("excludes trashed items from results and counts", async () => {
+    const { alice, a } = await tagged();
+    await alice.items.trash(a.id);
+    expect(await alice.items.countBoard(undefined, "cats")).toMatchObject({ total: 1 });
+    expect(await alice.items.listBoard({ limit: 10, offset: 0, tag: "cats" })).toHaveLength(1);
+  });
+
+  it("finds nothing for an unknown tag and never matches another user's tag", async () => {
+    const { alice, bob } = await tagged();
+    expect(await alice.items.countBoard(undefined, "nope")).toMatchObject({ total: 0 });
+    expect(await bob.items.countBoard(undefined, "cats")).toMatchObject({ total: 0 });
+    expect(await bob.items.listBoard({ limit: 10, offset: 0, tag: "cats" })).toEqual([]);
+  });
+
+  it("lists tags with counts of live board items, alphabetically", async () => {
+    const { alice, bob, a } = await tagged();
+    await alice.tags.insert({ name: "empty" });
+    const names = (list: { name: string; count: number }[]) =>
+      list.map((t) => `${t.name}:${t.count}`);
+    expect(names(await alice.tags.listWithCounts())).toEqual(["Cats:2", "dogs:1", "empty:0"]);
+    await alice.items.trash(a.id);
+    expect(names(await alice.tags.listWithCounts())).toEqual(["Cats:1", "dogs:1", "empty:0"]);
+    expect(await bob.tags.listWithCounts()).toEqual([]);
   });
 });

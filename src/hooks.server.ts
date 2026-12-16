@@ -8,6 +8,7 @@ import { auth } from "./lib/server/auth";
 import { gate } from "./lib/server/authz";
 import { db } from "./lib/server/db";
 import { library } from "./lib/server/library";
+import { applySecurityHeaders } from "./lib/server/security-headers";
 
 getConfig();
 
@@ -22,7 +23,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   const decision = gate(event.locals.user, event.url.pathname);
   if (decision === "unauthorized") error(401, "Not signed in.");
   if (decision === "login") redirect(303, "/login");
-  return svelteKitHandler({
+  const response = await svelteKitHandler({
     event,
     resolve: (e) =>
       resolve(e, {
@@ -32,4 +33,5 @@ export const handle: Handle = async ({ event, resolve }) => {
     auth,
     building,
   });
+  return applySecurityHeaders(response, getConfig().auth.origin);
 };

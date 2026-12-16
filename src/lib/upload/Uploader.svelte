@@ -1,12 +1,11 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
   import { invalidateAll } from "$app/navigation";
   import UploadToast from "./UploadToast.svelte";
   import { createDragTracker } from "./drag-tracker.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { isTypingTarget } from "#lib/actions/registry.js";
   import { saveLinkRequest, type SaveLinkResult } from "#lib/links/client.js";
-  import { saveNoteRequest, type SaveNoteResult } from "#lib/notes/client.js";
+  import { createNote, type SaveNoteResult } from "#lib/notes/client.js";
   import { urlFromTransfer } from "#lib/link-url.js";
   import { toasts as sharedToasts } from "#lib/toast/toasts.svelte.js";
   import {
@@ -19,8 +18,6 @@
   type Props = {
     dragging?: boolean;
     overlay?: boolean;
-    toolbar?: boolean;
-    children?: Snippet;
     save?: (url: string) => Promise<SaveLinkResult>;
     saveNote?: (body: string) => Promise<SaveNoteResult>;
     toasts?: Pick<typeof sharedToasts, "success" | "error" | "note">;
@@ -28,10 +25,8 @@
   let {
     dragging = $bindable(false),
     overlay = true,
-    toolbar = true,
-    children,
     save = saveLinkRequest,
-    saveNote = saveNoteRequest,
+    saveNote = createNote,
     toasts = sharedToasts,
   }: Props = $props();
 
@@ -45,10 +40,12 @@
       void invalidateAll();
     },
     onFailed: (entry, file) =>
-      toasts.note("error", `Upload failed: ${entry.name}: ${entry.error}`, {
-        label: "Retry",
-        run: () => retryFromHistory(entry.id, file),
-      }),
+      toasts.note(
+        "error",
+        `Upload failed: ${entry.name}: ${entry.error}`,
+        { label: "Retry", run: () => retryFromHistory(entry.id, file) },
+        () => queue.entries.some((candidate) => candidate.id === entry.id && candidate.status === "error"),
+      ),
   });
 
   function retryFromHistory(id: number, file: File) {
@@ -180,14 +177,6 @@
   onchange={onChoose}
 />
 
-{#if toolbar}
-<div class="toolbar">
-  <button type="button" onclick={choose}>Upload images</button>
-  {@render children?.()}
-  <span class="hint">or paste, or drop files anywhere on the page</span>
-</div>
-{/if}
-
 {#if dragging && overlay}
   <div class="drop" role="presentation" aria-hidden="true">Drop images to upload</div>
 {/if}
@@ -201,24 +190,6 @@
 />
 
 <style>
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-    margin-bottom: var(--space-2);
-  }
-
-  .hint {
-    color: var(--color-text-muted);
-  }
-
-  @media (pointer: coarse) {
-    .hint {
-      display: none;
-    }
-  }
-
   .drop {
     position: fixed;
     inset: var(--space-2);
