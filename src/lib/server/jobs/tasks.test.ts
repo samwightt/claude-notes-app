@@ -198,6 +198,7 @@ describe("ocr sweep task", () => {
   const sweepTask = taskList[OCR_SWEEP_TASK] as (p: unknown, h: unknown) => Promise<void>;
 
   beforeEach(() => {
+    trackRun.mockClear();
     sweepMissingOcr
       .mockReset()
       .mockResolvedValue({ checked: 0, enqueued: 0, failed: 0, abandoned: 0 });
@@ -215,6 +216,15 @@ describe("ocr sweep task", () => {
     stubConfigEnv();
     await sweepTask({}, {});
     expect(sweepMissingOcr).not.toHaveBeenCalled();
+    expect(trackRun).not.toHaveBeenCalled();
+  });
+
+  it("records a summary of the sweep result", async () => {
+    stubConfigEnv({ OCR_URL: "http://ocr:8866" });
+    sweepMissingOcr.mockResolvedValue({ checked: 5, enqueued: 2, failed: 1, abandoned: 0 });
+    await sweepTask({}, {});
+    const recorded = trackRun.mock.calls.at(-1)![2];
+    expect(await recorded()).toBe("2 re-enqueued of 5 checked, 1 errors, 0 given up");
   });
 });
 
@@ -250,6 +260,7 @@ describe("purge trash task", () => {
     await (taskList[PURGE_TRASH_TASK] as (p: unknown, h: unknown) => Promise<void>)({}, {});
     expect(purgeTrash).toHaveBeenCalledWith({ db, storage });
     expect(trackRun).toHaveBeenCalledWith(db, PURGE_TRASH_TASK, expect.any(Function));
+    expect(await trackRun.mock.calls.at(-1)![2]()).toBe("2 removed");
   });
 });
 
