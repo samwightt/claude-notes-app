@@ -7,7 +7,7 @@ import { library } from "../lib/server/library";
 import { noteExcerpt, noteName } from "../lib/notes/excerpt";
 import { createLink } from "../lib/server/link-items";
 import { addLinkSchema, linkHost, linkSavedMessage } from "../lib/link-url";
-import { parseDateFilter } from "../lib/grid/date-filter";
+import { dateFilterQuery, parseDateFilter } from "../lib/grid/date-filter";
 import { PAGE_SIZE, pageCount, pageHref, parsePage } from "../lib/grid/pagination";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -28,6 +28,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     pages,
     total,
     counts: { images, notes, links },
+    dateQuery: dateFilterQuery(url.searchParams).toString(),
     items: rows.map((row) => {
       if (row.kind === "note") {
         return {

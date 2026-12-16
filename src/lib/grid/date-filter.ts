@@ -54,3 +54,19 @@ export function parseDateFilter(params: URLSearchParams): DateFilter {
     to: to ? new Date(startOf(to).getTime() + DAY_MS) : null,
   };
 }
+
+/** The valid, non-default filter params of a URL, as the board links should carry them. */
+export function dateFilterQuery(params: URLSearchParams): URLSearchParams {
+  const query = new URLSearchParams();
+  const fieldValue = parseOr(field, params.get("field"));
+  if (fieldValue && fieldValue !== "uploaded") query.set("field", fieldValue);
+  const sortValue = parseOr(sort, params.get("sort"));
+  if (sortValue && sortValue !== "newest") query.set("sort", sortValue);
+  const from = parseOr(day, params.get("from"));
+  const to = parseOr(day, params.get("to"));
+  if (from) query.set("from", from);
+  if (to) query.set("to", to);
+  const tz = parseOr(offset, params.get("tz"));
+  if ((from || to) && tz) query.set("tz", String(tz));
+  return query;
+}

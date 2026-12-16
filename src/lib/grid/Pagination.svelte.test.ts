@@ -46,4 +46,14 @@ describe("Pagination", () => {
     await expect.element(link).toHaveClass("button", "secondary");
     expect(getComputedStyle(link.element()).borderTopColor).not.toBe("rgba(0, 0, 0, 0)");
   });
+
+  it("carries the filter params on every link", async () => {
+    render(Pagination, { page: 2, pages: 3, query: "field=changed&from=2026-03-01" });
+    await expect
+      .element(page.getByRole("link", { name: "Newer" }))
+      .toHaveAttribute("href", "/?field=changed&from=2026-03-01");
+    await expect
+      .element(page.getByRole("link", { name: "Older" }))
+      .toHaveAttribute("href", "/?field=changed&from=2026-03-01&page=3");
+  });
 });

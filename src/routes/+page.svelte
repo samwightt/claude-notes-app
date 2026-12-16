@@ -6,12 +6,14 @@
   import NoteComposer from "#lib/notes/NoteComposer.svelte";
   import { countLabel } from "#lib/grid/count-label.js";
   import AddLink from "#lib/links/AddLink.svelte";
-  import { invalidateAll } from "$app/navigation";
+  import DateFilterBar from "#lib/grid/DateFilterBar.svelte";
+  import { goto, invalidateAll } from "$app/navigation";
 
   let { data } = $props();
   let uploader = $state<ReturnType<typeof Uploader>>();
   let dragging = $state(false);
-  const empty = $derived(data.items.length === 0);
+  const empty = $derived(data.items.length === 0 && !data.dateQuery);
+  const noMatches = $derived(data.items.length === 0 && !!data.dateQuery);
 </script>
 
 {#snippet addLink()}
@@ -31,13 +33,18 @@
       <span class="count">{countLabel(data.counts)}</span>
     {/if}
   </h2>
-  {#if empty}
+  {#if !empty}
+    <DateFilterBar query={data.dateQuery} onchange={(href) => void goto(href)} />
+  {/if}
+  {#if noMatches}
+    <p class="none">No items match this date filter.</p>
+  {:else if empty}
     <EmptyLibrary {dragging} onchoose={() => uploader?.choose()}>
       {@render addLink()}
     </EmptyLibrary>
   {:else}
-    <ImageGrid items={data.items} page={data.page} pages={data.pages} />
-    <Pagination page={data.page} pages={data.pages} />
+    <ImageGrid items={data.items} page={data.page} pages={data.pages} query={data.dateQuery} />
+    <Pagination page={data.page} pages={data.pages} query={data.dateQuery} />
   {/if}
 </section>
 
@@ -61,6 +68,13 @@
     border-bottom: 1px solid var(--color-border);
     border-radius: var(--radius) var(--radius) 0 0;
     font-size: var(--font-size);
+  }
+
+  .none {
+    margin: 0;
+    padding: var(--space-4);
+    color: var(--color-text-muted);
+    text-align: center;
   }
 
   .count {

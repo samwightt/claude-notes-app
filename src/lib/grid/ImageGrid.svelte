@@ -14,7 +14,12 @@
     | { id: string; kind: "image"; name: string | null }
     | { id: string; kind: "note"; name: string; excerpt: string }
     | ({ kind: "link" } & LinkTileItem);
-  let { items, page, pages }: { items: GridItem[]; page: number; pages: number } = $props();
+  let {
+    items,
+    page,
+    pages,
+    query = "",
+  }: { items: GridItem[]; page: number; pages: number; query?: string } = $props();
 
   function linkLabel(item: LinkTileItem) {
     const name = item.title ?? item.host;
@@ -52,7 +57,7 @@
     if (turning) return;
     turning = true;
     landing = arrival;
-    void Promise.resolve(goto(pageHref(target))).finally(async () => {
+    void Promise.resolve(goto(pageHref(target, new URLSearchParams(query)))).finally(async () => {
       turning = false;
       await tick();
       landing = null;
