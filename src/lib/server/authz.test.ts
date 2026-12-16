@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createTestDb } from "./db/test-helpers";
-import {
-  authz,
-  canSignUp,
-  gate,
-  isPublicPath,
-  requireUser,
-  type Resource,
-} from "./authz";
+import { authz, canSignUp, gate, isPublicPath, requireUser, type Resource } from "./authz";
 
 const db = await createTestDb();
 
@@ -64,7 +57,10 @@ describe("authz account rules", () => {
 
   it("requireUser passes on the message", () => {
     expect(() => requireUser(null, "Sign in to upload.")).toThrowError(
-      expect.objectContaining({ status: 401, body: expect.objectContaining({ message: "Sign in to upload." }) }),
+      expect.objectContaining({
+        status: 401,
+        body: expect.objectContaining({ message: "Sign in to upload." }),
+      }),
     );
   });
 
