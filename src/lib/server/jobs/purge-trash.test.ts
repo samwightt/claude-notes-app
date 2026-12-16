@@ -56,6 +56,25 @@ describe("purgeTrash", () => {
     expect(storage.keys().sort()).toEqual(["new.png"]);
   });
 
+  it("deletes the preview and favicon files of expired links", async () => {
+    const db = await createTestDb();
+    const storage = createMemoryStorage();
+    const alice = library(db, await createTestUser(db, "alice"));
+    await storage.put("links/a/image", new Uint8Array([1]));
+    await storage.put("links/a/favicon", new Uint8Array([1]));
+    const link = await alice.items.insert({
+      kind: "link",
+      url: "https://example.com/",
+      normalizedUrl: "https://example.com/",
+      fetchStatus: "ready",
+      imageKey: "links/a/image",
+      faviconKey: "links/a/favicon",
+    });
+    await alice.items.trash(link.id, daysAgo(15));
+    expect(await purgeTrash({ db, storage }, now)).toBe(1);
+    expect(storage.keys()).toEqual([]);
+  });
+
   it("does nothing when nothing has expired", async () => {
     const db = await createTestDb();
     expect(await purgeTrash({ db, storage: createMemoryStorage() }, now)).toBe(0);

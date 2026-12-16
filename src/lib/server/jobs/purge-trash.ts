@@ -20,12 +20,11 @@ export async function purgeTrash(
     const removed = await library(db, userId).items.purgeTrashedBefore(cutoff);
     purged += removed.length;
     for (const item of removed) {
-      if (!item.storageKey) continue;
-      for (const key of [
-        item.storageKey,
-        thumbnailKey(item.storageKey),
-        displayKey(item.storageKey),
-      ]) {
+      const keys = item.storageKey
+        ? [item.storageKey, thumbnailKey(item.storageKey), displayKey(item.storageKey)]
+        : [];
+      for (const key of [...keys, item.imageKey, item.faviconKey]) {
+        if (!key) continue;
         try {
           await storage.delete(key);
         } catch (error) {

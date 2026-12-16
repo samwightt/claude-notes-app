@@ -155,6 +155,28 @@ describe("library board with notes", () => {
     expect(await alice.items.imageNeighbours(image.id)).toMatchObject({ newerId: null, index: 1 });
   });
 
+  it("steps between every board kind and ignores trashed items and other users", async () => {
+    const { alice, bob } = await setup();
+    const link = (createdAt: Date) => ({
+      kind: "link" as const,
+      url: "https://example.com/",
+      normalizedUrl: "https://example.com/",
+      fetchStatus: "ready" as const,
+      createdAt,
+    });
+    const oldest = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
+    const middle = await alice.items.insert(link(at(2)));
+    const trashed = await alice.items.insert({ kind: "note", body: "gone", createdAt: at(3) });
+    await alice.items.trash(trashed.id);
+    const newest = await alice.items.insert({ kind: "note", body: "n", createdAt: at(4) });
+    await bob.items.insert(link(at(5)));
+    expect(await alice.items.boardNeighbours(middle.id)).toEqual({
+      newerId: newest.id,
+      olderId: oldest.id,
+      index: 1,
+    });
+  });
+
   it("steps between images past notes", async () => {
     const { alice } = await setup();
     const older = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
