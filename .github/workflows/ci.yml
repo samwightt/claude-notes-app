@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - run: pip install fastapi==0.136.* opencv-python-headless numpy -r ocr/requirements-dev.txt
+          python-version-file: ocr/.python-version
+      - run: pip install -r ocr/requirements-dev.txt
       - run: python -m pytest -q
         working-directory: ocr

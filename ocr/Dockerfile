@@ -1,4 +1,5 @@
-FROM python:3.11-slim-bookworm
+ARG PYTHON_VERSION=3.11
+FROM python:${PYTHON_VERSION}-slim-bookworm
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libgomp1 libglib2.0-0 libgl1 \
@@ -18,7 +19,7 @@ WORKDIR /app
 # PyPI has no linux/arm64 wheel for paddlepaddle; Paddle's own index does.
 RUN pip install "paddlepaddle==3.3.1" --extra-index-url https://www.paddlepaddle.org.cn/packages/stable/cpu/
 
-COPY requirements.txt .
+COPY requirements.txt requirements-base.txt ./
 RUN pip install -r requirements.txt
 
 COPY service.py server.py warmup.png entrypoint.sh ./
