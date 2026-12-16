@@ -29,6 +29,7 @@ const item = (id: string): DetailItem => ({
   longitude: null,
   cameraMake: null,
   cameraModel: null,
+  groupId: null,
 });
 
 const data = (position: number, overrides: Partial<GroupDetailData> = {}): GroupDetailData => ({

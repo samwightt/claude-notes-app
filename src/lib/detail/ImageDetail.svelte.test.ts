@@ -138,7 +138,7 @@ describe("image detail page", () => {
     input.files = files.files;
     input.dispatchEvent(new Event("change", { bubbles: true }));
     await expect.element(page.getByText("f.png")).toBeVisible();
-    await expect.element(page.getByText("offline")).toBeVisible();
+    await expect.element(page.getByText("1 failed")).toBeVisible();
     press("Escape");
     expect(mocks.goto).not.toHaveBeenCalled();
     await expect.element(page.getByText("f.png")).not.toBeInTheDocument();
