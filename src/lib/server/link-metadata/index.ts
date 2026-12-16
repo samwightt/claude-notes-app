@@ -20,7 +20,6 @@ export const MAX_URL_LENGTH = 2048;
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const ICON_RELS = new Map([
   ["icon", 0],
-  ["shortcut", 0],
   ["apple-touch-icon", 1],
   ["apple-touch-icon-precomposed", 1],
 ]);
@@ -29,7 +28,7 @@ const ANY_SIZE = 512;
 type IconCandidate = { href: string; size: number; rank: number; order: number };
 
 type Collected = {
-  meta: Map<string, string>;
+  meta: Map<string, string[]>;
   title: string | null;
   base: string | null;
   canonical: string | null;
@@ -41,7 +40,11 @@ function attr(element: Element, name: string) {
 }
 
 function clean(value: string | null | undefined, max: number) {
-  const collapsed = value?.replace(/\s+/g, " ").trim();
+  const collapsed = value
+    // eslint-disable-next-line no-control-regex
+    ?.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200d\ufffd\u2060\ufeff]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!collapsed) return null;
   const chars = Array.from(collapsed);
   return chars.length > max
@@ -54,10 +57,11 @@ function clean(value: string | null | undefined, max: number) {
 
 function resolveHttpUrl(value: string | null | undefined, base: URL) {
   const trimmed = value?.trim();
-  if (!trimmed || trimmed.length > MAX_URL_LENGTH) return null;
+  if (!trimmed) return null;
   try {
     const url = new URL(trimmed, base);
-    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+    const isHttp = url.protocol === "http:" || url.protocol === "https:";
+    return isHttp && url.href.length <= MAX_URL_LENGTH ? url.href : null;
   } catch {
     return null;
   }
@@ -91,8 +95,9 @@ function collect(html: string): Collected {
     if (node.tagName === "meta") {
       const key = (attr(node, "property") ?? attr(node, "name"))?.trim().toLowerCase();
       const content = attr(node, "content");
-      if (key && content !== undefined && !found.meta.has(key)) found.meta.set(key, content);
-    } else if (node.tagName === "title" && found.title === null) {
+      if (key && content !== undefined)
+        found.meta.set(key, [...(found.meta.get(key) ?? []), content]);
+    } else if (node.tagName === "title" && !clean(found.title, MAX_TITLE_LENGTH)) {
       found.title = node.childNodes.map((c) => ("value" in c ? c.value : "")).join("");
     } else if (node.tagName === "base" && found.base === null) {
       found.base = attr(node, "href") ?? null;
@@ -111,7 +116,7 @@ function collect(html: string): Collected {
 }
 
 function bestIcon(icons: IconCandidate[], base: URL) {
-  const sorted = [...icons].sort((a, b) => b.size - a.size || a.rank - b.rank || a.order - b.order);
+  const sorted = [...icons].sort((a, b) => a.rank - b.rank || b.size - a.size || a.order - b.order);
   for (const icon of sorted) {
     const url = resolveHttpUrl(icon.href, base);
     if (url) return url;
@@ -121,22 +126,29 @@ function bestIcon(icons: IconCandidate[], base: URL) {
 
 export function extractMetadata(html: string, baseUrl: string | URL): LinkMetadata {
   const pageUrl = new URL(baseUrl);
+  if (pageUrl.protocol !== "http:" && pageUrl.protocol !== "https:") {
+    throw new TypeError("Base URL must be http or https");
+  }
   const found = collect(html);
   const base = resolveHttpUrl(found.base, pageUrl);
   const resolveAgainst = base ? new URL(base) : pageUrl;
 
   const firstText = (keys: string[], max: number) => {
     for (const key of keys) {
-      const value = clean(found.meta.get(key), max);
-      if (value) return value;
+      for (const raw of found.meta.get(key) ?? []) {
+        const value = clean(raw, max);
+        if (value) return value;
+      }
     }
     return null;
   };
 
   const firstUrl = (keys: string[]) => {
     for (const key of keys) {
-      const url = resolveHttpUrl(found.meta.get(key), resolveAgainst);
-      if (url) return url;
+      for (const raw of found.meta.get(key) ?? []) {
+        const url = resolveHttpUrl(raw, resolveAgainst);
+        if (url) return url;
+      }
     }
     return null;
   };

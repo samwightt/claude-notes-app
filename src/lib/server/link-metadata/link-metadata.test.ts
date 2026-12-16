@@ -144,12 +144,30 @@ describe("extractMetadata", () => {
     expect(extractMetadata(html, PAGE).title).toBe("Real");
   });
 
+  it("uses a later duplicate tag when the first is empty or unusable", () => {
+    const html = `<meta property="og:title" content=""><meta property="og:title" content="Real">
+      <meta property="og:image" content="javascript:x"><meta property="og:image" content="/ok.png">
+      <title></title><title>Second</title>`;
+    expect(extractMetadata(html, PAGE)).toMatchObject({
+      title: "Real",
+      imageUrl: "https://www.example.com/ok.png",
+    });
+    expect(extractMetadata("<title></title><title>Second</title>", PAGE).title).toBe("Second");
+  });
+
+  it("strips control and zero-width characters", () => {
+    const html = `<meta property="og:title" content="a\u0000b\u200bc\u0007d">`;
+    expect(extractMetadata(html, PAGE).title).toBe("abcd");
+  });
+
   it("copes with malformed markup", () => {
-    const html = `<html><head><title>Broken <meta property="og:description" content="still found">
+    const html = `<html><head><title>Broken</title><meta property="og:description" content="still found">
       <meta property=og:image content=/x.png><link rel=icon href=/i.ico
       <body><div><p>unclosed <b>tags<<<>>> &bogus; </div>`;
     const meta = extractMetadata(html, PAGE);
     expect(meta.title).toEqual(expect.any(String));
+    expect(meta.description).toBe("still found");
+    expect(meta.imageUrl).toBe("https://www.example.com/x.png");
     expect(meta.siteName).toBe("www.example.com");
     expect(extractMetadata("<<<>>>&&&<meta", PAGE).siteName).toBe("www.example.com");
     expect(extractMetadata(`<meta property=og:image content=/x.png>`, PAGE).imageUrl).toBe(
@@ -239,6 +257,18 @@ describe("extractMetadata", () => {
       );
     });
 
+    it("prefers rel=icon over a larger apple-touch-icon and handles multi-token rels", () => {
+      const html = `<link rel="apple-touch-icon" sizes="180x180" href="/a.png"><link rel="alternate icon" sizes="32x32" href="/i.png">`;
+      expect(extractMetadata(html, PAGE).faviconUrl).toBe("https://www.example.com/i.png");
+      const precomposed = `<link rel="apple-touch-icon-precomposed" href="/p.png">`;
+      expect(extractMetadata(precomposed, PAGE).faviconUrl).toBe("https://www.example.com/p.png");
+    });
+
+    it("ignores malformed sizes and a bare shortcut rel", () => {
+      const html = `<link rel="icon" sizes="huge" href="/h.png"><link rel="icon" sizes="16x32" href="/r.png"><link rel="shortcut" href="/s.png">`;
+      expect(extractMetadata(html, PAGE).faviconUrl).toBe("https://www.example.com/r.png");
+    });
+
     it("does not treat stylesheet links as icons", () => {
       expect(extractMetadata(`<link rel="stylesheet" href="/s.css">`, PAGE).faviconUrl).toBe(
         "https://www.example.com/favicon.ico",
@@ -257,6 +287,45 @@ describe("extractMetadata", () => {
         extractMetadata(`<link rel="canonical" href="mailto:a@b.c">`, PAGE).canonicalUrl,
       ).toBeNull();
     });
+  });
+
+  it("accepts name/property interchangeably, twitter:image:src, and og:image before secure_url", () => {
+    expect(extractMetadata(`<meta name="og:title" content="N">`, PAGE).title).toBe("N");
+    expect(extractMetadata(`<meta property="twitter:title" content="P">`, PAGE).title).toBe("P");
+    expect(extractMetadata(`<meta name="twitter:image:src" content="/s.png">`, PAGE).imageUrl).toBe(
+      "https://www.example.com/s.png",
+    );
+    const both = `<meta property="og:image:secure_url" content="/secure.png"><meta property="og:image" content="/plain.png">`;
+    expect(extractMetadata(both, PAGE).imageUrl).toBe("https://www.example.com/plain.png");
+  });
+
+  it("applies <base> even when it comes after the tags that use it, and ignores it in no case", () => {
+    const html = `<meta property="og:image" content="a.png"><base href="https://b.example/x/">`;
+    expect(extractMetadata(html, PAGE).imageUrl).toBe("https://b.example/x/a.png");
+  });
+
+  it("reads tags inside <template> but not <noscript>", () => {
+    const html = `<template><meta property="og:title" content="T"></template>`;
+    expect(extractMetadata(html, PAGE).title).toBe("T");
+    const noscript = `<noscript><meta property="og:title" content="N"></noscript>`;
+    expect(extractMetadata(noscript, PAGE).title).toBeNull();
+  });
+
+  it("trims and encodes URLs with whitespace, and caps the resolved length", () => {
+    const spaced = `<meta property="og:image" content="  /my image.png ">`;
+    expect(extractMetadata(spaced, PAGE).imageUrl).toBe("https://www.example.com/my%20image.png");
+    const encoded = `<meta property="og:image" content="/${"%20 ".repeat(MAX_URL_LENGTH / 4)}">`;
+    expect(extractMetadata(encoded, PAGE).imageUrl).toBeNull();
+  });
+
+  it("handles http pages and IPv6 hosts", () => {
+    expect(extractMetadata("", "http://[::1]:3000/a").faviconUrl).toBe(
+      "http://[::1]:3000/favicon.ico",
+    );
+  });
+
+  it("throws for an invalid or non-http base URL", () => {
+    expect(() => extractMetadata("<title>x</title>", "ftp://example.com/")).toThrow(/http/);
   });
 
   it("throws for an invalid base URL", () => {
