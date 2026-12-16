@@ -48,7 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18.1
+        image: public.ecr.aws/docker/library/postgres:18.1
         env:
           POSTGRES_USER: smoke
           POSTGRES_PASSWORD: smokepassword1
