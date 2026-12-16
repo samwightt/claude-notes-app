@@ -37,6 +37,7 @@
 
   --gradient-tile-scrim: linear-gradient(rgb(0 0 0 / 0.55), transparent);
   --color-tile-control: #f2f2f2;
+  --filter-tile-control: drop-shadow(0 0 2px rgb(0 0 0 / 0.8));
   --gradient-bar: linear-gradient(light-dark(#f6f7f8, #4d5157), light-dark(#d9dce0, #3a3d42));
   --gradient-button: linear-gradient(#f0b955, #d38f26);
   --gradient-danger: linear-gradient(light-dark(#c8453b, #9a312a), light-dark(#a31f18, #772019));

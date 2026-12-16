@@ -89,7 +89,7 @@
   }
 
   svg {
-    filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.8));
+    filter: var(--filter-tile-control);
     width: 14px;
     height: 14px;
     fill: none;
@@ -123,7 +123,7 @@
     }
 
     .check input {
-      filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.7));
+      filter: var(--filter-tile-control);
     }
 
     :global(li) > .bar .tools {
