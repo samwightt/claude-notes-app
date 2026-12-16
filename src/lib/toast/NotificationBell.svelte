@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatDate } from "#lib/format-date.js";
   import { motionFly } from "#lib/motion.js";
   import { arrowAndVim } from "#lib/actions/registry.js";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
@@ -11,8 +12,6 @@
   let panel = $state<HTMLElement>();
   let button = $state<HTMLElement>();
   let root = $state<HTMLElement>();
-
-  const time = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 
   function toggle() {
     open = !open;
@@ -146,7 +145,7 @@
                   <span class="count">×{entry.count}</span>{/if}
               </span>
               <span class="meta">
-                {entry.kind} · {time.format(entry.at)}{#if isLive(entry)}
+                {entry.kind} · {formatDate("time", entry.at)}{#if isLive(entry)}
                   · showing now{/if}{#if entry.handled}
                   · done{/if}
               </span>

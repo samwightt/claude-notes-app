@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatDate } from "#lib/format-date.js";
   import { goto, invalidateAll } from "$app/navigation";
   import { onDestroy, tick, untrack } from "svelte";
   import { arrowAndVim } from "#lib/actions/registry.js";
@@ -24,7 +25,6 @@
   } = $props();
 
   const boardHref = $derived(pageHref(boardPage));
-  const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" });
 
   // svelte-ignore state_referenced_locally
   const autosave = createAutosave({
@@ -163,7 +163,7 @@
   <article bind:this={editor}>
     <div class="meta">
       <time datetime={new Date(note.createdAt).toISOString()}>
-        {dateFormat.format(new Date(note.createdAt))}
+        {formatDate("long", note.createdAt)}
       </time>
       {#if editing}
         <span class="status" role="status" data-state={autosave.status}>

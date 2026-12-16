@@ -1,3 +1,5 @@
+import type { SuperValidated } from "sveltekit-superforms";
+
 export type DetailItem = {
   id: string;
   title: string | null;
@@ -13,8 +15,13 @@ export type DetailItem = {
   cameraModel: string | null;
 };
 
+export type DetailTag = { id: string; name: string };
+
 export type DetailData = {
   item: DetailItem;
+  tags: DetailTag[];
+  knownTags: string[];
+  addTagForm: SuperValidated<{ name: string }>;
   newerId: string | null;
   olderId: string | null;
   strip: string[];
