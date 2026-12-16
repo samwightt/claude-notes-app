@@ -1,6 +1,7 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
   import { tick } from "svelte";
+  import InlinePanel from "#lib/capture/InlinePanel.svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
   import { saveNoteRequest } from "./client.js";
@@ -62,67 +63,44 @@
   ]);
 </script>
 
+<button
+  bind:this={opener}
+  type="button"
+  class="secondary"
+  aria-expanded={open}
+  onclick={show}
+>
+  New note
+</button>
 {#if open}
-  <form onsubmit={save} aria-label="New note">
-    <label>
-      <span>Note</span>
-      <textarea
-        bind:this={field}
-        bind:value={body}
-        rows="5"
-        maxlength={NOTE_MAX_LENGTH}
-        placeholder="Write something to keep"
-      ></textarea>
-    </label>
-    <div class="buttons">
-      <button type="submit" aria-busy={saving} disabled={body.trim() === ""}>Save note</button>
-      <button type="button" class="secondary" onclick={close}>Cancel</button>
-    </div>
-  </form>
-{:else}
-  <button bind:this={opener} type="button" class="secondary" onclick={show}>New note</button>
+  <InlinePanel
+    ariaLabel="New note"
+    label="Note"
+    saveLabel="Save note"
+    busy={saving}
+    canSave={body.trim() !== ""}
+    onsubmit={save}
+    oncancel={close}
+  >
+    <textarea
+      bind:this={field}
+      bind:value={body}
+      rows="5"
+      maxlength={NOTE_MAX_LENGTH}
+      placeholder="Write something to keep"
+    ></textarea>
+  </InlinePanel>
 {/if}
 
 <style>
-  form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-surface);
-  }
-
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  span {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-    text-transform: uppercase;
-  }
-
   textarea {
     resize: vertical;
     min-height: 6em;
   }
 
-  .buttons {
-    display: flex;
-    gap: var(--space-2);
-  }
-
   @media (max-width: 640px), (pointer: coarse) {
     button {
       min-height: var(--touch-target);
-    }
-
-    textarea {
-      font-size: var(--font-size-large);
     }
   }
 </style>

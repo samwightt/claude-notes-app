@@ -2,6 +2,7 @@
   import { defaults, superForm } from "sveltekit-superforms";
   import { valibot } from "sveltekit-superforms/adapters";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
+  import InlinePanel from "#lib/capture/InlinePanel.svelte";
   import { addLinkSchema } from "#lib/link-url.js";
   import { toasts as sharedToasts } from "#lib/toast/toasts.svelte.js";
   import { saveLinkRequest, type SaveLinkResult } from "./client.js";
@@ -72,65 +73,52 @@
   const message = $derived(serverError ?? $errors.url?.[0] ?? null);
 </script>
 
+<button
+  type="button"
+  class="secondary"
+  aria-expanded={open}
+  onclick={show}
+>
+  Add link
+</button>
 {#if open}
-  <form class="add-link" method="POST" action="?/addLink" use:enhance aria-label="Add a link">
-    <label>
-      Link
-      <!-- svelte-ignore a11y_autofocus -->
-      <input
-        name="url"
-        type="text"
-        inputmode="url"
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        placeholder="example.com/article"
-        autofocus
-        aria-invalid={message ? "true" : undefined}
-        aria-describedby={message ? "add-link-error" : undefined}
-        bind:value={$form.url}
-        oninput={() => (serverError = null)}
-      />
-    </label>
-    <button disabled={busy} aria-busy={busy}>Save link</button>
-    <button type="button" class="secondary" onclick={close}>Cancel</button>
-    {#if message}<p class="error" id="add-link-error" role="alert">{message}</p>{/if}
-  </form>
-{:else}
-  <button type="button" class="secondary" onclick={show}>Add link</button>
+  <InlinePanel
+    ariaLabel="Add a link"
+    label="Link"
+    saveLabel="Save link"
+    {busy}
+    error={message}
+    errorId="add-link-error"
+    oncancel={close}
+    method="POST"
+    action="?/addLink"
+    attach={(el) => {
+      const action = enhance(el);
+      return () => action?.destroy?.();
+    }}
+  >
+    <!-- svelte-ignore a11y_autofocus -->
+    <input
+      name="url"
+      type="text"
+      inputmode="url"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      placeholder="example.com/article"
+      autofocus
+      aria-invalid={message ? "true" : undefined}
+      aria-describedby={message ? "add-link-error" : undefined}
+      bind:value={$form.url}
+      oninput={() => (serverError = null)}
+    />
+  </InlinePanel>
 {/if}
 
 <style>
-  .add-link {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: var(--space-2);
-    flex: 1 1 100%;
-  }
-
-  label {
-    display: flex;
-    flex: 1 1 12em;
-    flex-direction: column;
-    text-align: left;
-    gap: var(--space-1);
-  }
-
-  input {
-    box-sizing: border-box;
-  }
-
   @media (max-width: 640px), (pointer: coarse) {
-    input,
     button {
       min-height: var(--touch-target);
     }
-  }
-
-  .error {
-    flex-basis: 100%;
-    margin: 0;
-    color: var(--color-error);
   }
 </style>

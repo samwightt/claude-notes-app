@@ -1,6 +1,8 @@
 import { page } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
+import "../app.css";
+import { registry } from "#lib/actions/registry.js";
 import Page from "./+page.svelte";
 
 vi.mock("$app/navigation", () => ({
@@ -133,5 +135,35 @@ describe("library page", () => {
     render(Page, { data: empty } as never);
     await expect.element(page.getByRole("button", { name: "New note" })).toBeVisible();
     expect(page.getByRole("heading", { name: /Library/ }).element().textContent).not.toMatch(/of/);
+  });
+
+  it("keeps Add link and New note on one row and opens panels below without moving them", async () => {
+    render(Page, {
+      data: {
+        ...empty,
+        items: [{ id: "i", kind: "image", name: "a.png" }],
+        total: 1,
+        counts: { images: 1, notes: 0, links: 0 },
+      },
+    } as never);
+    const link = page.getByRole("button", { name: "Add link" });
+    const note = page.getByRole("button", { name: "New note" });
+    const before = [link.element().getBoundingClientRect(), note.element().getBoundingClientRect()];
+    expect(before[0].top).toBe(before[1].top);
+
+    registry.dispatch("a");
+    const linkPanel = page.getByRole("form", { name: "Add a link" });
+    await expect.element(linkPanel).toBeVisible();
+    registry.dispatch("n");
+    const notePanel = page.getByRole("form", { name: "New note" });
+    await expect.element(notePanel).toBeVisible();
+
+    const after = [link.element().getBoundingClientRect(), note.element().getBoundingClientRect()];
+    expect(after.map((r) => [r.top, r.left])).toEqual(before.map((r) => [r.top, r.left]));
+    for (const panel of [linkPanel, notePanel]) {
+      const box = panel.element().getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(before[0].bottom);
+      expect(box.left).toBe(notePanel.element().getBoundingClientRect().left);
+    }
   });
 });
