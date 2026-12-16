@@ -14,7 +14,8 @@ test("browses 61 images across two pages", async ({ page }) => {
   const grid = page.getByRole("list").filter({ has: page.locator('a[href^="/items/"]') });
   await expect(grid.getByRole("link")).toHaveCount(60);
   await expect(page.getByText("61 images")).toBeVisible();
-  await expect(grid.getByRole("img", { name: "img-1.png" })).toBeVisible();
+  await expect(grid.getByRole("link", { name: "img-1.png" })).toBeVisible();
+  await expect(grid.getByTestId("thumbnail-placeholder")).toHaveCount(60);
 
   await page.getByRole("link", { name: "Older" }).click();
   await expect(page).toHaveURL(/\/\?page=2$/);
