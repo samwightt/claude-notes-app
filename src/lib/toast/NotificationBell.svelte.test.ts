@@ -1,0 +1,86 @@
+import { page, userEvent } from "vite-plus/test/browser";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { render } from "vitest-browser-svelte";
+import { registry } from "#lib/actions/registry.js";
+import NotificationBell from "./NotificationBell.svelte";
+import { createToasts } from "./toasts.svelte.js";
+
+describe("NotificationBell", () => {
+  it("opens the history with newest first, kind and time, and closes with Escape", async () => {
+    const toasts = createToasts();
+    render(NotificationBell, { toasts });
+    toasts.success("Older");
+    toasts.error("Newer");
+    await page.getByRole("button", { name: /Notifications/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Notification history" });
+    await expect.element(dialog).toBeVisible();
+    const items = dialog.getByRole("listitem").elements();
+    expect(items[0].textContent).toContain("Newer");
+    expect(items[0].textContent).toContain("error");
+    expect(items[1].textContent).toContain("success");
+    expect(registry.dispatch("Escape")).toBe(true);
+    await expect.element(dialog).not.toBeInTheDocument();
+  });
+
+  it("shows an unread indicator for new errors that clears on open", async () => {
+    const toasts = createToasts();
+    render(NotificationBell, { toasts });
+    toasts.error("Upload failed");
+    await expect
+      .element(page.getByRole("button", { name: "Notifications, unread error" }))
+      .toBeVisible();
+    await page.getByRole("button", { name: /Notifications/ }).click();
+    await expect.element(page.getByRole("button", { name: "Notifications" })).toBeVisible();
+    expect(toasts.hasUnreadError).toBe(false);
+  });
+
+  it("keeps the action on a history entry and runs it", async () => {
+    const toasts = createToasts(1);
+    render(NotificationBell, { toasts });
+    const run = vi.fn<() => void>();
+    toasts.success("Moved to trash", { action: { label: "Undo", run } });
+    await page.getByRole("button", { name: /Notifications/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Undo" }).click();
+    expect(run).toHaveBeenCalledOnce();
+    await expect
+      .element(page.getByRole("dialog").getByRole("button", { name: "Undo" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("toggles with the registered shortcut and navigates with arrows and vim keys", async () => {
+    const toasts = createToasts();
+    render(NotificationBell, { toasts });
+    const run = vi.fn<() => void>();
+    toasts.success("Third", { action: { label: "Undo", run } });
+    toasts.error("Second");
+    toasts.success("First");
+    await expect
+      .poll(() => registry.list().some((a) => a.id === "notifications.toggle"))
+      .toBe(true);
+    expect(registry.list().find((a) => a.id === "notifications.toggle")?.label).toBe(
+      "Show notification history",
+    );
+    expect(registry.dispatch("N")).toBe(true);
+    const dialog = page.getByRole("dialog", { name: "Notification history" });
+    await expect.element(dialog).toBeVisible();
+    expect(registry.dispatch("j")).toBe(true);
+    expect(registry.dispatch("ArrowDown")).toBe(true);
+    await expect
+      .poll(() => dialog.getByRole("listitem").elements()[2].classList.contains("selected"))
+      .toBe(true);
+    expect(registry.dispatch("Enter")).toBe(true);
+    expect(run).toHaveBeenCalledOnce();
+    expect(registry.dispatch("k")).toBe(true);
+    await expect
+      .poll(() => dialog.getByRole("listitem").elements()[1].classList.contains("selected"))
+      .toBe(true);
+    expect(registry.dispatch("N")).toBe(true);
+    await expect.element(dialog).not.toBeInTheDocument();
+  });
+
+  it("says so when there is no history", async () => {
+    render(NotificationBell, { toasts: createToasts() });
+    await userEvent.click(page.getByRole("button", { name: "Notifications" }));
+    await expect.element(page.getByText("Nothing yet.")).toBeVisible();
+  });
+});
