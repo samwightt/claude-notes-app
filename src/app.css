@@ -104,7 +104,6 @@ select:hover:not(:disabled) {
   display: block;
   width: 100%;
   box-sizing: border-box;
-  min-height: var(--touch-target);
 }
 
 input:disabled,
@@ -140,11 +139,6 @@ button,
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-}
-
-.touch {
-  min-height: var(--touch-target);
-  padding-block: 0;
 }
 
 button.secondary,
@@ -195,5 +189,22 @@ button[aria-busy="true"] {
 @media (prefers-reduced-motion: reduce) {
   button[aria-busy="true"] {
     animation: none;
+  }
+}
+
+@media (pointer: coarse) {
+  button,
+  .button,
+  nav a,
+  select,
+  textarea,
+  label:has(> input:is([type="radio"], [type="checkbox"])),
+  input:where(:not([type="radio"], [type="checkbox"], [type="file"])) {
+    min-height: var(--touch-target);
+  }
+
+  nav a {
+    display: inline-flex;
+    align-items: center;
   }
 }

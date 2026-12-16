@@ -1,6 +1,7 @@
 import { userEvent } from "vite-plus/test/browser";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import "./app.css";
+import { emulatePointer, touchTarget } from "./test/pointer";
 
 function mount(html: string) {
   const host = document.createElement("div");
@@ -84,5 +85,38 @@ describe("shared input states", () => {
     const input = mount("<input />").querySelector("input")!;
     await userEvent.keyboard("{Tab}");
     expect(getComputedStyle(input).outlineWidth).toBe("2px");
+  });
+});
+
+describe("control sizing by pointer type", () => {
+  const controls = `
+    <button>Save</button>
+    <a class="button" href="/">Older</a>
+    <input />
+    <select><option>a</option></select>
+    <nav><a href="/">Link</a></nav>`;
+
+  function heights(host: HTMLElement) {
+    return [...host.querySelectorAll<HTMLElement>("button, .button, input, select, nav a")].map(
+      (el) => el.getBoundingClientRect().height,
+    );
+  }
+
+  afterEach(() => emulatePointer("fine"));
+
+  it("keeps controls compact with a fine pointer", async () => {
+    await emulatePointer("fine");
+    expect(matchMedia("(pointer: coarse)").matches).toBe(false);
+    for (const height of heights(mount(controls))) expect(height).toBeLessThan(touchTarget() - 10);
+  });
+
+  it("makes every control at least the touch target with a coarse pointer", async () => {
+    await emulatePointer("coarse");
+    expect(matchMedia("(pointer: coarse)").matches).toBe(true);
+    const host = mount(controls);
+    const minimum = touchTarget();
+    const sizes = heights(host);
+    expect(sizes).toHaveLength(5);
+    for (const height of sizes) expect(height).toBeGreaterThanOrEqual(minimum);
   });
 });

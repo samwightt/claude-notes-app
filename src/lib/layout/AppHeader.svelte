@@ -63,16 +63,9 @@
   a {
     display: inline-flex;
     align-items: center;
-    min-height: var(--space-4);
     padding: 0 var(--space-2);
     color: inherit;
     text-decoration: none;
-  }
-
-  @media (max-width: 640px), (pointer: coarse) {
-    a {
-      min-height: var(--touch-target);
-    }
   }
 
   a:hover {

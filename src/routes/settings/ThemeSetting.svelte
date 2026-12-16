@@ -71,7 +71,6 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    min-height: var(--touch-target);
     padding: 0 var(--space-3);
     border: 1px solid var(--color-control-border);
     border-radius: var(--radius);

@@ -100,7 +100,7 @@
       />
     </label>
     {#if $setErrors.newPassword}<p class="error" role="alert">{$setErrors.newPassword}</p>{/if}
-    <button class="touch">Set password</button>
+    <button>Set password</button>
   </form>
 {:else}
   <p>Signed in with the username <strong>{username}</strong>.</p>
@@ -127,7 +127,7 @@
       />
     </label>
     {#if $changeErrors.newPassword}<p class="error" role="alert">{$changeErrors.newPassword}</p>{/if}
-    <button class="touch">Change password</button>
+    <button>Change password</button>
   </form>
 
   <div class="remove">
@@ -142,14 +142,14 @@
             bind:value={$removeData.currentPassword}
           />
         </label>
-        <button class="touch">Remove password</button>
-        <button type="button" class="touch plain" onclick={() => (removing = false)}>Cancel</button>
+        <button>Remove password</button>
+        <button type="button" class="plain" onclick={() => (removing = false)}>Cancel</button>
         {#if $removeErrors.currentPassword}
           <p class="error" role="alert">{$removeErrors.currentPassword}</p>
         {/if}
       </form>
     {:else}
-      <button class="touch"
+      <button
         type="button"
         disabled={!canRemove}
         aria-describedby={canRemove ? undefined : "last-method-note"}
