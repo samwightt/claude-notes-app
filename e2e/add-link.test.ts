@@ -18,8 +18,10 @@ test("adds a link from the board with the keyboard shortcut", async ({ page }) =
   await input.fill("example.com/article");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Link saved")).toBeVisible();
-  const link = page.getByRole("link", { name: "example.com" });
+  const link = page.getByRole("link", { name: "example.com, preview pending" });
   await expect(link).toHaveAttribute("href", "https://example.com/article");
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("data-status", "pending");
   await expect(page.getByText("Nothing saved yet.")).toHaveCount(0);
 
   await page.reload();

@@ -12,8 +12,7 @@ vi.mock("$app/navigation", () => ({
 
 const empty = {
   items: [],
-  links: [],
-  counts: { images: 0, notes: 0 },
+  counts: { images: 0, notes: 0, links: 0 },
   total: 0,
   page: 1,
   pages: 1,
@@ -34,7 +33,6 @@ describe("library page", () => {
           { id: "n", kind: "note", name: "Memo", excerpt: "Memo" },
           { id: "i", kind: "image", name: "a.png" },
         ],
-        links: [],
         counts: { images: 1, notes: 1 },
         total: 2,
         page: 1,
@@ -70,10 +68,25 @@ describe("library page", () => {
     expect(page.getByRole("button", { name: "Add link" }).elements()).toHaveLength(1);
   });
 
-  it("lists saved links instead of the empty state and keeps Add link in the toolbar", async () => {
-    const links = [{ id: "1", url: "https://a.example/", title: "a.example", status: "pending" }];
-    render(Page, { data: { ...empty, links } } as never);
-    await expect.element(page.getByRole("link", { name: "a.example" })).toBeVisible();
+  it("shows saved links in the grid instead of the empty state and keeps Add link in the toolbar", async () => {
+    const link = {
+      id: "1",
+      kind: "link",
+      url: "https://a.example/",
+      host: "a.example",
+      title: null,
+      siteName: null,
+      status: "pending",
+      hasImage: false,
+      hasFavicon: false,
+    };
+    render(Page, {
+      data: { ...empty, items: [link], total: 1, counts: { images: 0, notes: 0, links: 1 } },
+    } as never);
+    await expect
+      .element(page.getByRole("link", { name: "a.example, preview pending" }))
+      .toBeVisible();
+    await expect.element(page.getByText("1 link")).toBeVisible();
     await expect.element(page.getByText("Nothing saved yet.")).not.toBeInTheDocument();
     expect(page.getByRole("button", { name: "Add link" }).elements()).toHaveLength(1);
     expect(page.getByRole("button", { name: "Upload images" }).elements()).toHaveLength(1);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as v from "valibot";
-import { addLinkSchema, linkUrlSchema, normalizeLinkUrl, withScheme } from "./link-url";
+import { addLinkSchema, linkHost, linkUrlSchema, normalizeLinkUrl, withScheme } from "./link-url";
 
 describe("normalizeLinkUrl", () => {
   it("lowercases the host and drops the fragment and credentials", () => {
@@ -72,5 +72,16 @@ describe("addLinkSchema", () => {
     expect(parse("ftp://example.com").success).toBe(false);
     expect(parse("javascript:alert(1)").success).toBe(false);
     expect(parse("not a url").success).toBe(false);
+  });
+});
+
+describe("linkHost", () => {
+  it("drops www and keeps the rest of the host", () => {
+    expect(linkHost("https://www.example.com/a?b=1")).toBe("example.com");
+    expect(linkHost("http://blog.example.com:8080/")).toBe("blog.example.com");
+  });
+
+  it("falls back to the input when it is not a URL", () => {
+    expect(linkHost("nope")).toBe("nope");
   });
 });

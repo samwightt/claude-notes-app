@@ -18,6 +18,19 @@ const images = [
   { id: "c", kind: "image" as const, name: null },
 ];
 
+const link = (overrides: Record<string, unknown> = {}) => ({
+  id: "l",
+  kind: "link" as const,
+  url: "https://example.com/post",
+  host: "example.com",
+  title: "A fine post",
+  siteName: "Example",
+  status: "ready" as const,
+  hasImage: false,
+  hasFavicon: false,
+  ...overrides,
+});
+
 function press(key: string) {
   handleKeydown(registry, new KeyboardEvent("keydown", { key, cancelable: true }));
 }
@@ -137,6 +150,62 @@ describe("ImageGrid", () => {
     const tile = page.getByRole("link", { name: "Shopping list milk eggs" });
     await expect.element(tile).toHaveAttribute("href", "/items/n");
     await expect.element(tile).toHaveTextContent("Shopping list milk eggs");
+  });
+
+  it("opens a link tile's URL in a new tab without opener access", async () => {
+    render(ImageGrid, { items: [link()], page: 1, pages: 1 });
+    const tile = page.getByRole("link", { name: "A fine post" });
+    await expect.element(tile).toHaveAttribute("href", "https://example.com/post");
+    await expect.element(tile).toHaveAttribute("target", "_blank");
+    await expect.element(tile).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("names pending and failed links by their state", async () => {
+    render(ImageGrid, {
+      items: [
+        link({ id: "p", title: null, status: "pending" }),
+        link({ id: "f", title: null, host: "bad.example", status: "failed" }),
+      ],
+      page: 1,
+      pages: 1,
+    });
+    await expect
+      .element(page.getByRole("link", { name: "example.com, preview pending" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "bad.example, preview unavailable" }))
+      .toBeVisible();
+  });
+
+  it("reaches link tiles with arrow and vim keys, between other tiles", async () => {
+    render(ImageGrid, { items: [images[0], link(), images[1]], page: 1, pages: 1 });
+    press("l");
+    await expect.element(page.getByRole("link", { name: "a.png" })).toHaveFocus();
+    press("l");
+    await expect.element(page.getByRole("link", { name: "A fine post" })).toHaveFocus();
+    press("ArrowRight");
+    await expect.element(page.getByRole("link", { name: "b.png" })).toHaveFocus();
+    press("h");
+    press("h");
+    await expect.element(page.getByRole("link", { name: "a.png" })).toHaveFocus();
+  });
+
+  it("opens the selected link's URL with Enter instead of an item page", async () => {
+    render(ImageGrid, { items: [link()], page: 1, pages: 1 });
+    const open = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    press("Home");
+    (document.activeElement as HTMLElement).blur();
+    press("Enter");
+    expect(open).toHaveBeenCalledOnce();
+    expect(mocks.goto).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
+  it("does not offer Delete on a selected link", async () => {
+    render(ImageGrid, { items: [link()], page: 1, pages: 1 });
+    press("Home");
+    press("Delete");
+    expect(mocks.setTrashed).not.toHaveBeenCalled();
   });
 
   it("moves a selected note to the trash with Delete", async () => {

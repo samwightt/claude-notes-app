@@ -140,7 +140,7 @@ describe("library board with notes", () => {
     const newest = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(3) });
     await bob.items.insert({ kind: "note", body: "bob's note", createdAt: at(4) });
 
-    expect(await alice.items.countBoard()).toEqual({ images: 2, notes: 1, total: 3 });
+    expect(await alice.items.countBoard()).toEqual({ images: 2, notes: 1, links: 0, total: 3 });
     expect((await alice.items.listBoard({ limit: 10, offset: 0 })).map((r) => r.id)).toEqual([
       newest.id,
       note.id,
@@ -173,6 +173,47 @@ describe("library board with notes", () => {
     expect(await bob.items.listTrashed()).toEqual([]);
     expect(await alice.items.restore(note.id)).toBe(true);
     expect(await alice.items.countBoard()).toMatchObject({ notes: 1, total: 1 });
+  });
+});
+
+describe("library board with links", () => {
+  const link = (n: number, extra: object = {}) => ({
+    kind: "link" as const,
+    url: `https://example.com/${n}`,
+    normalizedUrl: `https://example.com/${n}`,
+    fetchStatus: "pending" as const,
+    createdAt: at(n),
+    ...extra,
+  });
+
+  it("interleaves links with images and notes and counts them", async () => {
+    const { alice, bob } = await setup();
+    const image = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
+    const saved = await alice.items.insert(link(2));
+    const note = await alice.items.insert({ kind: "note", body: "n", createdAt: at(3) });
+    await bob.items.insert(link(4));
+
+    expect(await alice.items.countBoard()).toEqual({ images: 1, notes: 1, links: 1, total: 3 });
+    expect((await alice.items.listBoard({ limit: 10, offset: 0 })).map((r) => r.id)).toEqual([
+      note.id,
+      saved.id,
+      image.id,
+    ]);
+    expect(await bob.items.countBoard()).toMatchObject({ links: 1, total: 1 });
+  });
+
+  it("leaves trashed links off the board", async () => {
+    const { alice } = await setup();
+    const saved = await alice.items.insert(link(1));
+    expect(await alice.items.trash(saved.id)).toBe(true);
+    expect(await alice.items.countBoard()).toMatchObject({ links: 0, total: 0 });
+  });
+
+  it("counts links ahead of an image in its board index", async () => {
+    const { alice } = await setup();
+    const image = await alice.items.insert({ kind: "image", ...imageFile(), createdAt: at(1) });
+    await alice.items.insert(link(2));
+    expect(await alice.items.imageNeighbours(image.id)).toMatchObject({ index: 1 });
   });
 });
 

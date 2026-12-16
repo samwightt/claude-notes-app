@@ -6,13 +6,12 @@
   import NoteComposer from "#lib/notes/NoteComposer.svelte";
   import { countLabel } from "#lib/grid/count-label.js";
   import AddLink from "#lib/links/AddLink.svelte";
-  import LinkList from "#lib/links/LinkList.svelte";
   import { invalidateAll } from "$app/navigation";
 
   let { data } = $props();
   let uploader = $state<ReturnType<typeof Uploader>>();
   let dragging = $state(false);
-  const empty = $derived(data.items.length === 0 && data.links.length === 0);
+  const empty = $derived(data.items.length === 0);
 </script>
 
 {#snippet addLink()}
@@ -37,11 +36,8 @@
       {@render addLink()}
     </EmptyLibrary>
   {:else}
-    <LinkList links={data.links} />
-    {#if data.items.length > 0}
-      <ImageGrid items={data.items} page={data.page} pages={data.pages} />
-      <Pagination page={data.page} pages={data.pages} />
-    {/if}
+    <ImageGrid items={data.items} page={data.page} pages={data.pages} />
+    <Pagination page={data.page} pages={data.pages} />
   {/if}
 </section>
 
