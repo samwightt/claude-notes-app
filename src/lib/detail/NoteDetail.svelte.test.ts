@@ -30,7 +30,7 @@ describe("NoteDetail", () => {
   });
 
   it("shows the whole note and links back to its board page", async () => {
-    render(NoteDetail, { note, boardPage: 3 });
+    render(NoteDetail, { note, boardPage: 3, newerId: null, olderId: null });
     await expect.element(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Edit note" })).toBeVisible();
     await expect
@@ -38,15 +38,45 @@ describe("NoteDetail", () => {
       .toHaveAttribute("href", "/?page=3");
   });
 
+  it("shows the first line only in the header", async () => {
+    render(NoteDetail, {
+      note: { ...note, name: "milk", body: "milk\neggs" },
+      boardPage: 1,
+      newerId: null,
+      olderId: null,
+    });
+    await expect.element(page.getByRole("heading", { name: "milk" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Edit note" })).toHaveTextContent("eggs");
+    await expect
+      .element(page.getByRole("button", { name: "Edit note" }))
+      .not.toHaveTextContent("milk");
+  });
+
+  it("links to the newer and older items and disables the missing end", async () => {
+    render(NoteDetail, { note, boardPage: 1, newerId: "n0", olderId: null });
+    await expect
+      .element(page.getByRole("link", { name: "← Newer" }))
+      .toHaveAttribute("href", "/items/n0");
+    await expect.element(page.getByRole("button", { name: "Older →" })).toBeDisabled();
+  });
+
+  it("steps with the arrow and vim keys", async () => {
+    render(NoteDetail, { note, boardPage: 1, newerId: "n0", olderId: "n2" });
+    handleKeydown(registry, new KeyboardEvent("keydown", { key: "ArrowLeft", cancelable: true }));
+    expect(mocks.goto).toHaveBeenLastCalledWith("/items/n0");
+    handleKeydown(registry, new KeyboardEvent("keydown", { key: "l", cancelable: true }));
+    expect(mocks.goto).toHaveBeenLastCalledWith("/items/n2");
+  });
+
   it("trashes the note and returns to the board", async () => {
-    render(NoteDetail, { note, boardPage: 1 });
+    render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
     await page.getByRole("button", { name: "Move to trash" }).click();
     expect(mocks.setTrashed).toHaveBeenCalledWith("n1", true);
     await vi.waitFor(() => expect(mocks.goto).toHaveBeenCalledWith("/"));
   });
 
   it("trashes with Delete and goes back with Escape", async () => {
-    render(NoteDetail, { note, boardPage: 1 });
+    render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
     handleKeydown(registry, new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
     expect(mocks.goto).toHaveBeenCalledWith("/");
     handleKeydown(registry, new KeyboardEvent("keydown", { key: "Delete", cancelable: true }));
@@ -65,7 +95,7 @@ describe("NoteDetail", () => {
       );
 
     it("starts editing on click and saves what was typed with Escape", async () => {
-      render(NoteDetail, { note, boardPage: 1 });
+      render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
       await page.getByRole("button", { name: "Edit note" }).click();
       const box = page.getByRole("textbox", { name: "Note text" });
       await expect.element(box).toHaveFocus();
@@ -81,13 +111,13 @@ describe("NoteDetail", () => {
     });
 
     it("starts editing with the Enter action", async () => {
-      render(NoteDetail, { note, boardPage: 1 });
+      render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
       key("Enter");
       await expect.element(page.getByRole("textbox", { name: "Note text" })).toHaveFocus();
     });
 
     it("autosaves after typing pauses, with one request for rapid typing", async () => {
-      render(NoteDetail, { note, boardPage: 1 });
+      render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
       await page.getByRole("button", { name: "Edit note" }).click();
       const box = page.getByRole("textbox", { name: "Note text" });
       await box.fill("a");
@@ -100,7 +130,7 @@ describe("NoteDetail", () => {
     });
 
     it("finishes editing when clicking outside", async () => {
-      render(NoteDetail, { note, boardPage: 1 });
+      render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
       await page.getByRole("button", { name: "Edit note" }).click();
       await page.getByRole("textbox", { name: "Note text" }).fill("changed");
       await page.getByRole("heading", { name: "Groceries" }).click();
@@ -110,7 +140,7 @@ describe("NoteDetail", () => {
 
     it("keeps the edit open and offers a retry when saving fails", async () => {
       mocks.put.mockResolvedValueOnce(false);
-      render(NoteDetail, { note, boardPage: 1 });
+      render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
       await page.getByRole("button", { name: "Edit note" }).click();
       await page.getByRole("textbox", { name: "Note text" }).fill("precious");
       key("Escape");
@@ -126,7 +156,7 @@ describe("NoteDetail", () => {
     });
 
     it("reverts an emptied note instead of saving it", async () => {
-      render(NoteDetail, { note, boardPage: 1 });
+      render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
       await page.getByRole("button", { name: "Edit note" }).click();
       await page.getByRole("textbox", { name: "Note text" }).fill("   ");
       key("Escape");
@@ -137,7 +167,7 @@ describe("NoteDetail", () => {
     });
 
     it("keeps Escape for editing instead of leaving the page", async () => {
-      render(NoteDetail, { note, boardPage: 1 });
+      render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
       await page.getByRole("button", { name: "Edit note" }).click();
       key("Escape");
       await expect.element(page.getByRole("button", { name: "Edit note" })).toBeVisible();
@@ -147,7 +177,7 @@ describe("NoteDetail", () => {
     });
 
     it("trims the text after saving and skips a reload when nothing changed", async () => {
-      render(NoteDetail, { note, boardPage: 1 });
+      render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
       await page.getByRole("button", { name: "Edit note" }).click();
       key("Escape");
       await expect.element(page.getByRole("button", { name: "Edit note" })).toBeVisible();
@@ -162,7 +192,7 @@ describe("NoteDetail", () => {
     });
 
     it("saves pending text when the page is left", async () => {
-      const view = await render(NoteDetail, { note, boardPage: 1 });
+      const view = await render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
       await page.getByRole("button", { name: "Edit note" }).click();
       await page.getByRole("textbox", { name: "Note text" }).fill("unsaved");
       await view.unmount();
@@ -170,7 +200,7 @@ describe("NoteDetail", () => {
     });
 
     it("saves pending text before moving the note to the trash", async () => {
-      render(NoteDetail, { note, boardPage: 1 });
+      render(NoteDetail, { note, boardPage: 1, newerId: null, olderId: null });
       await page.getByRole("button", { name: "Edit note" }).click();
       await page.getByRole("textbox", { name: "Note text" }).fill("last words");
       await page.getByRole("button", { name: "Move to trash" }).click();
