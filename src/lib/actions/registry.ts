@@ -30,6 +30,20 @@ export const arrowAndVim = {
   down: ["ArrowDown", "j"],
 };
 
+export const shiftArrowAndVim = {
+  left: ["Shift+ArrowLeft", "H"],
+  right: ["Shift+ArrowRight", "L"],
+  up: ["Shift+ArrowUp", "K"],
+  down: ["Shift+ArrowDown", "J"],
+};
+
+export const keyPairs = [...Object.values(arrowAndVim), ...Object.values(shiftArrowAndVim)];
+
+export function normalizeKey(event: KeyboardEvent) {
+  if (event.shiftKey && event.key.startsWith("Arrow")) return `Shift+${event.key}`;
+  return !event.shiftKey && event.key.length === 1 ? event.key.toLowerCase() : event.key;
+}
+
 export function createRegistry(
   options: { onCollision?: (collision: Collision) => void; catalog?: CatalogAction[] } = {},
 ) {
@@ -48,7 +62,7 @@ export function createRegistry(
 
   function register(...added: Action[]) {
     for (const action of added) {
-      for (const [arrow, vim] of Object.values(arrowAndVim)) {
+      for (const [arrow, vim] of keyPairs) {
         if (action.keys.includes(arrow) && !action.keys.includes(vim)) {
           throw new Error(`Action ${action.id} binds ${arrow} without ${vim}`);
         }
@@ -181,15 +195,10 @@ function activatesNatively(target: EventTarget | null, key: string) {
   return element.getAttribute?.("role") === "button";
 }
 
-function normalizeKey(event: KeyboardEvent) {
-  return !event.shiftKey && event.key.length === 1 ? event.key.toLowerCase() : event.key;
-}
-
 export function handleKeydown(registry: Registry, event: KeyboardEvent) {
   if (event.defaultPrevented) return false;
   if (event.ctrlKey || event.metaKey || event.altKey) return false;
   if (event.isComposing) return false;
-  if (event.shiftKey && event.key.startsWith("Arrow")) return false;
   const typing = isTypingTarget(event.target);
   if (typing && event.key.length === 1) return false;
   if (

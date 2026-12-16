@@ -1,11 +1,11 @@
-import { arrowAndVim, layers, type Registry } from "./registry.js";
+import { keyPairs, layers, type Registry } from "./registry.js";
 
 export type Overrides = Record<string, string[]>;
 
 export type KnownAction = ReturnType<Registry["known"]>[number];
 
 const partners = new Map(
-  Object.values(arrowAndVim).flatMap(([arrow, vim]) => [
+  keyPairs.flatMap(([arrow, vim]) => [
     [arrow, vim],
     [vim, arrow],
   ]),
@@ -30,6 +30,7 @@ const pageScopes: Record<string, string> = {
   link: "board",
   detail: "detail",
   filmstrip: "detail",
+  group: "detail",
   tags: "detail",
   trash: "trash",
   invites: "invites",

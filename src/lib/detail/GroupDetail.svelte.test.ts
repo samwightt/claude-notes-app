@@ -8,12 +8,22 @@ import "../../app.css";
 
 const mocks = vi.hoisted(() => ({
   goto: vi.fn<(href: string, options?: unknown) => Promise<void>>(),
+  invalidateAll: vi.fn<() => Promise<void>>(),
+  moveMember: vi.fn<(id: string, position: number) => Promise<boolean>>(),
+  removeMember: vi.fn<(id: string) => Promise<boolean>>(),
+  ungroup: vi.fn<(id: string) => Promise<boolean>>(),
 }));
 vi.mock("$app/navigation", () => ({
   goto: mocks.goto,
   beforeNavigate: vi.fn<() => void>(),
   afterNavigate: vi.fn<() => void>(),
-  invalidateAll: vi.fn<() => void>(),
+  invalidateAll: mocks.invalidateAll,
+}));
+vi.mock("./group-edit.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./group-edit.js")>()),
+  moveMember: mocks.moveMember,
+  removeMember: mocks.removeMember,
+  ungroup: mocks.ungroup,
 }));
 
 const item = (id: string): DetailItem => ({
@@ -40,8 +50,8 @@ const data = (position: number, overrides: Partial<GroupDetailData> = {}): Group
   ...overrides,
 });
 
-function press(key: string) {
-  handleKeydown(registry, new KeyboardEvent("keydown", { key, cancelable: true }));
+function press(key: string, init: KeyboardEventInit = {}) {
+  handleKeydown(registry, new KeyboardEvent("keydown", { key, cancelable: true, ...init }));
 }
 
 function swipe(target: Element, from: number, to: number) {
@@ -51,7 +61,13 @@ function swipe(target: Element, from: number, to: number) {
 }
 
 describe("group detail", () => {
-  beforeEach(() => mocks.goto.mockReset().mockResolvedValue());
+  beforeEach(() => {
+    mocks.goto.mockReset().mockResolvedValue();
+    mocks.invalidateAll.mockReset().mockResolvedValue();
+    mocks.moveMember.mockReset().mockResolvedValue(true);
+    mocks.removeMember.mockReset().mockResolvedValue(true);
+    mocks.ungroup.mockReset().mockResolvedValue(true);
+  });
 
   it("shows the current image, the position, the group text and the image metadata", async () => {
     render(GroupDetail, { data: data(2) });
@@ -111,5 +127,116 @@ describe("group detail", () => {
     render(GroupDetail, { data: data(1, { memberIds: [], item: null }) });
     await expect.element(page.getByText("This group has no images yet.")).toBeVisible();
     await expect.element(page.getByText("0 / 0")).toBeVisible();
+  });
+
+  describe("editing", () => {
+    async function edit(position = 2) {
+      render(GroupDetail, { data: data(position) });
+      await page.getByRole("button", { name: "Edit group" }).click();
+    }
+
+    it("lists the images with the current one selected", async () => {
+      await edit();
+      await expect.element(page.getByRole("list", { name: "Images in the group" })).toBeVisible();
+      await expect
+        .element(page.getByRole("button", { name: "Image 2", exact: true }))
+        .toHaveAttribute("aria-pressed", "true");
+      await expect.element(page.getByRole("button", { name: "Done" })).toBeVisible();
+    });
+
+    it("moves an image with its buttons and refreshes", async () => {
+      await edit();
+      await page.getByRole("button", { name: "Move image 2 earlier" }).click();
+      expect(mocks.moveMember).toHaveBeenCalledWith("b", 0);
+      await vi.waitFor(() => expect(mocks.invalidateAll).toHaveBeenCalled());
+    });
+
+    it("disables moving past the ends", async () => {
+      await edit();
+      await expect
+        .element(page.getByRole("button", { name: "Move image 1 earlier" }))
+        .toBeDisabled();
+      await expect.element(page.getByRole("button", { name: "Move image 3 later" })).toBeDisabled();
+    });
+
+    it("moves the selected image with Shift+arrow and its vim keys", async () => {
+      await edit();
+      press("ArrowRight", { shiftKey: true });
+      expect(mocks.moveMember).toHaveBeenLastCalledWith("b", 2);
+      press("H", { shiftKey: true });
+      expect(mocks.moveMember).toHaveBeenLastCalledWith("b", 0);
+    });
+
+    it("selects another image with the arrow and vim keys, then moves it", async () => {
+      await edit(1);
+      press("j");
+      press("ArrowDown");
+      press("L", { shiftKey: true });
+      expect(mocks.moveMember).not.toHaveBeenCalled();
+      press("k");
+      press("H", { shiftKey: true });
+      expect(mocks.moveMember).toHaveBeenLastCalledWith("b", 0);
+    });
+
+    it("reorders by dropping a row on another", async () => {
+      await edit();
+      const rows = page.getByRole("listitem");
+      const dataTransfer = new DataTransfer();
+      rows
+        .nth(2)
+        .element()
+        .dispatchEvent(new DragEvent("dragstart", { dataTransfer, bubbles: true }));
+      rows
+        .nth(0)
+        .element()
+        .dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }));
+      expect(mocks.moveMember).toHaveBeenCalledWith("c", 0);
+    });
+
+    it("removes an image with its button or the x key", async () => {
+      await edit();
+      await page.getByRole("button", { name: "Remove image 3 from the group" }).click();
+      expect(mocks.removeMember).toHaveBeenCalledWith("c");
+      press("x");
+      expect(mocks.removeMember).toHaveBeenLastCalledWith("b");
+    });
+
+    it("leaves the group page when the last image is removed", async () => {
+      render(GroupDetail, { data: data(1, { memberIds: ["a"] }) });
+      await page.getByRole("button", { name: "Edit group" }).click();
+      await page.getByRole("button", { name: "Remove image 1 from the group" }).click();
+      await vi.waitFor(() => expect(mocks.goto).toHaveBeenCalledWith("/"));
+    });
+
+    it("asks before ungrouping and then returns to the board", async () => {
+      await edit();
+      press("U", { shiftKey: true });
+      expect(mocks.ungroup).not.toHaveBeenCalled();
+      await expect.element(page.getByText(/Ungroup 3 images\?/)).toBeVisible();
+      await page.getByRole("button", { name: "Cancel" }).click();
+      expect(mocks.ungroup).not.toHaveBeenCalled();
+      press("U", { shiftKey: true });
+      await page.getByRole("button", { name: "Ungroup", exact: true }).click();
+      expect(mocks.ungroup).toHaveBeenCalledWith("g1");
+      await vi.waitFor(() => expect(mocks.goto).toHaveBeenCalledWith("/"));
+    });
+
+    it("ignores the edit keys outside edit mode", async () => {
+      render(GroupDetail, { data: data(2) });
+      press("x");
+      press("H", { shiftKey: true });
+      expect(mocks.removeMember).not.toHaveBeenCalled();
+      expect(mocks.moveMember).not.toHaveBeenCalled();
+      press("e");
+      await expect.element(page.getByRole("button", { name: "Done" })).toBeVisible();
+    });
+
+    it("shows an error when a change fails", async () => {
+      mocks.moveMember.mockResolvedValue(false);
+      await edit();
+      await page.getByRole("button", { name: "Move image 2 later" }).click();
+      await vi.waitFor(() => expect(mocks.moveMember).toHaveBeenCalled());
+      expect(mocks.invalidateAll).not.toHaveBeenCalled();
+    });
   });
 });
