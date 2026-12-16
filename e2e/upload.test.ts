@@ -84,3 +84,17 @@ test("choosing files with the u shortcut opens the picker", async ({ page }) => 
   await page.keyboard.press("u");
   expect(await chooser).toBeTruthy();
 });
+
+test("uploads a real image through storage and the database", async ({ page }) => {
+  await signUp(page);
+  await page.getByTestId("upload-input").setInputFiles({
+    name: "real.png",
+    mimeType: "image/png",
+    buffer: png,
+  });
+
+  const toast = page.getByRole("region", { name: "Uploads" });
+  await expect(toast.getByText("real.png")).toBeVisible();
+  await expect(toast.locator('[data-status="done"]')).toHaveCount(1);
+  await expect(toast.locator('[data-status="error"]')).toHaveCount(0);
+});
