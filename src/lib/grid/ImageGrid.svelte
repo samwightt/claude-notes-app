@@ -233,7 +233,7 @@
 <style>
   ul {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--tile-min) * var(--tile-scale)), 1fr));
     gap: var(--space-1);
     margin: 0;
     padding: var(--space-2);

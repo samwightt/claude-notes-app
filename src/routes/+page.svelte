@@ -14,15 +14,17 @@
   let { data } = $props();
   let uploader = $state<ReturnType<typeof Uploader>>();
   let dragging = $state(false);
+  let density = $derived(data.density);
   const empty = $derived(data.items.length === 0 && !data.tag);
 </script>
 
 <Uploader bind:this={uploader} bind:dragging overlay={!empty} />
 
-<section class="panel" data-wide>
+<section class="panel" data-wide data-density={density}>
   <LibraryHeader
     label={data.total > 0 ? rangeLabel(data.counts, data.page, PAGE_SIZE) : undefined}
     onupload={empty ? undefined : () => uploader?.choose()}
+    bind:density
   />
   <div class="actions">
     <AddLink onsaved={invalidateAll} />
