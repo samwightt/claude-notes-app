@@ -15,12 +15,15 @@ vi.mock("graphile-worker", () => ({ makeWorkerUtils }));
 import { stubConfigEnv } from "../test-env";
 
 const {
+  enqueueFetchLink,
   enqueueHash,
   enqueueOcr,
   enqueueThumbnail,
   OCR_MAX_ATTEMPTS,
   OCR_TASK,
   repairThumbnail,
+  FETCH_LINK_MAX_ATTEMPTS,
+  FETCH_LINK_TASK,
   HASH_MAX_ATTEMPTS,
   HASH_TASK,
   THUMBNAIL_MAX_ATTEMPTS,
@@ -63,6 +66,19 @@ describe("enqueueHash", () => {
       HASH_TASK,
       { itemId: "a", userId: "u" },
       { jobKey: `${HASH_TASK}:a`, maxAttempts: HASH_MAX_ATTEMPTS },
+    );
+  });
+});
+
+describe("enqueueFetchLink", () => {
+  it("adds a keyed, retried fetch job", async () => {
+    addJob.mockReset().mockResolvedValue();
+    makeWorkerUtils.mockReset().mockResolvedValue({ addJob, withPgClient });
+    await enqueueFetchLink("a", "u");
+    expect(addJob).toHaveBeenCalledWith(
+      FETCH_LINK_TASK,
+      { itemId: "a", userId: "u" },
+      { jobKey: `${FETCH_LINK_TASK}:a`, maxAttempts: FETCH_LINK_MAX_ATTEMPTS },
     );
   });
 });

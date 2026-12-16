@@ -10,6 +10,8 @@ export const HASH_TASK = "hash-image";
 export const HASH_MAX_ATTEMPTS = 5;
 export const OCR_TASK = "recognize-text";
 export const OCR_MAX_ATTEMPTS = 12;
+export const FETCH_LINK_TASK = "fetch-link";
+export const FETCH_LINK_MAX_ATTEMPTS = 5;
 
 export interface ThumbnailPayload {
   itemId: string;
@@ -55,6 +57,16 @@ export async function enqueueOcr(itemId: string, userId: string) {
   ).addJob(OCR_TASK, payload, {
     jobKey: `${OCR_TASK}:${itemId}`,
     maxAttempts: OCR_MAX_ATTEMPTS,
+  });
+}
+
+export async function enqueueFetchLink(itemId: string, userId: string) {
+  const payload: ThumbnailPayload = { itemId, userId };
+  await (
+    await getWorkerUtils()
+  ).addJob(FETCH_LINK_TASK, payload, {
+    jobKey: `${FETCH_LINK_TASK}:${itemId}`,
+    maxAttempts: FETCH_LINK_MAX_ATTEMPTS,
   });
 }
 
