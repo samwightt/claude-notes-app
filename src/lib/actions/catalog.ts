@@ -20,6 +20,13 @@ export const actionCatalog: CatalogAction[] = [
   { id: "filmstrip.next", label: "Next in filmstrip", keys: arrowAndVim.right, layer: "form" },
   { id: "group.previous", label: "Previous image in group", keys: arrowAndVim.left },
   { id: "group.next", label: "Next image in group", keys: arrowAndVim.right },
+  { id: "detail.edit-text", label: "Edit title and description", keys: ["e"] },
+  {
+    id: "detail.cancel-edit-text",
+    label: "Cancel editing the title and description",
+    keys: ["Escape"],
+    layer: "form",
+  },
   { id: "group.edit", label: "Edit the group", keys: ["e"] },
   {
     id: "group.select-previous",
