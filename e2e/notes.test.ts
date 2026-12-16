@@ -95,3 +95,21 @@ test("pasting text on the board creates a note", async ({ page }) => {
   });
   await expect(page.getByRole("link", { name: "Pasted idea" })).toBeVisible();
 });
+
+test("tags a note and finds it by that tag on the board", async ({ page }) => {
+  await addAuthenticator(page);
+  await createAccount(page, "Sam");
+
+  await page.getByRole("button", { name: "New note" }).click();
+  await page.getByRole("textbox", { name: "Note" }).fill("Shopping list\nmilk");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await page.getByRole("link", { name: "Shopping list" }).click();
+
+  const tags = page.getByRole("region", { name: "Tags" });
+  await tags.getByLabel("Add a tag").fill("Errands");
+  await tags.getByRole("button", { name: "Add", exact: true }).click();
+  await tags.getByRole("link", { name: "Errands" }).click();
+
+  await expect(page).toHaveURL(/\/\?tag=Errands$/);
+  await expect(page.getByRole("link", { name: "Shopping list" })).toBeVisible();
+});

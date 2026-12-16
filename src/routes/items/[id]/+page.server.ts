@@ -16,6 +16,11 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
   const { newerId, olderId, index } = await items.neighbours(item.id);
   const boardPage = Math.floor(index / PAGE_SIZE) + 1;
+  const tagData = {
+    tags: await tags.forItem(item.id),
+    knownTags: (await tags.list()).map((tag) => tag.name),
+    addTagForm: await superValidate(valibot(addTagSchema)),
+  };
   if (item.kind === "link") {
     return {
       kind: "link" as const,
@@ -33,6 +38,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         createdAt: item.createdAt,
         fetchedAt: item.fetchedAt,
       },
+      ...tagData,
       newerId,
       olderId,
       boardPage,
@@ -47,6 +53,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         body: item.body ?? "",
         createdAt: item.createdAt,
       },
+      ...tagData,
       newerId,
       olderId,
       boardPage,
@@ -77,9 +84,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       message,
       createdAt,
     })),
-    tags: await tags.forItem(item.id),
-    knownTags: (await tags.list()).map((tag) => tag.name),
-    addTagForm: await superValidate(valibot(addTagSchema)),
+    ...tagData,
     newerId,
     olderId,
     strip,
@@ -87,24 +92,24 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   };
 };
 
-async function imageLibrary(locals: App.Locals, id: string) {
+async function taggableLibrary(locals: App.Locals, id: string) {
   const user = requireUser(locals.user);
   const lib = library(db, user.id);
   const item = await lib.items.find(id);
-  if (item?.kind !== "image") error(404, "Image not found");
+  if (!item || !isBoardKind(item.kind)) error(404, "Item not found");
   return lib;
 }
 
 export const actions: Actions = {
   addTag: async ({ request, locals, params }) => {
-    const { tags } = await imageLibrary(locals, params.id);
+    const { tags } = await taggableLibrary(locals, params.id);
     const form = await superValidate(request, valibot(addTagSchema));
     if (!form.valid) return fail(400, { form });
     await tags.addToItem(params.id, form.data.name);
     return message(form, "Added");
   },
   removeTag: async ({ request, locals, params }) => {
-    const { tags } = await imageLibrary(locals, params.id);
+    const { tags } = await taggableLibrary(locals, params.id);
     const form = await superValidate(request, valibot(removeTagSchema));
     if (!form.valid) return fail(400, { form });
     await tags.removeFromItem(params.id, form.data.tagId);
