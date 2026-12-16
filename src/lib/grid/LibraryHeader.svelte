@@ -1,6 +1,9 @@
 <script lang="ts">
-  type Props = { label?: string; onupload?: () => void };
-  let { label, onupload }: Props = $props();
+  import DensitySwitch from "./DensitySwitch.svelte";
+  import type { Density } from "#lib/density.js";
+
+  type Props = { label?: string; onupload?: () => void; density?: Density };
+  let { label, onupload, density = $bindable() }: Props = $props();
 </script>
 
 <header>
@@ -8,12 +11,13 @@
     Library
     {#if label}<span class="count">{label}</span>{/if}
   </h2>
-  {#if onupload}
-    <div class="tools">
+  <div class="tools">
+    {#if density}<DensitySwitch bind:density />{/if}
+    {#if onupload}
       <span class="hint">or paste, or drop files anywhere on the page</span>
       <button type="button" onclick={onupload}>Upload images</button>
-    </div>
-  {/if}
+    {/if}
+  </div>
 </header>
 
 <style>
