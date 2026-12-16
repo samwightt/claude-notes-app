@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { defaults, superForm } from "sveltekit-superforms";
   import { valibot } from "sveltekit-superforms/adapters";
-  import { useActions } from "#lib/actions/use-actions.svelte.js";
   import InlinePanel from "#lib/capture/InlinePanel.svelte";
+  import { openPanel } from "#lib/capture/open-panel.svelte.js";
+  import { useActions } from "#lib/actions/use-actions.svelte.js";
   import { addLinkSchema } from "#lib/link-url.js";
   import { toasts as sharedToasts } from "#lib/toast/toasts.svelte.js";
   import { saveLinkRequest, type SaveLinkResult } from "./client.js";
@@ -14,7 +16,9 @@
   };
   let { save = saveLinkRequest, onsaved, toasts = sharedToasts }: Props = $props();
 
-  let open = $state(false);
+  const open = $derived(openPanel.current === "link");
+  let opener = $state<HTMLButtonElement>();
+  let input = $state<HTMLInputElement>();
   let busy = $state(false);
   let serverError = $state<string | null>(null);
 
@@ -35,20 +39,24 @@
         return;
       }
       toasts.success(result.message);
-      close();
+      await close();
       await onsaved?.();
     },
   });
 
-  function show() {
+  async function show() {
     serverError = null;
-    open = true;
+    openPanel.current = "link";
+    await tick();
+    input?.focus();
   }
 
-  function close() {
-    open = false;
+  async function close() {
+    openPanel.current = null;
     serverError = null;
     reset();
+    await tick();
+    opener?.focus();
   }
 
   useActions(() => [
@@ -56,7 +64,7 @@
       id: "link.add",
       label: "Add a link",
       keys: ["a"],
-      run: show,
+      run: () => void show(),
       enabled: () => !open,
     },
     {
@@ -65,7 +73,7 @@
       keys: ["Escape"],
       layer: "form",
       allowInInputs: true,
-      run: close,
+      run: () => void close(),
       enabled: () => open,
     },
   ]);
@@ -74,6 +82,7 @@
 </script>
 
 <button
+  bind:this={opener}
   type="button"
   class="secondary"
   aria-expanded={open}
@@ -89,7 +98,7 @@
     {busy}
     error={message}
     errorId="add-link-error"
-    oncancel={close}
+    oncancel={() => void close()}
     method="POST"
     action="?/addLink"
     attach={(el) => {
@@ -97,7 +106,6 @@
       return () => action?.destroy?.();
     }}
   >
-    <!-- svelte-ignore a11y_autofocus -->
     <input
       name="url"
       type="text"
@@ -106,7 +114,7 @@
       autocapitalize="off"
       spellcheck="false"
       placeholder="example.com/article"
-      autofocus
+      bind:this={input}
       aria-invalid={message ? "true" : undefined}
       aria-describedby={message ? "add-link-error" : undefined}
       bind:value={$form.url}

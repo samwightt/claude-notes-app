@@ -1,26 +1,27 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
   import { tick } from "svelte";
-  import InlinePanel from "#lib/capture/InlinePanel.svelte";
   import { useActions } from "#lib/actions/use-actions.svelte.js";
+  import InlinePanel from "#lib/capture/InlinePanel.svelte";
+  import { openPanel } from "#lib/capture/open-panel.svelte.js";
   import { toasts } from "#lib/toast/toasts.svelte.js";
   import { saveNoteRequest } from "./client.js";
   import { NOTE_MAX_LENGTH } from "./excerpt.js";
 
-  let open = $state(false);
+  const open = $derived(openPanel.current === "note");
   let body = $state("");
   let saving = $state(false);
   let field = $state<HTMLTextAreaElement>();
   let opener = $state<HTMLButtonElement>();
 
   async function show() {
-    open = true;
+    openPanel.current = "note";
     await tick();
     field?.focus();
   }
 
   async function close() {
-    open = false;
+    openPanel.current = null;
     body = "";
     await tick();
     opener?.focus();
@@ -56,6 +57,7 @@
       id: "note.cancel",
       label: "Cancel the new note",
       keys: ["Escape"],
+      layer: "form",
       run: () => void close(),
       enabled: () => open,
       allowInInputs: true,

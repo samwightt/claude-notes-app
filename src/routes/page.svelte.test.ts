@@ -1,7 +1,8 @@
 import { page } from "vite-plus/test/browser";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import "../app.css";
+import { openPanel } from "#lib/capture/open-panel.svelte.js";
 import { registry } from "#lib/actions/registry.js";
 import Page from "./+page.svelte";
 
@@ -21,6 +22,8 @@ const empty = {
 };
 
 describe("library page", () => {
+  afterEach(() => (openPanel.current = null));
+
   it("shows the empty state with a single upload button", async () => {
     render(Page, { data: empty } as never);
     await expect.element(page.getByText("Nothing saved yet.")).toBeVisible();
@@ -137,7 +140,7 @@ describe("library page", () => {
     expect(page.getByRole("heading", { name: /Library/ }).element().textContent).not.toMatch(/of/);
   });
 
-  it("keeps Add link and New note on one row and opens panels below without moving them", async () => {
+  it("keeps Add link and New note on one row and opens one panel at a time below them", async () => {
     render(Page, {
       data: {
         ...empty,
@@ -157,13 +160,21 @@ describe("library page", () => {
     registry.dispatch("n");
     const notePanel = page.getByRole("form", { name: "New note" });
     await expect.element(notePanel).toBeVisible();
+    await expect.element(linkPanel).not.toBeInTheDocument();
 
     const after = [link.element().getBoundingClientRect(), note.element().getBoundingClientRect()];
     expect(after.map((r) => [r.top, r.left])).toEqual(before.map((r) => [r.top, r.left]));
-    for (const panel of [linkPanel, notePanel]) {
-      const box = panel.element().getBoundingClientRect();
-      expect(box.top).toBeGreaterThanOrEqual(before[0].bottom);
-      expect(box.left).toBe(notePanel.element().getBoundingClientRect().left);
-    }
+    expect(notePanel.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      before[0].bottom,
+    );
+
+    registry.dispatch("Escape");
+    await expect.element(notePanel).not.toBeInTheDocument();
+  });
+
+  it("offers both capture buttons in the empty state too", async () => {
+    render(Page, { data: empty } as never);
+    await expect.element(page.getByRole("button", { name: "Add link" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "New note" })).toBeVisible();
   });
 });
