@@ -87,12 +87,12 @@
   <form method="POST" use:setEnhance aria-label="Set a password">
     <label>
       Username
-      <input name="username" autocomplete="username" bind:value={$setData.username} />
+      <input class="block-input" name="username" autocomplete="username" bind:value={$setData.username} />
     </label>
     {#if $setErrors.username}<p class="error" role="alert">{$setErrors.username}</p>{/if}
     <label>
       New password
-      <input
+      <input class="block-input"
         name="newPassword"
         type="password"
         autocomplete="new-password"
@@ -100,14 +100,14 @@
       />
     </label>
     {#if $setErrors.newPassword}<p class="error" role="alert">{$setErrors.newPassword}</p>{/if}
-    <button>Set password</button>
+    <button class="touch">Set password</button>
   </form>
 {:else}
   <p>Signed in with the username <strong>{username}</strong>.</p>
   <form method="POST" use:changeEnhance aria-label="Change your password">
     <label>
       Current password
-      <input
+      <input class="block-input"
         name="currentPassword"
         type="password"
         autocomplete="current-password"
@@ -119,7 +119,7 @@
     {/if}
     <label>
       New password
-      <input
+      <input class="block-input"
         name="newPassword"
         type="password"
         autocomplete="new-password"
@@ -127,7 +127,7 @@
       />
     </label>
     {#if $changeErrors.newPassword}<p class="error" role="alert">{$changeErrors.newPassword}</p>{/if}
-    <button>Change password</button>
+    <button class="touch">Change password</button>
   </form>
 
   <div class="remove">
@@ -135,21 +135,21 @@
       <form method="POST" use:removeEnhance aria-label="Confirm removing your password">
         <label>
           Current password
-          <input
+          <input class="block-input"
             name="currentPassword"
             type="password"
             autocomplete="current-password"
             bind:value={$removeData.currentPassword}
           />
         </label>
-        <button>Remove password</button>
-        <button type="button" class="plain" onclick={() => (removing = false)}>Cancel</button>
+        <button class="touch">Remove password</button>
+        <button type="button" class="touch plain" onclick={() => (removing = false)}>Cancel</button>
         {#if $removeErrors.currentPassword}
           <p class="error" role="alert">{$removeErrors.currentPassword}</p>
         {/if}
       </form>
     {:else}
-      <button
+      <button class="touch"
         type="button"
         disabled={!canRemove}
         aria-describedby={canRemove ? undefined : "last-method-note"}
@@ -179,17 +179,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-  }
-
-  input {
-    padding: var(--space-1);
-    min-height: var(--touch-target);
-    box-sizing: border-box;
-  }
-
-  button {
-    min-height: var(--touch-target);
-    padding: 0 var(--space-3);
   }
 
   button:disabled {

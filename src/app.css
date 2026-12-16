@@ -100,6 +100,13 @@ select:hover:not(:disabled) {
   transition: border-color var(--duration-fast) var(--ease);
 }
 
+.block-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--touch-target);
+}
+
 input:disabled,
 textarea:disabled,
 select:disabled {
@@ -133,6 +140,11 @@ button,
   text-align: center;
   text-decoration: none;
   cursor: pointer;
+}
+
+.touch {
+  min-height: var(--touch-target);
+  padding-block: 0;
 }
 
 button.secondary,

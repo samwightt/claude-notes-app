@@ -13,7 +13,7 @@
     </form>
     {#if form?.link}
       <p>Copy this link now. It is not shown again.</p>
-      <input readonly value={form.link} onfocus={(e) => e.currentTarget.select()} />
+      <input class="block-input" readonly value={form.link} onfocus={(e) => e.currentTarget.select()} />
     {/if}
   </div>
 </section>
@@ -37,11 +37,5 @@
 
   .body {
     padding: var(--space-3);
-  }
-
-  input {
-    display: block;
-    width: 100%;
-    box-sizing: border-box;
   }
 </style>

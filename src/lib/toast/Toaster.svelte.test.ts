@@ -15,4 +15,11 @@ describe("Toaster", () => {
     await page.getByRole("button", { name: "Dismiss" }).first().click();
     await expect.element(page.getByText("Passkey added")).not.toBeInTheDocument();
   });
+
+  it("gives the dismiss button the shared touch target style", async () => {
+    const toasts = createToasts();
+    render(Toaster, { toasts });
+    toasts.success("Saved");
+    await expect.element(page.getByRole("button", { name: "Dismiss" })).toHaveClass("touch");
+  });
 });
