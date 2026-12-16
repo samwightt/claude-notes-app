@@ -1,6 +1,7 @@
 import adapter from "@sveltejs/adapter-node";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { defineConfig } from "vite-plus";
+import { stubAppRequests, takeUnexpectedRequests } from "./src/test/browser-commands";
 import { playwright } from "vite-plus/test/browser-playwright";
 
 export default defineConfig({
@@ -26,6 +27,7 @@ export default defineConfig({
           name: "server",
           environment: "node",
           testTimeout: 30_000,
+          globalSetup: ["src/lib/server/db/global-setup.ts"],
           include: ["src/**/*.test.ts"],
           exclude: ["src/**/*.svelte.test.ts"],
         },
@@ -34,10 +36,13 @@ export default defineConfig({
         extends: true,
         test: {
           name: "client",
+          testTimeout: 30_000,
+          setupFiles: ["src/test/client-setup.ts"],
           include: ["src/**/*.svelte.test.ts"],
           exclude: ["src/lib/server/**"],
           browser: {
             enabled: true,
+            commands: { stubAppRequests, takeUnexpectedRequests },
             headless: true,
             provider: playwright({ launchOptions: { executablePath: process.env.PW_CHROMIUM } }),
             instances: [{ browser: "chromium" }],
