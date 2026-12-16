@@ -42,13 +42,21 @@ def create_app(engine, max_bytes: int = MAX_BYTES) -> FastAPI:
     @app.post("/ocr")
     async def ocr(request: Request):
         declared = request.headers.get("content-length")
-        if declared and int(declared) > max_bytes:
-            raise HTTPException(413, "image too large")
-        body = await request.body()
+        if declared is not None:
+            if not declared.isascii() or not declared.isdigit() or len(declared) > 15:
+                raise HTTPException(400, "invalid content-length")
+            if int(declared) > max_bytes:
+                raise HTTPException(413, "image too large")
+        chunks = []
+        received = 0
+        async for chunk in request.stream():
+            received += len(chunk)
+            if received > max_bytes:
+                raise HTTPException(413, "image too large")
+            chunks.append(chunk)
+        body = b"".join(chunks)
         if not body:
             raise HTTPException(400, "empty body")
-        if len(body) > max_bytes:
-            raise HTTPException(413, "image too large")
         image = cv2.imdecode(np.frombuffer(body, np.uint8), cv2.IMREAD_UNCHANGED)
         if image is None:
             raise HTTPException(415, "not a readable image")
