@@ -17,7 +17,7 @@ async function ownedTag(locals: App.Locals, name: string) {
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   const { lib, tag } = await ownedTag(locals, params.name);
-  if (tag.name !== params.name) redirect(308, `/tags/${encodeURIComponent(tag.name)}`);
+  if (tag.name !== params.name) redirect(307, `/tags/${encodeURIComponent(tag.name)}`);
   return {
     tag: { id: tag.id, name: tag.name, description: tag.description },
     aliases: await lib.tags.aliasesFor(tag.id),

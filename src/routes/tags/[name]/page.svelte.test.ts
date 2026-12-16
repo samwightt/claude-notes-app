@@ -42,6 +42,16 @@ describe("tag page", () => {
     await expect.element(page.getByRole("textbox", { name: "Add an alias" })).toBeVisible();
   });
 
+  it("does not remove an alias when Delete is pressed while typing", async () => {
+    render(Page, { data: await data([{ id: "a1", alias: "lol" }]) } as never);
+    const remove = page.getByRole("button", { name: "Remove alias lol" }).element() as HTMLElement;
+    const onclick = vi.fn<(e: Event) => void>((e) => e.preventDefault());
+    remove.addEventListener("click", onclick);
+    remove.focus();
+    registry.dispatch("Delete", false, true);
+    expect(onclick).not.toHaveBeenCalled();
+  });
+
   it("links to the images with the tag", async () => {
     render(Page, { data: await data([]) } as never);
     await expect

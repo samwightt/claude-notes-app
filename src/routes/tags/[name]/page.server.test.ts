@@ -59,13 +59,13 @@ describe("/tags/[name] load", () => {
 
   it("redirects an alias to the canonical tag page", async () => {
     await expect(get("alice", "funny")).rejects.toMatchObject({
-      status: 308,
+      status: 307,
       location: "/tags/humor",
     });
   });
 
   it("redirects a different spelling of the name to the canonical page", async () => {
-    await expect(get("alice", "HUMOR")).rejects.toMatchObject({ status: 308 });
+    await expect(get("alice", "HUMOR")).rejects.toMatchObject({ status: 307 });
   });
 
   it("404s for a missing tag and for another user's tag", async () => {
@@ -91,6 +91,11 @@ describe("/tags/[name] actions", () => {
     expect(await status(post("addAlias", "alice", "humor", { alias: "meme" }))).toBe(409);
     expect(await status(post("addAlias", "alice", "humor", { alias: "lol" }))).toBe(409);
     expect(await alice.tags.aliasesFor(humor.id)).toEqual(before);
+  });
+
+  it("rejects a malformed alias id and an over-long alias", async () => {
+    expect(await status(post("removeAlias", "alice", "humor", { aliasId: "nope" }))).toBe(400);
+    expect(await status(post("addAlias", "alice", "humor", { alias: "x".repeat(101) }))).toBe(400);
   });
 
   it("rejects an empty alias", async () => {
