@@ -48,7 +48,7 @@ Migrations run again on every `up`; the data lives in the `pgdata` and `s3data` 
 
 ## Importing from MyMind
 
-With the stack running: `docker compose -f compose.prod.yaml run --rm -v /path/to/export:/export:ro app node_modules/.bin/tsx scripts/import-mymind.ts /export --user <user-id>` (the id is in the `user` table). Re-running skips what is already imported.
+With the stack running: `docker compose -f compose.prod.yaml run --rm -v /path/to/export:/export:ro app node dist/import-mymind.mjs /export --user <user-id>` (the id is in the `user` table). Re-running skips what is already imported.
 
 ## Object store credentials
 

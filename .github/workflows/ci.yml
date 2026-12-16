@@ -46,6 +46,20 @@ jobs:
 
   docker-build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:18.1
+        env:
+          POSTGRES_USER: smoke
+          POSTGRES_PASSWORD: smokepassword1
+          POSTGRES_DB: smoke
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U smoke -d smoke" --health-interval 5s --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t magpie-app .
+      - run: docker build --build-arg NODE_IMAGE=public.ecr.aws/docker/library/node:22-bookworm-slim -t magpie-app .
+      - run: scripts/smoke-image.sh magpie-app
+        env:
+          DATABASE_URL: postgres://smoke:smokepassword1@127.0.0.1:5432/smoke

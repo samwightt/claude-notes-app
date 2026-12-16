@@ -90,6 +90,9 @@ importers:
       drizzle-kit:
         specifier: 1.0.0-rc.6
         version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.3)(@types/pg@8.23.1)(arktype@2.2.10)(better-sqlite3@12.11.1)(pg@8.23.1)(typebox@1.4.9)(valibot@1.6.0(typescript@6.0.3))(zod@4.6.7))
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       playwright:
         specifier: 1.66.0
         version: 1.66.0

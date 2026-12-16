@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
+    "build:runtime": "node scripts/bundle-runtime.mjs",
     "preview": "vp preview",
     "worker": "tsx src/worker.ts",
     "import:mymind": "tsx scripts/import-mymind.ts",
@@ -52,6 +53,7 @@
     "@vite-pwa/sveltekit": "^2.0.6",
     "@vitest/browser-playwright": "^5.1.2",
     "drizzle-kit": "1.0.0-rc.6",
+    "esbuild": "^0.28.2",
     "playwright": "1.66.0",
     "svelte": "^5.57.3",
     "svelte-check": "^4.7.8",
