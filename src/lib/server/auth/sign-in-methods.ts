@@ -54,12 +54,10 @@ export function mapLastMethodErrors<T extends (options: never) => DBAdapter>(fac
           throw asLastMethodError(error);
         }
       };
-    return {
-      ...adapter,
-      delete: mapped(adapter.delete),
-      deleteMany: mapped(adapter.deleteMany),
-      transaction: mapped(adapter.transaction),
-    } as DBAdapter;
+    adapter.delete = mapped(adapter.delete);
+    adapter.deleteMany = mapped(adapter.deleteMany);
+    adapter.transaction = mapped(adapter.transaction);
+    return adapter;
   };
   return wrapped as T;
 }

@@ -1,3 +1,4 @@
+import type { DBAdapter } from "better-auth";
 import { describe, expect, it } from "vite-plus/test";
 import {
   asLastMethodError,
@@ -5,6 +6,7 @@ import {
   assertCanRemovePasskey,
   hasPassword,
   lastMethodMessage,
+  mapLastMethodErrors,
   signInMethodGuard,
 } from "./sign-in-methods";
 import { setupAuth as setup } from "./test-helpers";
@@ -228,5 +230,41 @@ describe("asLastMethodError", () => {
   it("passes other errors through unchanged", () => {
     const other = new Error("boom");
     expect(asLastMethodError(other)).toBe(other);
+  });
+});
+
+describe("mapLastMethodErrors", () => {
+  const boom = new Error("boom");
+  const fake = () =>
+    ({
+      id: "fake",
+      delete: async () => {
+        throw boom;
+      },
+      deleteMany: async () => {
+        throw { cause: { code: "23514" } };
+      },
+      transaction: async (cb: () => Promise<unknown>) => cb(),
+    }) as unknown as DBAdapter;
+
+  it("keeps the same adapter instance and passes other errors through", async () => {
+    const instance = fake();
+    const adapter = mapLastMethodErrors((() => instance) as (options: never) => DBAdapter)(
+      undefined as never,
+    );
+    expect(adapter).toBe(instance);
+    await expect(adapter.delete({} as never)).rejects.toBe(boom);
+  });
+
+  it("maps the trigger error from deleteMany and transactions", async () => {
+    const adapter = mapLastMethodErrors((() => fake()) as (options: never) => DBAdapter)(
+      undefined as never,
+    );
+    await expect(adapter.deleteMany({} as never)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      adapter.transaction(async () => {
+        throw { code: "23514" };
+      }),
+    ).rejects.toMatchObject({ statusCode: 400, body: { message: lastMethodMessage } });
   });
 });
