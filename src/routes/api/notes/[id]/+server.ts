@@ -1,7 +1,7 @@
 import { error } from "@sveltejs/kit";
-import { requireUser } from "../../../../lib/server/authz";
-import { db } from "../../../../lib/server/db";
-import { library } from "../../../../lib/server/library";
+import { requireUser } from "#lib/server/authz.js";
+import { db } from "#lib/server/db/index.js";
+import { library } from "#lib/server/library/index.js";
 import { NOTE_PAYLOAD_HINT, parseNotePayload } from "#lib/notes/schema.js";
 import type { RequestHandler } from "./$types";
 
