@@ -167,7 +167,7 @@
           src={`/items/${link.id}/preview`}
           alt={`Preview of ${name}`}
           onerror={() => (imageFailed = true)}
-{@attach onBroken(() => (imageFailed = true))}
+          {@attach onBroken(() => (imageFailed = true))}
         />
       {:else if showFavicon}
         <img
@@ -175,7 +175,7 @@
           src={`/items/${link.id}/favicon`}
           alt=""
           onerror={() => (faviconFailed = true)}
-{@attach onBroken(() => (faviconFailed = true))}
+          {@attach onBroken(() => (faviconFailed = true))}
         />
       {:else}
         <span class="initial" aria-hidden="true">{link.host.charAt(0).toUpperCase()}</span>
