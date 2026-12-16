@@ -1,5 +1,6 @@
 import type { DBAdapter } from "better-auth";
 import { describe, expect, it } from "vite-plus/test";
+import { inviteHeader } from "../../auth-context";
 import { createTestDb } from "../db/test-helpers";
 import { afterRegistration, createAuth } from "./create-auth";
 import {
@@ -7,6 +8,7 @@ import {
   createInvite,
   hashToken,
   inviteTtlMs,
+  inviteFromHeaders,
   isSignupOpen,
   parseContext,
   resolveNewUser,
@@ -23,19 +25,21 @@ async function setup() {
   return { adapter };
 }
 
-const ctx = (name: string, invite?: string) => JSON.stringify({ name, invite });
+const ctx = (name: string) => JSON.stringify({ name });
 const userCount = (adapter: DBAdapter) => adapter.count({ model: "user" });
 
 async function register(adapter: DBAdapter, name: string, invite?: string) {
-  const user = await resolveNewUser(adapter, ctx(name, invite));
-  await completeRegistration(adapter, user, ctx(name, invite));
+  const user = await resolveNewUser(adapter, ctx(name), invite);
+  await completeRegistration(adapter, user, ctx(name), invite);
   return user;
 }
 
 describe("parseContext", () => {
-  it("reads a trimmed name and an optional invite", () => {
-    expect(parseContext(ctx("  Alice ", "tok"))).toEqual({ name: "Alice", invite: "tok" });
-    expect(parseContext(ctx("Alice"))).toEqual({ name: "Alice", invite: undefined });
+  it("reads a trimmed name and ignores any invite in the context", () => {
+    expect(parseContext(ctx("  Alice "))).toEqual({ name: "Alice" });
+    expect(parseContext(JSON.stringify({ name: "Alice", invite: "tok" }))).toEqual({
+      name: "Alice",
+    });
   });
 
   it("rejects missing, malformed and blank contexts", () => {
@@ -93,19 +97,19 @@ describe("closed signup", () => {
     const { adapter } = await setup();
     const alice = await register(adapter, "Alice");
 
-    await expect(resolveNewUser(adapter, ctx("A", "bogus"))).rejects.toMatchObject({
+    await expect(resolveNewUser(adapter, ctx("A"), "bogus")).rejects.toMatchObject({
       statusCode: 403,
     });
 
     const old = new Date(Date.now() - inviteTtlMs - 1000);
     const expired = await createInvite(adapter, alice.id, old);
-    await expect(resolveNewUser(adapter, ctx("B", expired.token))).rejects.toMatchObject({
+    await expect(resolveNewUser(adapter, ctx("B"), expired.token)).rejects.toMatchObject({
       statusCode: 403,
     });
 
     const { token } = await createInvite(adapter, alice.id);
     await register(adapter, "Friend", token);
-    await expect(resolveNewUser(adapter, ctx("C", token))).rejects.toMatchObject({
+    await expect(resolveNewUser(adapter, ctx("C"), token)).rejects.toMatchObject({
       statusCode: 403,
     });
     expect(await userCount(adapter)).toBe(2);
@@ -143,12 +147,12 @@ describe("invited signup", () => {
     const { adapter } = await setup();
     const alice = await register(adapter, "Alice");
     const { token } = await createInvite(adapter, alice.id);
-    const first = await resolveNewUser(adapter, ctx("A", token));
-    const second = await resolveNewUser(adapter, ctx("B", token));
+    const first = await resolveNewUser(adapter, ctx("A"), token);
+    const second = await resolveNewUser(adapter, ctx("B"), token);
 
-    await completeRegistration(adapter, first, ctx("A", token));
+    await completeRegistration(adapter, first, ctx("A"), token);
     await expect(
-      adapter.transaction((tx) => completeRegistration(tx as never, second, ctx("B", token))),
+      adapter.transaction((tx) => completeRegistration(tx as never, second, ctx("B"), token)),
     ).rejects.toMatchObject({ statusCode: 403 });
     expect(await userCount(adapter)).toBe(2);
   });
@@ -167,7 +171,7 @@ describe("abandoned registrations", () => {
     const { adapter } = await setup();
     const alice = await register(adapter, "Alice");
     const { token } = await createInvite(adapter, alice.id);
-    await resolveNewUser(adapter, ctx("Friend", token));
+    await resolveNewUser(adapter, ctx("Friend"), token);
     expect(await isSignupOpen(adapter, token)).toBe(true);
     expect(await userCount(adapter)).toBe(1);
   });
@@ -235,5 +239,43 @@ describe("afterRegistration", () => {
       ctx("Alice"),
     );
     expect(await userCount(adapter)).toBe(1);
+  });
+
+  it("reads the invite from the request header, not the context", async () => {
+    const { adapter } = await setup();
+    await register(adapter, "Alice");
+    const alice = (await adapter.findMany<{ id: string }>({ model: "user" }))[0]!;
+    const { token } = await createInvite(adapter, alice.id);
+    const user = await resolveNewUser(
+      adapter,
+      ctx("Bob"),
+      inviteFromHeaders(new Headers({ [inviteHeader]: token })),
+    );
+    await afterRegistration(
+      {
+        context: { adapter },
+        headers: new Headers({ [inviteHeader]: token }),
+        body: { createSession: true },
+      },
+      user,
+      ctx("Bob"),
+    );
+    expect(await userCount(adapter)).toBe(2);
+  });
+
+  it("refuses a registration with no invite header", async () => {
+    const { adapter } = await setup();
+    await register(adapter, "Alice");
+    await expect(
+      resolveNewUser(adapter, ctx("Bob"), inviteFromHeaders(new Headers())),
+    ).rejects.toMatchObject({ statusCode: 403 });
+  });
+});
+
+describe("inviteFromHeaders", () => {
+  it("returns the header value, or undefined when missing or empty", () => {
+    expect(inviteFromHeaders(new Headers({ [inviteHeader]: "tok" }))).toBe("tok");
+    expect(inviteFromHeaders(new Headers({ [inviteHeader]: "" }))).toBeUndefined();
+    expect(inviteFromHeaders(undefined)).toBeUndefined();
   });
 });

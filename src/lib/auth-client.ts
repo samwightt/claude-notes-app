@@ -1,4 +1,22 @@
 import { createAuthClient } from "better-auth/svelte";
 import { passkeyClient } from "@better-auth/passkey/client";
 
-export const authClient = createAuthClient({ plugins: [passkeyClient()] });
+import { inviteHeader } from "./auth-context";
+
+let inviteToken: string | undefined;
+
+export function setInviteToken(token: string | undefined) {
+  inviteToken = token;
+}
+
+export const authClient = createAuthClient({
+  plugins: [passkeyClient()],
+  fetchOptions: {
+    customFetchImpl: (input, init) => {
+      if (!inviteToken) return fetch(input, init);
+      const headers = new Headers(init?.headers);
+      headers.set(inviteHeader, inviteToken);
+      return fetch(input, { ...init, headers });
+    },
+  },
+});
