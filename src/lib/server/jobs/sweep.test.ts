@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../db/schema";
 import { createTestDb } from "../db/test-helpers";
-import { createMemoryStorage } from "../storage/memory";
+import { createMemoryStorage } from "../storage/test-helpers";
 import { displayKey, thumbnailKey } from "./keys";
 import { sweepMissingThumbnails } from "./sweep";
 

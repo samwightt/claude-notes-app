@@ -5,7 +5,7 @@ import { createTestDb } from "../db/test-helpers";
 import { findDuplicates } from "../images/duplicates";
 import { sha256Hex } from "../images/hash";
 import { renderCircles, renderStripes, resizedJpegCopy } from "../images/test-images";
-import { createMemoryStorage } from "../storage/memory";
+import { createMemoryStorage } from "../storage/test-helpers";
 import { enqueueMissingHashes, hashImage } from "./hash-image";
 
 async function addImage(

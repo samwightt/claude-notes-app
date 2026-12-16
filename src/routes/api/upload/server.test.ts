@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../../../lib/server/db/schema";
 import { createTestDb } from "../../../lib/server/db/test-helpers";
 import { enqueueHash, enqueueThumbnail } from "../../../lib/server/jobs/queue";
-import { setStorage } from "../../../lib/server/storage";
-import { createMemoryStorage } from "../../../lib/server/storage/memory";
+import { createMemoryStorage } from "../../../lib/server/storage/test-helpers";
 
 const testDb = vi.hoisted(() => ({ current: undefined as unknown }));
+const testStorage = vi.hoisted(() => ({ current: undefined as unknown }));
+
+vi.mock("../../../lib/server/storage", () => ({ getStorage: () => testStorage.current }));
 
 vi.mock("../../../lib/server/db", () => ({
   db: new Proxy(
@@ -57,7 +59,7 @@ describe("POST /api/upload", () => {
     vi.mocked(enqueueHash).mockReset();
     vi.mocked(enqueueHash).mockResolvedValue(undefined);
     storage = createMemoryStorage();
-    setStorage(storage);
+    testStorage.current = storage;
     db = await createTestDb();
     testDb.current = db;
   });

@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { items } from "../db/schema";
 import { createTestDb } from "../db/test-helpers";
 import { serveItemImage } from "../items/serve";
-import { createMemoryStorage } from "../storage/memory";
+import { createMemoryStorage } from "../storage/test-helpers";
 import { displayKey, thumbnailKey } from "./keys";
 import { generateThumbnail, THUMBNAIL_SIZE, UnprocessableImageError } from "./thumbnail";
 
