@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import DetailHeader from "./DetailHeader.svelte";
+  import RelatedColumn from "./RelatedColumn.svelte";
   import TagEditor from "./TagEditor.svelte";
   import type { DetailData } from "./types.js";
   import Filmstrip from "./Filmstrip.svelte";
@@ -74,6 +75,7 @@
       <ImageMetadata {item} />
       <ItemHistory events={data.events} />
       <TagEditor tags={data.tags} knownTags={data.knownTags} form={data.addTagForm} />
+      <RelatedColumn items={data.related} />
     </aside>
   </div>
 </section>

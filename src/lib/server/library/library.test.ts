@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
-import { items, tags } from "../db/schema";
+import { itemLinks, items, tags } from "../db/schema";
 import { eq } from "drizzle-orm";
 import { isTrashableKind, library } from ".";
 
@@ -956,5 +956,53 @@ describe("library bulk tagging", () => {
     expect(await alice.tags.addToItems([a.id, b.id, a.id, other.id, "nope"], "Bulk")).toBe(2);
     expect(await alice.tags.listWithCounts()).toMatchObject([{ name: "Bulk", count: 2 }]);
     expect(await bob.tags.forItem(other.id)).toEqual([]);
+  });
+});
+
+describe("library links.related", () => {
+  async function linked() {
+    const { db, alice, bob } = await setup();
+    const add = async (user: typeof alice, values: Record<string, unknown>) => {
+      const [row] = await db
+        .insert(items)
+        .values({ userId: user.userId, ...values } as never)
+        .returning({ id: items.id });
+      return row.id;
+    };
+    const image = await add(alice, { kind: "image", ...imageFile(), originalName: "cat.png" });
+    const note = await add(alice, { kind: "note", body: "Shopping list\nmilk" });
+    const trashed = await add(alice, { kind: "note", body: "gone", deletedAt: new Date() });
+    const link = await add(alice, {
+      kind: "link",
+      url: "https://example.com/a",
+      normalizedUrl: "https://example.com/a",
+      fetchStatus: "ready",
+    });
+    const foreign = await add(bob, { kind: "note", body: "bob's" });
+    const pair = (a: string, b: string) =>
+      a < b ? { itemA: a, itemB: b } : { itemA: b, itemB: a };
+    await db.insert(itemLinks).values([pair(image, note), pair(image, trashed), pair(link, image)]);
+    await db.insert(itemLinks).values(pair(image, foreign));
+    return { db, alice, bob, image, note, link, foreign };
+  }
+
+  it("lists live linked items from either side with a display name", async () => {
+    const { alice, image, note, link } = await linked();
+    const related = await alice.links.related(image);
+    expect(related.map((r) => r.id).sort()).toEqual([note, link].sort());
+    expect(related.find((r) => r.id === note)).toMatchObject({
+      kind: "note",
+      name: "Shopping list",
+    });
+    expect(related.find((r) => r.id === link)).toMatchObject({ kind: "link", name: "example.com" });
+    expect((await alice.links.related(note)).map((r) => r.name)).toEqual(["cat.png"]);
+  });
+
+  it("never reveals another user's items or links through an item id", async () => {
+    const { alice, bob, image, foreign } = await linked();
+    expect((await alice.links.related(image)).map((r) => r.id)).not.toContain(foreign);
+    expect(await bob.links.related(image)).toEqual([]);
+    expect(await bob.links.related(foreign)).toEqual([]);
+    expect(await alice.links.related("not-a-uuid")).toEqual([]);
   });
 });

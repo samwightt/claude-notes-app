@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { createTestUser, imageFile } from "../../../lib/server/db/test-helpers";
-import { items } from "../../../lib/server/db/schema";
+import { itemLinks, items } from "../../../lib/server/db/schema";
 import { library } from "../../../lib/server/library";
 
 vi.mock("../../../lib/server/db", async () => {
@@ -17,6 +17,7 @@ const run = (userId: string, id: string) =>
     newerId: string | null;
     olderId: string | null;
     strip: string[];
+    related: { id: string; kind: string; name: string }[];
     boardPage: number;
     position: { current: number; total: number };
   }>;
@@ -70,6 +71,15 @@ describe("/items/[id] load", () => {
   it("has no newer neighbour at the top and no older one at the bottom", async () => {
     expect((await run("alice", ids[60])).newerId).toBeNull();
     expect((await run("alice", ids[0])).olderId).toBe(note);
+  });
+
+  it("returns the live items linked to the image, never another user's", async () => {
+    await db
+      .insert(itemLinks)
+      .values([{ itemA: [ids[0], note].sort()[0], itemB: [ids[0], note].sort()[1] }]);
+    const { related } = await run("alice", ids[0]);
+    expect(related).toEqual([{ id: note, kind: "note", name: "hi there" }]);
+    expect((await run("alice", ids[1])).related).toEqual([]);
   });
 
   it("returns a strip of nearby images with the current one in place", async () => {

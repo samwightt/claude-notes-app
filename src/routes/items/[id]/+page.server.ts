@@ -14,7 +14,7 @@ import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
   const user = requireUser(locals.user);
-  const { items, tags, events } = library(db, user.id);
+  const { items, tags, events, links } = library(db, user.id);
   const item = await items.find(params.id);
   if (item?.kind === "set") {
     const group = await loadGroupView(db, user.id, item.id, url.searchParams.get("n"));
@@ -66,6 +66,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     };
   }
   const strip = await items.imageStrip(item.id);
+  const related = await links.related(item.id);
   const history = await events.list(item.id);
   return {
     kind: "image" as const,
@@ -79,6 +80,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     })),
     ...shared,
     strip,
+    related,
   };
 };
 

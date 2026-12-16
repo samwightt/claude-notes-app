@@ -11,6 +11,9 @@ export const actionCatalog: CatalogAction[] = [
   { id: "detail.older", label: "Older item", keys: arrowAndVim.right },
   { id: "detail.back", label: "Back to the board", keys: ["Escape"] },
   { id: "detail.trash", label: "Move item to trash", keys: ["Delete"] },
+  { id: "related.focus", label: "Focus related items", keys: ["R"] },
+  { id: "related.previous", label: "Previous related item", keys: arrowAndVim.up, layer: "form" },
+  { id: "related.next", label: "Next related item", keys: arrowAndVim.down, layer: "form" },
   {
     id: "filmstrip.previous",
     label: "Previous in filmstrip",

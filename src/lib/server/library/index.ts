@@ -20,9 +20,19 @@ import { isUuid } from "../validation";
 import type { Executor } from "../db/types";
 import { DEFAULT_DENSITY, type Density } from "../../density";
 import { DEFAULT_THEME, type Theme } from "../../theme";
-import { itemEvents, itemTags, items, shortcutOverrides, tags, userSettings } from "../db/schema";
+import {
+  itemEvents,
+  itemLinks,
+  itemTags,
+  items,
+  shortcutOverrides,
+  tags,
+  userSettings,
+} from "../db/schema";
 import { USER_SOURCE, type ItemEventKind } from "../../item-events";
 import type { DateFilter } from "../../grid/date-filter";
+import { linkHost } from "../../link-url";
+import { noteName } from "../../notes/excerpt";
 
 export type GroupSummary = { count: number; coverId: string | null; coverFailed: boolean };
 
@@ -432,6 +442,49 @@ export function library(db: Executor, userId: string) {
       },
       async resetAll() {
         await db.delete(shortcutOverrides).where(eq(shortcutOverrides.userId, userId));
+      },
+    },
+    links: {
+      async related(id: string) {
+        if (!isUuid(id)) return [];
+        const other = sql<string>`case when ${itemLinks.itemA} = ${id} then ${itemLinks.itemB} else ${itemLinks.itemA} end`;
+        const rows = await db
+          .select({
+            id: items.id,
+            kind: items.kind,
+            title: items.title,
+            body: items.body,
+            url: items.url,
+            originalName: items.originalName,
+          })
+          .from(itemLinks)
+          .innerJoin(items, eq(items.id, other))
+          .where(
+            and(
+              or(eq(itemLinks.itemA, id), eq(itemLinks.itemB, id)),
+              eq(items.userId, userId),
+              live,
+              boardKinds,
+              exists(
+                db
+                  .select({ one: sql`1` })
+                  .from(items)
+                  .where(and(eq(items.userId, userId), eq(items.id, id))),
+              ),
+            ),
+          )
+          .orderBy(desc(itemLinks.createdAt), desc(items.id));
+        return rows.map((row) => ({
+          id: row.id,
+          kind: row.kind as (typeof boardItemKinds)[number],
+          name:
+            row.title ??
+            (row.kind === "note"
+              ? noteName(row.body)
+              : row.kind === "link"
+                ? linkHost(row.url ?? "")
+                : (row.originalName ?? "Untitled image")),
+        }));
       },
     },
     tags: {
