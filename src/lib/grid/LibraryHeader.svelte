@@ -49,8 +49,14 @@
 
   .tools {
     display: flex;
+    flex: none;
     align-items: center;
     gap: var(--space-2);
+    margin-left: auto;
+  }
+
+  .tools button {
+    white-space: nowrap;
   }
 
   @media (pointer: coarse) {
