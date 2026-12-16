@@ -8,7 +8,7 @@
 
 <Uploader />
 
-<section class="panel">
+<section class="panel" data-wide>
   <h2>
     Library
     {#if data.total > 0}

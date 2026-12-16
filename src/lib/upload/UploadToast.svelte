@@ -53,7 +53,7 @@
     <header>
       <span role="status">{title}</span>
       {#if finished.length > 0}
-        <button type="button" class="plain" onclick={clearFinished}>Dismiss all</button>
+        <button type="button" class="secondary" onclick={clearFinished}>Dismiss all</button>
       {/if}
     </header>
     <ul>
@@ -62,7 +62,7 @@
           <span class="name">{entry.name}</span>
           {#if entry.status === "error"}
             <span class="error" role="alert">{entry.error}</span>
-            <button type="button" class="plain" onclick={() => dismiss(entry.id)}>Dismiss</button>
+            <button type="button" class="secondary" onclick={() => dismiss(entry.id)}>Dismiss</button>
           {:else if entry.status === "done"}
             <span class="state">Uploaded</span>
           {:else if entry.status === "queued"}
@@ -140,13 +140,6 @@
   progress {
     width: 100px;
     accent-color: var(--color-accent);
-  }
-
-  .plain {
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font-weight: normal;
-    padding: 0 var(--space-2);
   }
 
   @media (max-width: 600px) {

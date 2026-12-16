@@ -43,6 +43,5 @@
     display: block;
     width: 100%;
     box-sizing: border-box;
-    padding: var(--space-1);
   }
 </style>

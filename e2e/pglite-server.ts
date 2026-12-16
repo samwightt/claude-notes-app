@@ -6,7 +6,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 
 const db = new PGlite();
 await migrate(drizzle({ client: db }), { migrationsFolder: "./drizzle" });
-await new PGLiteSocketServer({ db, port: 5433, host: "127.0.0.1" }).start();
+await new PGLiteSocketServer({ db, port: 5433, host: "127.0.0.1", maxConnections: 10 }).start();
 
 function reply(res: ServerResponse, work: Promise<unknown>) {
   work.then(

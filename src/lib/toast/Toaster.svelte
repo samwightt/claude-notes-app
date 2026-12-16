@@ -8,7 +8,7 @@
   {#each toasts.items as toast (toast.id)}
     <div class="toast" data-kind={toast.kind} role={toast.kind === "error" ? "alert" : "status"}>
       <span>{toast.message}</span>
-      <button type="button" class="plain" onclick={() => toasts.dismiss(toast.id)}>Dismiss</button>
+      <button type="button" class="secondary" onclick={() => toasts.dismiss(toast.id)}>Dismiss</button>
     </div>
   {/each}
 </div>
@@ -40,13 +40,7 @@
     color: var(--color-error);
   }
 
-  .plain {
-    background: none;
-    border: none;
-    color: inherit;
-    font-weight: normal;
-    text-decoration: underline;
+  .toast button {
     min-height: var(--touch-target);
-    padding: 0 var(--space-1);
   }
 </style>
