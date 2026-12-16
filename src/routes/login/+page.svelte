@@ -58,7 +58,6 @@
           <input
             name="username"
             autocomplete="username webauthn"
-            placeholder="Choose a saved passkey"
             bind:value={$form.username}
           />
         </label>

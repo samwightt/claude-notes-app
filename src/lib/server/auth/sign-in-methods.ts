@@ -40,6 +40,16 @@ export async function assertCanRemovePassword(adapter: DBAdapter, userId: string
   }
 }
 
+const managedElsewhere = [
+  "/unlink-account",
+  "/change-password",
+  "/set-password",
+  "/reset-password",
+  "/request-password-reset",
+  "/sign-in/email",
+  "/sign-up/email",
+];
+
 export function signInMethodGuard({ passwordEnabled }: { passwordEnabled: boolean }) {
   return {
     id: "sign-in-method-guard",
@@ -55,9 +65,11 @@ export function signInMethodGuard({ passwordEnabled }: { passwordEnabled: boolea
           }),
         },
         {
-          matcher: (ctx) => ctx.path === "/unlink-account",
+          matcher: (ctx) => managedElsewhere.includes(ctx.path ?? ""),
           handler: createAuthMiddleware(async () => {
-            throw new APIError("FORBIDDEN", { message: "Accounts are managed in settings." });
+            throw new APIError("FORBIDDEN", {
+              message: "Sign-in methods are managed in settings.",
+            });
           }),
         },
       ],

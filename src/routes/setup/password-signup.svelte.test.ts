@@ -1,4 +1,4 @@
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
 import type { SignInClient } from "../../lib/password-client";
@@ -55,6 +55,15 @@ describe("setup page with password sign-up", () => {
     expect(JSON.parse(call.context)).toEqual({ name: "Sam" });
     expect(call).toMatchObject({ username: "sam", password: "correct horse battery" });
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith("/", { invalidateAll: true }));
+    expect(addPasskey).not.toHaveBeenCalled();
+  });
+
+  it("creates a password account when Enter is pressed in the password field", async () => {
+    const client = setup();
+    await fill("Sam", "sam", "correct horse battery");
+    await page.getByLabelText("Password").click();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(client.signUp).toHaveBeenCalledTimes(1));
     expect(addPasskey).not.toHaveBeenCalled();
   });
 

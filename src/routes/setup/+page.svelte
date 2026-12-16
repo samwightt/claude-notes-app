@@ -28,6 +28,13 @@
   const passwordFields = v.object({ username: usernameSchema, password: passwordSchema });
 
   let error = $state("");
+  let passwordButton: HTMLButtonElement | undefined = $state();
+
+  function submitWithPassword(event: KeyboardEvent) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    (event.currentTarget as HTMLInputElement).form?.requestSubmit(passwordButton);
+  }
   let method = $state<"passkey" | "password">("passkey");
 
   const { form, errors, enhance } = superForm(defaults(valibot(schema)), {
@@ -86,10 +93,11 @@
             type="password"
             autocomplete="new-password"
             bind:value={$form.password}
+            onkeydown={submitWithPassword}
           />
         </label>
         {#if $errors.password}<p class="error">{$errors.password}</p>{/if}
-        <button name="method" value="password">Create with password</button>
+        <button name="method" value="password" bind:this={passwordButton}>Create with password</button>
       {/if}
       {#if error}<p class="error">{error}</p>{/if}
     </div>

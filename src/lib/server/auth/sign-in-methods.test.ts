@@ -79,7 +79,10 @@ describe("sign-in method guard hook", () => {
     const [passkey, unlink] = signInMethodGuard({ passwordEnabled: true }).hooks.before;
     expect(passkey.matcher({ path: "/passkey/delete-passkey" } as never)).toBe(true);
     expect(passkey.matcher({ path: "/passkey/update-passkey" } as never)).toBe(false);
-    expect(unlink.matcher({ path: "/unlink-account" } as never)).toBe(true);
+    for (const path of ["/unlink-account", "/change-password", "/set-password", "/sign-in/email"]) {
+      expect(unlink.matcher({ path } as never)).toBe(true);
+    }
+    expect(unlink.matcher({ path: "/get-session" } as never)).toBe(false);
   });
 });
 
@@ -92,6 +95,32 @@ describe("passkey management endpoints", () => {
     await addPassword("u1", "alice", "correct horse battery");
     await auth.api.deletePasskey({ headers: await headersFor("u1"), body: { id: "p1" } });
     expect(await remaining("u1")).toBe(0);
+  });
+
+  it("blocks Better Auth's own password endpoints, which skip the policy", async () => {
+    const { auth, addUser, addPassword, headersFor } = await setup({ passwordAuth: true });
+    await addUser("u1", ["p1"]);
+    await addPassword("u1", "alice", "correct horse battery");
+    const headers = await headersFor("u1");
+    await expect(
+      auth.api.changePassword({
+        headers,
+        body: { currentPassword: "correct horse battery", newPassword: "short123" },
+      }),
+    ).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it("does not let update-user write a username", async () => {
+    const { auth, adapter, addUser, headersFor } = await setup({ passwordAuth: true });
+    await addUser("u1", ["p1"]);
+    await auth.api
+      .updateUser({ headers: await headersFor("u1"), body: { username: "Admin" } as never })
+      .catch(() => undefined);
+    const row = await adapter.findOne<{ username: string | null }>({
+      model: "user",
+      where: [{ field: "id", value: "u1" }],
+    });
+    expect(row?.username).toBeNull();
   });
 
   it("blocks unlinking accounts over HTTP", async () => {

@@ -79,7 +79,11 @@ const rule = (path: string, window: number, max: number) => ({
 export function passwordAuth({ enabled }: { enabled: boolean }) {
   return {
     id: "magpie-password",
-    schema: { user: { fields: { username: { type: "string", required: false, unique: true } } } },
+    schema: {
+      user: {
+        fields: { username: { type: "string", required: false, unique: true, input: false } },
+      },
+    },
     rateLimit: [
       rule(passwordPaths.signIn, 60, 5),
       rule(passwordPaths.signUp, 60, 5),
