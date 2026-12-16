@@ -4,6 +4,9 @@ import { defineConfig } from "vite-plus";
 import { playwright } from "vite-plus/test/browser-playwright";
 
 export default defineConfig({
+  fmt: {
+    ignorePatterns: [".svelte-kit", "build", "drizzle", "pnpm-lock.yaml"],
+  },
   lint: {
     plugins: ["typescript", "unicorn", "oxc", "import", "vitest"],
     categories: { correctness: "error" },
