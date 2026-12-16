@@ -63,7 +63,7 @@ test("adds a password to a passkey account in settings and signs in with it", as
 }) => {
   await addAuthenticator(page);
   await createAccount(page, "Sam");
-  await page.goto("/settings");
+  await page.goto("/settings#password");
 
   const password = page.getByRole("region", { name: "Password" });
   await password.getByLabel("Username").fill("sam");
@@ -81,7 +81,7 @@ test("adds a password to a passkey account in settings and signs in with it", as
 
 test("refuses to remove the last sign-in method", async ({ page }) => {
   await createPasswordAccount(page, "Sam");
-  await page.goto("/settings");
+  await page.goto("/settings#password");
   const password = page.getByRole("region", { name: "Password" });
   await expect(password.getByRole("button", { name: "Remove password" })).toBeDisabled();
   await expect(password.getByText("This is your only way to sign in")).toBeVisible();

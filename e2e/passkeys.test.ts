@@ -8,7 +8,7 @@ test("adds a second passkey, renames it, and removes it while keeping the last o
 }) => {
   const authenticator = await addAuthenticator(page);
   await createAccount(page, "Sam");
-  await page.goto("/settings");
+  await page.goto("/settings#passkeys");
   await replaceAuthenticator(page, authenticator);
 
   const passkeys = page.getByRole("region", { name: "Passkeys" });

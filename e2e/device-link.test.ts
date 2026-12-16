@@ -9,7 +9,7 @@ test("signs a new device in with a one-time link, adds its passkey, then the lin
 }) => {
   await addAuthenticator(page);
   await createAccount(page, "Sam");
-  await page.goto("/settings");
+  await page.goto("/settings#devices");
 
   const devices = page.getByRole("region", { name: "Other devices" });
   await devices.getByRole("button", { name: "Create sign-in link" }).click();
@@ -36,6 +36,7 @@ test("signs a new device in with a one-time link, adds its passkey, then the lin
 
   await page.reload();
   await expect(devices.getByText("Outstanding links")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Passkeys" }).click();
   await expect(
     page.getByRole("region", { name: "Passkeys" }).locator("strong", { hasText: "Phone" }),
   ).toBeVisible();
@@ -46,7 +47,7 @@ test("signs a new device in with a one-time link, adds its passkey, then the lin
 test("a revoked link cannot be used", async ({ page, browser }) => {
   await addAuthenticator(page);
   await createAccount(page, "Sam");
-  await page.goto("/settings");
+  await page.goto("/settings#devices");
 
   const devices = page.getByRole("region", { name: "Other devices" });
   await devices.getByRole("button", { name: "Create sign-in link" }).click();
