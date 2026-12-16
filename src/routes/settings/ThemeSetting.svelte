@@ -71,7 +71,10 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
+    box-sizing: border-box;
+    min-height: 28px;
     padding: 0 var(--space-3);
+    line-height: 1;
     border: 1px solid var(--color-control-border);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
@@ -79,6 +82,8 @@
   }
 
   input {
+    flex: none;
+    margin: 0;
     accent-color: var(--color-accent);
   }
 
@@ -91,9 +96,12 @@
   }
 
   .status {
-    min-height: 1em;
-    margin: var(--space-2) 0 0;
+    margin: 0;
     color: var(--color-text-muted);
+  }
+
+  .status:not(:empty) {
+    margin-top: var(--space-2);
   }
 
   .error {
