@@ -1,4 +1,4 @@
-import { noteExcerpt, noteName } from "../notes/excerpt.js";
+import { noteExcerpt, noteName, noteRest } from "../notes/excerpt.js";
 import { toLinkTile, type LinkTileItem, type LinkTileRow } from "../links/tile.js";
 
 export type BoardItem =
@@ -19,7 +19,7 @@ export function toBoardItem(row: BoardRow): BoardItem {
       id: row.id,
       kind: "note",
       name: row.title ?? noteName(row.body),
-      excerpt: noteExcerpt(row.body),
+      excerpt: noteExcerpt(row.title ? row.body : noteRest(row.body)),
     };
   }
   if (row.kind === "link") return { kind: "link", ...toLinkTile(row) };

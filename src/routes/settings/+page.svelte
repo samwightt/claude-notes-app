@@ -6,8 +6,10 @@
   import { authClient, passwordClients } from "#lib/auth-client.js";
   import type { PasswordClient } from "#lib/password-client.js";
   import { requireData, type PasskeyClient, type PasskeyRow } from "#lib/passkeys.js";
+  import KeyboardSettings from "./KeyboardSettings.svelte";
   import PasskeySettings from "./PasskeySettings.svelte";
   import PasswordSettings from "./PasswordSettings.svelte";
+  import StorageUsage from "./StorageUsage.svelte";
   import SignInActivity from "./SignInActivity.svelte";
   import SettingsSection from "./SettingsSection.svelte";
   import ThemeSetting from "./ThemeSetting.svelte";
@@ -16,8 +18,10 @@
     data: {
       passkeys: PasskeyRow[];
       themeForm: SuperValidated<{ theme: Theme }>;
+      shortcuts?: Record<string, string[]>;
       password: { enabled: boolean; username: string | null; hasPassword: boolean };
       activity: ComponentProps<typeof SignInActivity>["activity"];
+      usage: ComponentProps<typeof StorageUsage>["usage"];
     };
     client?: PasskeyClient;
     passwordClient?: PasswordClient;
@@ -36,9 +40,11 @@
 
   const sections = $derived([
     { id: "appearance", title: "Appearance" },
+    { id: "keyboard", title: "Keyboard" },
     { id: "passkeys", title: "Passkeys" },
     { id: "status", title: "System status" },
     ...(data.password.enabled ? [{ id: "password", title: "Password" }] : []),
+    { id: "storage", title: "Storage" },
     { id: "activity", title: "Sign-in activity" },
   ]);
 </script>
@@ -56,6 +62,9 @@
 <div class="sections">
   <SettingsSection id="appearance" title="Appearance">
     <ThemeSetting data={data.themeForm} />
+  </SettingsSection>
+  <SettingsSection id="keyboard" title="Keyboard">
+    <KeyboardSettings overrides={data.shortcuts ?? {}} />
   </SettingsSection>
   <SettingsSection id="passkeys" title="Passkeys">
     <PasskeySettings
@@ -79,6 +88,9 @@
       />
     </SettingsSection>
   {/if}
+  <SettingsSection id="storage" title="Storage">
+    <StorageUsage usage={data.usage} />
+  </SettingsSection>
   <SettingsSection id="activity" title="Sign-in activity">
     <SignInActivity activity={data.activity} />
   </SettingsSection>

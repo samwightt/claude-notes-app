@@ -10,12 +10,13 @@ import {
   isNull,
   lt,
   sql,
+  sum,
   type SQL,
 } from "drizzle-orm";
 import * as v from "valibot";
 import type { Database } from "../db/types";
 import { DEFAULT_THEME, type Theme } from "../../theme";
-import { itemTags, items, tags, userSettings } from "../db/schema";
+import { itemTags, items, shortcutOverrides, tags, userSettings } from "../db/schema";
 import type { DateFilter } from "../../grid/date-filter";
 
 type NewItem = Omit<typeof items.$inferInsert, "userId">;
@@ -260,6 +261,29 @@ export function library(db: Database, userId: string) {
         return row;
       },
     },
+    async usage() {
+      const [row] = await db
+        .select({
+          originals: count(items.sizeBytes),
+          originalBytes: sum(items.sizeBytes).mapWith(Number),
+          displays: count(items.displaySizeBytes),
+          displayBytes: sum(items.displaySizeBytes).mapWith(Number),
+          thumbnails: count(items.thumbnailSizeBytes),
+          thumbnailBytes: sum(items.thumbnailSizeBytes).mapWith(Number),
+        })
+        .from(items)
+        .where(and(eq(items.userId, userId), eq(items.kind, "image")));
+      const part = (count: number, bytes: number | null) => ({ count, bytes: bytes ?? 0 });
+      const originals = part(row.originals, row.originalBytes);
+      const displays = part(row.displays, row.displayBytes);
+      const thumbnails = part(row.thumbnails, row.thumbnailBytes);
+      return {
+        originals,
+        displays,
+        thumbnails,
+        totalBytes: originals.bytes + displays.bytes + thumbnails.bytes,
+      };
+    },
     settings: {
       async getTheme(): Promise<Theme> {
         const [row] = await db
@@ -273,6 +297,34 @@ export function library(db: Database, userId: string) {
           .insert(userSettings)
           .values({ userId, theme })
           .onConflictDoUpdate({ target: userSettings.userId, set: { theme } });
+      },
+    },
+    shortcuts: {
+      async list() {
+        const rows = await db
+          .select({ actionId: shortcutOverrides.actionId, keys: shortcutOverrides.keys })
+          .from(shortcutOverrides)
+          .where(eq(shortcutOverrides.userId, userId));
+        return Object.fromEntries(rows.map((row) => [row.actionId, row.keys]));
+      },
+      async set(actionId: string, keys: string[]) {
+        await db
+          .insert(shortcutOverrides)
+          .values({ userId, actionId, keys })
+          .onConflictDoUpdate({
+            target: [shortcutOverrides.userId, shortcutOverrides.actionId],
+            set: { keys },
+          });
+      },
+      async reset(actionId: string) {
+        await db
+          .delete(shortcutOverrides)
+          .where(
+            and(eq(shortcutOverrides.userId, userId), eq(shortcutOverrides.actionId, actionId)),
+          );
+      },
+      async resetAll() {
+        await db.delete(shortcutOverrides).where(eq(shortcutOverrides.userId, userId));
       },
     },
     tags: {

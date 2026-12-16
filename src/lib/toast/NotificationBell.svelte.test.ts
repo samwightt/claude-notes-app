@@ -97,6 +97,24 @@ describe("NotificationBell", () => {
     await expect.element(dialog.getByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
+  it("hides an entry's action while something else on screen still offers it", async () => {
+    const toasts = createToasts();
+    render(NotificationBell, { toasts });
+    const run = vi.fn<() => void>();
+    let onScreen = $state(true);
+    toasts.note("error", "Upload failed: a.png", { label: "Retry", run }, () => onScreen);
+    await page.getByRole("button", { name: /Notifications/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Notification history" });
+    await expect.element(dialog.getByText(/showing now/)).toBeVisible();
+    await expect.element(dialog.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(registry.dispatch("Enter")).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+    onScreen = false;
+    await expect.element(dialog.getByText(/showing now/)).not.toBeInTheDocument();
+    await dialog.getByRole("button", { name: "Retry" }).click();
+    expect(run).toHaveBeenCalledOnce();
+  });
+
   it("closes on an outside press but not on a press inside", async () => {
     const toasts = createToasts();
     render(NotificationBell, { toasts });

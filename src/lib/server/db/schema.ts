@@ -47,6 +47,8 @@ export const items = pgTable(
     originalName: text(),
     mimeType: text(),
     sizeBytes: bigint({ mode: "number" }),
+    displaySizeBytes: bigint({ mode: "number" }),
+    thumbnailSizeBytes: bigint({ mode: "number" }),
     fileLastModified: timestamp({ withTimezone: true }),
     thumbnailError: text(),
     thumbnailErrorAt: timestamp({ withTimezone: true }),
@@ -164,6 +166,18 @@ export const userSettings = pgTable("user_settings", {
     .notNull()
     .default("device"),
 });
+
+export const shortcutOverrides = pgTable(
+  "shortcut_overrides",
+  {
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    actionId: text().notNull(),
+    keys: text().array().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.actionId] })],
+);
 
 export const appSetup = pgTable(
   "app_setup",

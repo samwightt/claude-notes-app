@@ -6,6 +6,7 @@ import { listSignInActivity } from "../../lib/server/auth/sign-in-activity";
 import { hasPassword } from "../../lib/server/auth/sign-in-methods";
 import { getConfig } from "../../lib/server/config";
 import { themeSchema } from "../../lib/theme";
+import { shortcutSchema } from "../../lib/actions/overrides";
 import { requireUser } from "../../lib/server/authz";
 import { db } from "../../lib/server/db";
 import { library } from "../../lib/server/library";
@@ -44,6 +45,7 @@ export const load: PageServerLoad = async ({ locals, request }) => {
     themeForm: await superValidate({ theme: await locals.getTheme() }, valibot(themeSchema)),
     passkeys,
     activity: await listSignInActivity(db, user.id),
+    usage: await library(db, user.id).usage(),
   };
 };
 
@@ -64,5 +66,18 @@ export const actions: Actions = {
     if (!form.valid) return fail(400, { form });
     await library(db, user.id).settings.setTheme(form.data.theme);
     return message(form, "Saved");
+  },
+  shortcut: async ({ request, locals }) => {
+    const user = requireUser(locals.user);
+    const form = await superValidate(request, valibot(shortcutSchema));
+    if (!form.valid) return fail(400, { form });
+    const { shortcuts } = library(db, user.id);
+    if (form.data.keys.length === 0) await shortcuts.reset(form.data.actionId);
+    else await shortcuts.set(form.data.actionId, form.data.keys);
+    return message(form, "Saved");
+  },
+  shortcutsReset: async ({ locals }) => {
+    await library(db, requireUser(locals.user).id).shortcuts.resetAll();
+    return { reset: true };
   },
 };

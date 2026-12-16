@@ -7,6 +7,9 @@ vi.mock("../../lib/server/auth", () => ({
   getAuthAdapter: async () => ({ findMany: async () => [], findOne: async () => null }),
 }));
 vi.mock("../../lib/server/db", () => ({ db: {} }));
+vi.mock("../../lib/server/library", () => ({
+  library: () => ({ usage: async () => ({ totalBytes: 0 }) }),
+}));
 vi.mock("../../lib/server/auth/sign-in-activity", () => ({ listSignInActivity: async () => [] }));
 
 const { load } = await import("./+page.server");

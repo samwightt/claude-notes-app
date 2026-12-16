@@ -308,6 +308,37 @@ describe("library image neighbours", () => {
   });
 });
 
+describe("library shortcut overrides", () => {
+  it("stores, replaces and resets overrides per user", async () => {
+    const { alice, bob } = await setup();
+    await alice.shortcuts.set("detail.newer", ["n"]);
+    await alice.shortcuts.set("detail.newer", ["m", "ArrowUp"]);
+    await alice.shortcuts.set("grid.open", ["o"]);
+    await bob.shortcuts.set("detail.newer", ["b"]);
+
+    expect(await alice.shortcuts.list()).toEqual({
+      "detail.newer": ["m", "ArrowUp"],
+      "grid.open": ["o"],
+    });
+    expect(await bob.shortcuts.list()).toEqual({ "detail.newer": ["b"] });
+
+    await alice.shortcuts.reset("detail.newer");
+    expect(await alice.shortcuts.list()).toEqual({ "grid.open": ["o"] });
+    expect(await bob.shortcuts.list()).toEqual({ "detail.newer": ["b"] });
+  });
+
+  it("resets only the user's own overrides", async () => {
+    const { alice, bob } = await setup();
+    await alice.shortcuts.set("a.b", ["x"]);
+    await bob.shortcuts.set("a.b", ["y"]);
+    await alice.shortcuts.resetAll();
+    expect(await alice.shortcuts.list()).toEqual({});
+    expect(await bob.shortcuts.list()).toEqual({ "a.b": ["y"] });
+    await alice.shortcuts.reset("a.b");
+    expect(await bob.shortcuts.list()).toEqual({ "a.b": ["y"] });
+  });
+});
+
 describe("library image strip", () => {
   it("lists images newest first around the current one, past notes, within the radius", async () => {
     const { alice, bob } = await setup();
@@ -480,6 +511,70 @@ describe("library trash", () => {
     });
     expect(await alice.items.trash(member.id)).toBe(false);
     expect(await alice.items.listTrashed()).toEqual([]);
+  });
+});
+
+describe("library usage", () => {
+  async function setup() {
+    const db = await createTestDb();
+    const a = await createTestUser(db, "usage-a");
+    const b = await createTestUser(db, "usage-b");
+    return { db, a, b };
+  }
+
+  const image = (userId: string, values: Partial<typeof items.$inferInsert> = {}) => ({
+    userId,
+    kind: "image" as const,
+    storageKey: `images/${crypto.randomUUID()}`,
+    mimeType: "image/png",
+    ...values,
+  });
+
+  it("sums originals, display copies and thumbnails with counts", async () => {
+    const { db, a } = await setup();
+    await db
+      .insert(items)
+      .values([
+        image(a, { sizeBytes: 1000, thumbnailSizeBytes: 100 }),
+        image(a, { sizeBytes: 3000, displaySizeBytes: 700, thumbnailSizeBytes: 150 }),
+      ]);
+    expect(await library(db, a).usage()).toEqual({
+      originals: { count: 2, bytes: 4000 },
+      displays: { count: 1, bytes: 700 },
+      thumbnails: { count: 2, bytes: 250 },
+      totalBytes: 4950,
+    });
+  });
+
+  it("is all zeros for an empty library and ignores notes", async () => {
+    const { db, a } = await setup();
+    await db.insert(items).values({ userId: a, kind: "note", body: "hi", sizeBytes: 99 });
+    expect(await library(db, a).usage()).toEqual({
+      originals: { count: 0, bytes: 0 },
+      displays: { count: 0, bytes: 0 },
+      thumbnails: { count: 0, bytes: 0 },
+      totalBytes: 0,
+    });
+  });
+
+  it("still counts trashed images, whose files remain in storage", async () => {
+    const { db, a } = await setup();
+    await db
+      .insert(items)
+      .values(image(a, { sizeBytes: 40, thumbnailSizeBytes: 2, deletedAt: new Date() }));
+    expect((await library(db, a).usage()).totalBytes).toBe(42);
+  });
+
+  it("never counts another user's files", async () => {
+    const { db, a, b } = await setup();
+    await db
+      .insert(items)
+      .values([
+        image(a, { sizeBytes: 10, thumbnailSizeBytes: 1 }),
+        image(b, { sizeBytes: 5000, displaySizeBytes: 900, thumbnailSizeBytes: 400 }),
+      ]);
+    expect((await library(db, a).usage()).totalBytes).toBe(11);
+    expect((await library(db, b).usage()).totalBytes).toBe(6300);
   });
 });
 

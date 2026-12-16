@@ -149,6 +149,31 @@ describe("control sizing by pointer type", () => {
   });
 });
 
+describe("button label alignment", () => {
+  const labelOffset = (el: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const label = range.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return Math.abs(label.top + label.height / 2 - (box.top + box.height / 2));
+  };
+
+  it("centres the label of an anchor button and a button the same way when stretched tall", () => {
+    const host = mount(
+      '<div style="display:flex;align-items:stretch;height:80px">' +
+        '<button class="secondary">Newer</button>' +
+        '<a class="button secondary" href="/x">Board</a>' +
+        '<a class="button" href="/y">Open link</a></div>',
+    );
+    const items = host.querySelectorAll("button, a");
+    expect(items).toHaveLength(3);
+    for (const item of items) {
+      expect(item.getBoundingClientRect().height).toBeGreaterThan(60);
+      expect(labelOffset(item)).toBeLessThan(2);
+    }
+  });
+});
+
 describe("form field background", () => {
   const fieldBackground = (scheme: "light" | "dark") => {
     document.documentElement.style.colorScheme = scheme;

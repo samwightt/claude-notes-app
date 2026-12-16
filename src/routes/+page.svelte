@@ -16,10 +16,6 @@
   const empty = $derived(data.items.length === 0);
 </script>
 
-{#snippet addLink()}
-  <AddLink onsaved={invalidateAll} />
-{/snippet}
-
 <Uploader bind:this={uploader} bind:dragging overlay={!empty} />
 
 <section class="panel" data-wide>
@@ -28,15 +24,11 @@
     onupload={empty ? undefined : () => uploader?.choose()}
   />
   <div class="actions">
-    {#if !empty}
-      {@render addLink()}
-    {/if}
+    <AddLink onsaved={invalidateAll} />
     <NoteComposer />
   </div>
   {#if empty}
-    <EmptyLibrary {dragging} onchoose={() => uploader?.choose()}>
-      {@render addLink()}
-    </EmptyLibrary>
+    <EmptyLibrary {dragging} onchoose={() => uploader?.choose()} />
   {:else}
     <ImageGrid items={data.items} page={data.page} pages={data.pages} />
     <Pagination page={data.page} pages={data.pages} />

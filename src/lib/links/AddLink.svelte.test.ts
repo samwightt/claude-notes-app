@@ -1,6 +1,7 @@
 import { page, userEvent } from "vite-plus/test/browser";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-svelte";
+import { openPanel } from "#lib/capture/open-panel.svelte.js";
 import { registry } from "#lib/actions/registry.js";
 import AddLink from "./AddLink.svelte";
 import type { SaveLinkResult } from "./client.js";
@@ -16,6 +17,8 @@ function setup(save = saved()) {
 }
 
 describe("AddLink", () => {
+  afterEach(() => (openPanel.current = null));
+
   it("registers a labelled Add a link action", async () => {
     setup();
     expect(registry.list().some((a) => a.id === "link.add" && a.label === "Add a link")).toBe(true);
@@ -59,5 +62,25 @@ describe("AddLink", () => {
     await page.getByRole("button", { name: "Add link" }).click();
     registry.dispatch("Escape");
     await expect.element(page.getByRole("textbox", { name: "Link" })).not.toBeInTheDocument();
+  });
+
+  it("returns focus to the Add link button when the panel closes", async () => {
+    setup();
+    const button = page.getByRole("button", { name: "Add link" });
+    await button.click();
+    await expect.element(button).toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(button).toHaveFocus();
+    await expect.element(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("refocuses the field when Add link is clicked while the panel is open", async () => {
+    setup();
+    const button = page.getByRole("button", { name: "Add link" });
+    await button.click();
+    const input = page.getByRole("textbox", { name: "Link" });
+    (document.activeElement as HTMLElement).blur();
+    await button.click();
+    await expect.element(input).toHaveFocus();
   });
 });

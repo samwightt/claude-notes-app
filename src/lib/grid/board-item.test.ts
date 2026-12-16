@@ -39,6 +39,10 @@ describe("toBoardItem", () => {
     });
     expect(toBoardItem(row({ kind: "note", title: "Custom", body: "x" }))).toMatchObject({
       name: "Custom",
+      excerpt: "x",
+    });
+    expect(toBoardItem(row({ kind: "note", body: "Title\nrest of it" }))).toMatchObject({
+      excerpt: "rest of it",
     });
   });
 
