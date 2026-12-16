@@ -36,6 +36,10 @@ describe("parseDateFilter", () => {
     expect(parse("from=2026-03-01&tz=540").from).toEqual(new Date("2026-02-28T15:00:00Z"));
   });
 
+  it("ignores years outside a safe range", () => {
+    expect(parse("from=0000-01-01&to=9999-12-31")).toMatchObject({ from: null, to: null });
+  });
+
   it("falls back to defaults for invalid values", () => {
     expect(parse("field=nope&sort=sideways&from=yesterday&to=2026-02-31&tz=99999")).toEqual({
       field: "uploaded",
