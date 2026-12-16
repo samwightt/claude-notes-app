@@ -165,6 +165,7 @@ describe("ImageGrid", () => {
     const tile = page.getByRole("link", { name: "Trip, 4 images" });
     await expect.element(tile).toHaveAttribute("href", "/items/g");
     await expect.element(tile.getByText("4")).toHaveClass("count");
+    await expect.element(tile.getByText("Trip")).toHaveClass("group-name");
     expect(tile.element().querySelector("img")?.getAttribute("src")).toBe("/items/m1/thumbnail");
     await expect
       .element(page.getByRole("group", { name: "Actions for Trip" }))

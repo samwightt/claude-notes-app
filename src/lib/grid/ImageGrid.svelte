@@ -393,6 +393,7 @@
             {#if item.coverId}
               <Thumbnail id={item.coverId} retry={items} failed={item.thumbnailFailed ?? false} />
             {/if}
+            <span class="group-name" aria-hidden="true">{item.name}</span>
             <span class="count" aria-hidden="true">{item.count}</span>
           {:else}
             <Thumbnail id={item.id} retry={items} failed={item.thumbnailFailed ?? false} />
@@ -662,7 +663,9 @@
 
   ul:not(.table) a.set,
   ul.table a.set .thumb {
-    filter: drop-shadow(var(--space-1) var(--space-1) 0 var(--color-border));
+    filter: drop-shadow(
+      calc(var(--space-1) * 0.5) calc(var(--space-1) * 0.5) 0 var(--color-border)
+    );
   }
 
   a.set {
@@ -670,6 +673,22 @@
     box-shadow:
       var(--shadow-inset),
       calc(var(--space-1) * -0.5) calc(var(--space-1) * -0.5) 0 var(--color-surface-raised);
+  }
+
+  .group-name {
+    position: absolute;
+    bottom: var(--space-1);
+    left: var(--space-1);
+    max-width: calc(100% - var(--space-4) - var(--space-3));
+    padding: 0 var(--space-1);
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--font-size-small);
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .count {
