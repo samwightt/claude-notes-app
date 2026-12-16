@@ -2,7 +2,14 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 import { items } from "../db/schema";
 import { createTestDb, createTestUser } from "../db/test-helpers";
-import { clearFailure, countRepair, recordFailure, type FailureKind } from "./failures";
+import { library } from "../library";
+import {
+  clearFailure,
+  countRepair,
+  eventSources,
+  recordFailure,
+  type FailureKind,
+} from "./failures";
 
 async function setup() {
   const db = await createTestDb();
@@ -35,6 +42,19 @@ describe.each(["thumbnail", "ocr"] as FailureKind[])("%s failures", (kind) => {
     const row = await read(mine.id);
     expect(row[f.error]).toBe("corrupt");
     expect(row[f.at]).toEqual(now);
+  });
+
+  it("adds a failed event with the reason and the task name", async () => {
+    const { db, mine } = await setup();
+    const now = new Date("2026-01-01T00:00:00Z");
+    await recordFailure(db, kind, mine, "corrupt", now);
+    const [event] = await library(db, mine.userId).events.list(mine.id);
+    expect(event).toMatchObject({
+      kind: `${kind}_failed`,
+      source: eventSources[kind],
+      message: "corrupt",
+      createdAt: now,
+    });
   });
 
   it("clears a failure and its repair count", async () => {

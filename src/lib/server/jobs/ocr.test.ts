@@ -6,6 +6,7 @@ import { items } from "../db/schema";
 import { createTestDb, createTestUser } from "../db/test-helpers";
 import { createMemoryOcr } from "../ocr/memory";
 import { createMemoryStorage } from "../storage/test-helpers";
+import { library } from "../library";
 import { OCR_INPUT_SIZE, recognizeItemText } from "./ocr";
 import { UnprocessableImageError } from "../images/loader";
 
@@ -60,6 +61,30 @@ describe("recognizeItemText", () => {
     const { db, storage, item } = await setup({ ocrError: "old" });
     await recognizeItemText(item.id, "u1", { db, storage, ocr: createMemoryOcr(() => "hi") });
     expect((await row(db, item.id)).ocrError).toBeNull();
+  });
+
+  it("records the outcome in the item history", async () => {
+    const good = await setup();
+    await recognizeItemText(good.item.id, "u1", {
+      db: good.db,
+      storage: good.storage,
+      ocr: createMemoryOcr(() => "hi"),
+    });
+    expect(
+      (await library(good.db, "u1").events.list(good.item.id)).map((e) => [e.kind, e.source]),
+    ).toEqual([["ocr_done", "recognize-text"]]);
+
+    const bad = await setup({}, new Uint8Array([1, 2, 3]));
+    await expect(
+      recognizeItemText(bad.item.id, "u1", {
+        db: bad.db,
+        storage: bad.storage,
+        ocr: createMemoryOcr(),
+      }),
+    ).rejects.toBeInstanceOf(UnprocessableImageError);
+    const [failed] = await library(bad.db, "u1").events.list(bad.item.id);
+    expect(failed).toMatchObject({ kind: "ocr_failed", source: "recognize-text" });
+    expect(failed.message).toBeTruthy();
   });
 
   it("stores the recognized text on the item", async () => {
