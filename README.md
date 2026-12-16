@@ -16,7 +16,11 @@ mise run dev
 pnpm lint && pnpm check && pnpm test
 ```
 
-Needs `BETTER_AUTH_SECRET`, `ORIGIN` and `PASSKEY_RP_ID` (see `.env.example`); for Tailscale use your tailnet hostname as the RP ID. Set `PW_CHROMIUM` to a Chromium path if Playwright's own browser isn't installed.
+Needs `BETTER_AUTH_SECRET`, `ORIGIN` and `PASSKEY_RP_ID` (see `.env.example`); for Tailscale use your tailnet hostname as the RP ID.
+
+### Passkeys over Tailscale
+
+`PASSKEY_RP_ID` must be the bare hostname you browse to (for example `magpie.tail1234.ts.net`, no scheme or port) and `ORIGIN` the full HTTPS URL (`https://magpie.tail1234.ts.net`); WebAuthn refuses non-HTTPS origins other than `localhost`, so use `tailscale serve`. A passkey is bound to the RP ID, so changing the hostname orphans existing passkeys. Registration requires discoverable credentials and sets no `authenticatorAttachment`, so platform, security-key and phone (hybrid, QR code) authenticators all work. The login page offers both the button and browser autofill (conditional UI); signing in from a desktop with no local passkey shows the browser's "use a phone or tablet" option. Set `PW_CHROMIUM` to a Chromium path if Playwright's own browser isn't installed.
 
 ## Services
 
