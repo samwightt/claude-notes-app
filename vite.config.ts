@@ -1,6 +1,7 @@
 import adapter from "@sveltejs/adapter-node";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { defineConfig } from "vite-plus";
+import { playwright } from "vite-plus/test/browser-playwright";
 
 export default defineConfig({
   lint: {
@@ -12,8 +13,35 @@ export default defineConfig({
     ignorePatterns: [".svelte-kit", "build", "drizzle"],
     overrides: [{ files: ["e2e/**"], rules: { "vitest/consistent-test-it": "off" } }],
   },
-  test: { include: ["src/**/*.test.ts"], testTimeout: 30_000 },
-  resolve: process.env.VITEST ? { conditions: ["browser"] } : undefined,
+  test: {
+    expect: { requireAssertions: true },
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "server",
+          environment: "node",
+          testTimeout: 30_000,
+          include: ["src/**/*.test.ts"],
+          exclude: ["src/**/*.svelte.test.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "client",
+          include: ["src/**/*.svelte.test.ts"],
+          exclude: ["src/lib/server/**"],
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright({ launchOptions: { executablePath: process.env.PW_CHROMIUM } }),
+            instances: [{ browser: "chromium" }],
+          },
+        },
+      },
+    ],
+  },
   plugins: [
     sveltekit({
       compilerOptions: {
