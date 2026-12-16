@@ -6,6 +6,8 @@ RUN apt-get update \
 
 ENV PIP_NO_CACHE_DIR=1 \
     FLAGS_use_mkldnn=0 \
+    FLAGS_enable_pir_api=0 \
+    FLAGS_enable_pir_in_executor=0 \
     PYTHONUNBUFFERED=1 \
     PADDLE_PDX_CACHE_HOME=/models \
     PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True \
