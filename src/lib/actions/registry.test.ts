@@ -168,4 +168,58 @@ describe("typing guard", () => {
     expect(handleKeydown(registry, keyEvent("l", { metaKey: true }))).toBe(false);
     expect(run).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["Enter", { tagName: "BUTTON" }],
+    [" ", { tagName: "BUTTON" }],
+    ["Enter", { tagName: "A", hasAttribute: () => true }],
+    [" ", { tagName: "DIV", getAttribute: () => "button" }],
+  ])("leaves %j to the focused %o", (key, props) => {
+    const registry = createRegistry();
+    const run = vi.fn<() => void>();
+    registry.register({ id: "act", label: "Act", keys: [key], run });
+    const event = keyEvent(key, { target: target(props) });
+    expect(handleKeydown(registry, event)).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("still handles Enter and Space on non-interactive targets", () => {
+    const registry = createRegistry();
+    const run = vi.fn<() => void>();
+    registry.register({ id: "act", label: "Act", keys: ["Enter", " "], run });
+    expect(
+      handleKeydown(registry, keyEvent("Enter", { target: target({ tagName: "BODY" }) })),
+    ).toBe(true);
+    expect(
+      handleKeydown(
+        registry,
+        keyEvent(" ", { target: target({ tagName: "A", hasAttribute: () => false }) }),
+      ),
+    ).toBe(true);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("treats vim keys as lowercase when Caps Lock is on", () => {
+    const registry = createRegistry();
+    const run = vi.fn<() => void>();
+    registry.register({ id: "next", label: "Next", keys: ["j"], run });
+    expect(handleKeydown(registry, keyEvent("J", { target: target({ tagName: "BODY" }) }))).toBe(
+      true,
+    );
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("keeps Shift-modified letters distinct", () => {
+    const registry = createRegistry();
+    const run = vi.fn<() => void>();
+    registry.register({ id: "next", label: "Next", keys: ["j"], run });
+    expect(
+      handleKeydown(
+        registry,
+        keyEvent("J", { shiftKey: true, target: target({ tagName: "BODY" }) }),
+      ),
+    ).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+  });
 });

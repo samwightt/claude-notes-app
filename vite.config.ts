@@ -13,6 +13,7 @@ export default defineConfig({
     overrides: [{ files: ["e2e/**"], rules: { "vitest/consistent-test-it": "off" } }],
   },
   test: { include: ["src/**/*.test.ts"] },
+  resolve: process.env.VITEST ? { conditions: ["browser"] } : undefined,
   plugins: [
     sveltekit({
       compilerOptions: {
