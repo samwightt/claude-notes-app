@@ -2,6 +2,8 @@ import { makeWorkerUtils, type WorkerUtils } from "graphile-worker";
 
 export const THUMBNAIL_TASK = "generate-thumbnail";
 export const THUMBNAIL_MAX_ATTEMPTS = 5;
+export const HASH_TASK = "hash-image";
+export const HASH_MAX_ATTEMPTS = 5;
 
 export interface ThumbnailPayload {
   itemId: string;
@@ -24,5 +26,15 @@ export async function enqueueThumbnail(itemId: string) {
   ).addJob(THUMBNAIL_TASK, payload, {
     jobKey: `${THUMBNAIL_TASK}:${itemId}`,
     maxAttempts: THUMBNAIL_MAX_ATTEMPTS,
+  });
+}
+
+export async function enqueueHash(itemId: string) {
+  const payload: ThumbnailPayload = { itemId };
+  await (
+    await getWorkerUtils()
+  ).addJob(HASH_TASK, payload, {
+    jobKey: `${HASH_TASK}:${itemId}`,
+    maxAttempts: HASH_MAX_ATTEMPTS,
   });
 }

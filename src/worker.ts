@@ -1,4 +1,7 @@
 import { run } from "graphile-worker";
+import { db } from "./lib/server/db";
+import { enqueueMissingHashes } from "./lib/server/jobs/hash-image";
+import { enqueueHash } from "./lib/server/jobs/queue";
 import { taskList } from "./lib/server/jobs/tasks";
 
 const runner = await run({
@@ -6,5 +9,12 @@ const runner = await run({
   concurrency: 2,
   taskList,
 });
+
+try {
+  const queued = await enqueueMissingHashes(db, enqueueHash);
+  if (queued > 0) console.log(`Queued ${queued} images for duplicate hashing`);
+} catch (error) {
+  console.error("Could not queue duplicate hashing backfill", error);
+}
 
 await runner.promise;

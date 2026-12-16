@@ -1,0 +1,124 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "bb77162f-3a6a-4c96-8c05-6cc90da645f7",
+  "prevIds": [
+    "791fde8b-e160-40e2-96d1-86787e34383c"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "contentSha256"
+      ],
+      "writes": [
+        "s|col|public.items.contentSha256",
+        "n|col|public.items.contentSha256",
+        "e|col|public.items.contentSha256"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "perceptualHash"
+      ],
+      "writes": [
+        "s|col|public.items.perceptualHash",
+        "n|col|public.items.perceptualHash",
+        "e|col|public.items.perceptualHash"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "items",
+        "items_content_sha256_idx"
+      ],
+      "writes": [
+        "s|idx|public.items_content_sha256_idx",
+        "n|idx|public.items_content_sha256_idx",
+        "e|idx|public.items_content_sha256_idx",
+        "n|rel|public.items_content_sha256_idx"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.contentSha256"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "contentSha256",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "perceptualHash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "items_content_sha256_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "contentSha256",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

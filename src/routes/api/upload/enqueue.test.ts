@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const enqueueThumbnail = vi.fn<(id: string) => Promise<void>>();
-const saveImageUpload = vi.fn<(...args: unknown[]) => Promise<string>>();
+const enqueueHash = vi.fn<(id: string) => Promise<void>>();
+const saveImageUpload =
+  vi.fn<(...args: unknown[]) => Promise<{ id: string; exactDuplicates: string[] }>>();
 
 vi.mock("../../../lib/server/db", () => ({ db: {} }));
 vi.mock("../../../lib/server/storage", () => ({ getStorage: () => ({}) }));
-vi.mock("../../../lib/server/jobs/queue", () => ({ enqueueThumbnail }));
+vi.mock("../../../lib/server/jobs/queue", () => ({ enqueueThumbnail, enqueueHash }));
 vi.mock("../../../lib/server/uploads", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../lib/server/uploads")>()),
   saveImageUpload,
@@ -32,18 +34,27 @@ async function upload() {
 describe("POST /api/upload thumbnail job", () => {
   beforeEach(() => {
     enqueueThumbnail.mockReset().mockResolvedValue();
-    saveImageUpload.mockReset().mockResolvedValue("item-1");
+    enqueueHash.mockReset().mockResolvedValue();
+    saveImageUpload.mockReset().mockResolvedValue({ id: "item-1", exactDuplicates: ["old"] });
   });
 
   it("enqueues a thumbnail for the new item", async () => {
     const response = await upload();
     expect(response.status).toBe(201);
-    expect(await response.json()).toEqual({ id: "item-1" });
+    expect(await response.json()).toEqual({ id: "item-1", exactDuplicates: ["old"] });
     expect(enqueueThumbnail).toHaveBeenCalledWith("item-1");
+    expect(enqueueHash).toHaveBeenCalledWith("item-1");
   });
 
   it("still succeeds when the queue is unavailable", async () => {
     enqueueThumbnail.mockRejectedValue(new Error("down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await upload();
+    expect(response.status).toBe(201);
+  });
+
+  it("still succeeds when hashing cannot be queued", async () => {
+    enqueueHash.mockRejectedValue(new Error("down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     const response = await upload();
     expect(response.status).toBe(201);

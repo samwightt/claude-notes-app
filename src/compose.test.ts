@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vite-plus/test';
 import { parse } from 'yaml';
 
 type Service = {
-	image: string;
+	image?: string;
+	build?: string;
 	ports?: string[];
 	environment?: Record<string, string>;
 	healthcheck?: { test: string[] };
@@ -14,8 +15,8 @@ const services = Object.entries(compose.services);
 const envExample = readFileSync('.env.example', 'utf8');
 
 describe('compose.yaml', () => {
-	it('defines db and storage', () => {
-		expect(Object.keys(compose.services).sort()).toEqual(['db', 'storage']);
+	it('defines db, ocr and storage', () => {
+		expect(Object.keys(compose.services).sort()).toEqual(['db', 'ocr', 'storage']);
 	});
 
 	it.each(services)('%s publishes ports on 127.0.0.1 only', (_name, service) => {
@@ -25,8 +26,8 @@ describe('compose.yaml', () => {
 		}
 	});
 
-	it.each(services)('%s pins its image to a specific version', (_name, service) => {
-		const tag = service.image.split(':')[1];
+	it.each(services.filter(([, service]) => service.image))('%s pins its image to a specific version', (_name, service) => {
+		const tag = service.image?.split(':')[1];
 		expect(tag).toBeDefined();
 		expect(tag).toMatch(/^\d+\.\d+/);
 		expect(tag).not.toBe('latest');

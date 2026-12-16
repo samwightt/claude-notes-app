@@ -7,6 +7,8 @@ const db = { name: "db" };
 vi.mock("../db", () => ({ db }));
 vi.mock("../storage", () => ({ getStorage: () => storage }));
 vi.mock("./thumbnail", () => ({ generateThumbnail }));
+const hashImage = vi.fn<(...args: unknown[]) => Promise<boolean>>();
+vi.mock("./hash-image", () => ({ hashImage }));
 
 const { taskList } = await import("./tasks");
 const { THUMBNAIL_TASK } = await import("./queue");
@@ -33,5 +35,25 @@ describe("thumbnail task", () => {
       throw new Error("boom");
     });
     await expect(task({ itemId: "abc" }, {})).rejects.toThrow("boom");
+  });
+});
+
+describe("hash task", () => {
+  const hashTask = taskList["hash-image"] as (payload: unknown, helpers: unknown) => Promise<void>;
+
+  beforeEach(() => {
+    hashImage.mockReset().mockResolvedValue(true);
+  });
+
+  it("hashes the payload's item", async () => {
+    await hashTask({ itemId: "abc" }, {});
+    expect(hashImage).toHaveBeenCalledWith("abc", { db, storage });
+  });
+
+  it("drops malformed payloads and lets failures retry", async () => {
+    await hashTask({ nope: 1 }, {});
+    expect(hashImage).not.toHaveBeenCalled();
+    hashImage.mockRejectedValue(new Error("boom"));
+    await expect(hashTask({ itemId: "abc" }, {})).rejects.toThrow("boom");
   });
 });

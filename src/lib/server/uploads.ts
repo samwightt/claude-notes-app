@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import type { drizzle } from "drizzle-orm/node-postgres";
 import { items } from "./db/schema";
 import { extractImageMetadata } from "./images/exif";
+import { sha256Hex } from "./images/hash";
+import type { Database } from "./db/types";
+import { findExactDuplicates } from "./images/duplicates";
 import type { ObjectStorage } from "./storage";
 
 export const DEFAULT_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -23,7 +26,7 @@ export class UploadError extends Error {
 const HEIC_BRANDS = new Set(["heic", "heix", "heim", "heis", "hevc", "hevx", "hevm", "hevs"]);
 const HEIF_BRANDS = new Set(["mif1", "msf1"]);
 
-type Db = Pick<ReturnType<typeof drizzle>, "insert">;
+type Db = Pick<ReturnType<typeof drizzle>, "insert" | "select">;
 
 function compatibleBrands(bytes: Uint8Array) {
   const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0);
@@ -81,6 +84,7 @@ export async function saveImageUpload({
     throw new UploadError(415, "Only PNG, JPEG, GIF, WebP, AVIF and HEIC images are accepted.");
   }
 
+  const contentSha256 = sha256Hex(bytes);
   const metadata = await extractImageMetadata(bytes);
   const id = randomUUID();
   const storageKey = `originals/${id}`;
@@ -103,11 +107,15 @@ export async function saveImageUpload({
         originalName,
         mimeType,
         sizeBytes: bytes.byteLength,
+        contentSha256,
         fileLastModified,
         ...metadata,
       })
       .returning({ id: items.id });
-    return row.id;
+    const exactDuplicates = await findExactDuplicates(db as Database, contentSha256, {
+      excludeId: row.id,
+    }).catch(() => []);
+    return { id: row.id, exactDuplicates };
   } catch (error) {
     await storage.delete(storageKey).catch(() => {});
     throw error;
