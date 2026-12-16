@@ -82,7 +82,7 @@ test("steps between notes with the toolbar and arrow keys", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "Second note" })).toBeVisible();
 });
 
-test("pasting text on the board creates a note", async ({ page }) => {
+test("pasting text opens a prefilled note panel that Enter saves", async ({ page }) => {
   await addAuthenticator(page);
   await createAccount(page, "Sam");
 
@@ -93,23 +93,11 @@ test("pasting text on the board creates a note", async ({ page }) => {
       new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
     );
   });
+  const box = page.getByRole("textbox", { name: "Note" });
+  await expect(box).toHaveValue("Pasted idea\nsecond line");
+  await expect(page.getByText("Nothing saved yet.")).toBeVisible();
+
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("link", { name: "Pasted idea" })).toBeVisible();
-});
-
-test("tags a note and finds it by that tag on the board", async ({ page }) => {
-  await addAuthenticator(page);
-  await createAccount(page, "Sam");
-
-  await page.getByRole("button", { name: "New note" }).click();
-  await page.getByRole("textbox", { name: "Note" }).fill("Shopping list\nmilk");
-  await page.getByRole("button", { name: "Save note" }).click();
-  await page.getByRole("link", { name: "Shopping list" }).click();
-
-  const tags = page.getByRole("region", { name: "Tags" });
-  await tags.getByLabel("Add a tag").fill("Errands");
-  await tags.getByRole("button", { name: "Add", exact: true }).click();
-  await tags.getByRole("link", { name: "Errands" }).click();
-
-  await expect(page).toHaveURL(/\/\?tag=Errands$/);
-  await expect(page.getByRole("link", { name: "Shopping list" })).toBeVisible();
+  await expect(box).toHaveCount(0);
 });

@@ -56,3 +56,9 @@ CI builds the image on amd64 only. These need checking by hand on the Mac (arm64
 - All services reach healthy; `migrate` exits 0.
 - A passkey can be registered and a large photo uploaded over the `tailscale serve` URL.
 - After a reboot the stack comes back and the data is still there.
+- The app, worker and migrate containers run with a read-only root filesystem, `/tmp` as a tmpfs, no capabilities and `no-new-privileges`. If one of them fails with "read-only file system" in its log, note the path and remove `read_only: true` for that service until it is fixed.
+- The OCR container is capped at `OCR_MEM_LIMIT` (default 4g) and 256 processes. Upload a few photos and check that OCR still completes; raise the limit in `.env` if it is killed (`docker inspect` shows `OOMKilled`).
+
+## Hardening
+
+The app, worker, migration job and OCR service drop all Linux capabilities and cannot gain privileges. Not done yet, because both need a real Docker run to verify: a separate non-superuser Postgres role for the app and worker, and a production-only runtime image.

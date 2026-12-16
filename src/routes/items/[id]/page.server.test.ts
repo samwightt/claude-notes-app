@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { createTestUser, imageFile } from "../../../lib/server/db/test-helpers";
+import { eq } from "drizzle-orm";
 import { items } from "../../../lib/server/db/schema";
 import { library } from "../../../lib/server/library";
 
@@ -61,6 +62,17 @@ describe("/items/[id] load", () => {
       .insert(items)
       .values({ userId: "bob", kind: "image", ...imageFile() })
       .returning({ id: items.id });
+  });
+
+  it("returns the image title and description", async () => {
+    await db
+      .update(items)
+      .set({ title: "Sunset", body: "Over the bay" })
+      .where(eq(items.id, ids[5]));
+    expect((await run("alice", ids[5])).item).toMatchObject({
+      title: "Sunset",
+      description: "Over the bay",
+    });
   });
 
   it("links to the newer and older images in board order", async () => {
@@ -316,5 +328,89 @@ describe("/items/[id] load for a group", () => {
       item: { id: ids[1] },
     });
     await expect(open("bob")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("loads the history and tags of the current image and tags it by position", async () => {
+    const { createGroup, addMember } = await import("../../../lib/server/groups");
+    const group = await createGroup(db as never, "alice", { title: "Tagged" });
+    await addMember(db as never, "alice", group.id, ids[2]);
+    await addMember(db as never, "alice", group.id, ids[3]);
+    const url = new URL(`http://x/items/${group.id}?n=2`);
+    const form = (fields: Record<string, string>) => {
+      const body = new FormData();
+      for (const [key, value] of Object.entries(fields)) body.set(key, value);
+      return new Request(url, { method: "POST", body });
+    };
+    const call = (userId: string, fields: Record<string, string>) =>
+      actions.addTag({
+        locals: { user: { id: userId } },
+        params: { id: group.id },
+        url,
+        request: form(fields),
+      } as never);
+    await call("alice", { name: "Cat" });
+    const view = (await load({
+      locals: { user: { id: "alice" } },
+      params: { id: group.id },
+      url,
+    } as never)) as { tags: { name: string }[]; events: { kind: string }[] };
+    expect(view.tags.map((tag) => tag.name)).toContain("Cat");
+    expect(view.events.some((event) => event.kind === "tag_added")).toBe(true);
+    const other = (await load({
+      locals: { user: { id: "alice" } },
+      params: { id: group.id },
+      url: new URL(`http://x/items/${group.id}?n=1`),
+    } as never)) as { tags: { name: string }[] };
+    expect(other.tags.map((tag) => tag.name)).not.toContain("Cat");
+    await expect(call("bob", { name: "Nope" })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("removes a tag from the current image by position, and handles empty groups and signed-out users", async () => {
+    const { createGroup, addMember } = await import("../../../lib/server/groups");
+    const group = await createGroup(db as never, "alice", { title: "Removal" });
+    await addMember(db as never, "alice", group.id, ids[4]);
+    const url = new URL(`http://x/items/${group.id}?n=99`);
+    const post = (action: "addTag" | "removeTag", userId: string | null, fields: object) => {
+      const body = new FormData();
+      for (const [key, value] of Object.entries(fields)) body.set(key, String(value));
+      return actions[action]({
+        locals: { user: userId ? { id: userId } : null },
+        params: { id: group.id },
+        url,
+        request: new Request(url, { method: "POST", body }),
+      } as never);
+    };
+    await post("addTag", "alice", { name: "Temp" });
+    const tagsOf = async () =>
+      (
+        (await load({
+          locals: { user: { id: "alice" } },
+          params: { id: group.id },
+          url,
+        } as never)) as { tags: { id: string; name: string }[] }
+      ).tags;
+    const [tag] = await tagsOf();
+    expect(tag.name).toBe("Temp");
+    await post("removeTag", "alice", { tagId: tag.id });
+    expect(await tagsOf()).toEqual([]);
+
+    await expect(post("addTag", null, { name: "Anon" })).rejects.toMatchObject({ status: 401 });
+
+    const empty = await createGroup(db as never, "alice", { title: "Empty" });
+    const emptyUrl = new URL(`http://x/items/${empty.id}`);
+    const view = (await load({
+      locals: { user: { id: "alice" } },
+      params: { id: empty.id },
+      url: emptyUrl,
+    } as never)) as { tags: unknown[]; events: unknown[] };
+    expect(view).toMatchObject({ tags: [], events: [] });
+    await expect(
+      actions.addTag({
+        locals: { user: { id: "alice" } },
+        params: { id: empty.id },
+        url: emptyUrl,
+        request: new Request(emptyUrl, { method: "POST", body: new FormData() }),
+      } as never),
+    ).rejects.toMatchObject({ status: 404 });
   });
 });

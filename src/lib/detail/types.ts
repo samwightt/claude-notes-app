@@ -4,6 +4,7 @@ import type { HistoryEvent } from "../item-events";
 export type DetailItem = {
   id: string;
   title: string | null;
+  description: string | null;
   originalName: string | null;
   mimeType: string | null;
   sizeBytes: number | null;
@@ -36,8 +37,9 @@ export type DetailData = TagData & {
   position: DetailPosition;
 };
 
-export type GroupDetailData = {
+export type GroupDetailData = TagData & {
   kind: "group";
+  events: HistoryEvent[];
   group: { id: string; title: string | null; description: string | null };
   memberIds: string[];
   position: number;

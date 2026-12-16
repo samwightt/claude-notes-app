@@ -5,13 +5,24 @@ import { requireUser } from "../../../lib/server/authz";
 import { db } from "../../../lib/server/db";
 import { loadGroupView } from "../../../lib/server/group-view";
 import { toDetailItem } from "../../../lib/server/items/detail-item";
-import { isBoardKind, library } from "../../../lib/server/library";
+import { isLibraryKind, library } from "../../../lib/server/library";
 import { assertCanUseTag, QuotaError } from "#lib/server/quota.js";
 import { noteName } from "../../../lib/notes/excerpt";
 import { linkHost } from "../../../lib/link-url";
 import { PAGE_SIZE } from "../../../lib/grid/pagination";
 import { addTagSchema, removeTagSchema } from "../../../lib/detail/tag-schemas";
 import type { Actions, PageServerLoad } from "./$types";
+
+async function historyFor(events: ReturnType<typeof library>["events"], itemId: string) {
+  const history = await events.list(itemId);
+  return history.map(({ id, kind, source, message, createdAt }) => ({
+    id,
+    kind,
+    source,
+    message,
+    createdAt,
+  }));
+}
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
   const user = requireUser(locals.user);
@@ -20,9 +31,16 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   if (item?.kind === "set") {
     const group = await loadGroupView(db, user.id, item.id, url.searchParams.get("n"));
     if (!group) error(404, "Item not found");
-    return group;
+    const current = group.item?.id;
+    return {
+      ...group,
+      tags: current ? await tags.forItem(current) : [],
+      knownTags: await tags.suggestions(),
+      addTagForm: await superValidate(valibot(addTagSchema)),
+      events: current ? await historyFor(events, current) : [],
+    };
   }
-  if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
+  if (!item || !isLibraryKind(item.kind) || item.deletedAt) error(404, "Item not found");
   const { newerId, olderId, index, total } = await items.neighbours(item.id);
   const boardPage = Math.floor(index / PAGE_SIZE) + 1;
   const shared = {
@@ -67,33 +85,31 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     };
   }
   const strip = await items.imageStrip(item.id);
-  const history = await events.list(item.id);
   return {
     kind: "image" as const,
     item: toDetailItem(item),
-    events: history.map(({ id, kind, source, message, createdAt }) => ({
-      id,
-      kind,
-      source,
-      message,
-      createdAt,
-    })),
+    events: await historyFor(events, item.id),
     ...shared,
     strip,
   };
 };
 
-async function taggableLibrary(locals: App.Locals, id: string) {
+async function taggableItem(locals: App.Locals, id: string, url: URL) {
   const user = requireUser(locals.user);
   const lib = library(db, user.id);
   const item = await lib.items.find(id);
-  if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
-  return lib;
+  if (item?.kind === "set") {
+    const view = await loadGroupView(db, user.id, item.id, url.searchParams.get("n"));
+    if (!view?.item) error(404, "Item not found");
+    return { lib, itemId: view.item.id };
+  }
+  if (!item || !isLibraryKind(item.kind) || item.deletedAt) error(404, "Item not found");
+  return { lib, itemId: item.id };
 }
 
 export const actions: Actions = {
-  addTag: async ({ request, locals, params }) => {
-    const { tags } = await taggableLibrary(locals, params.id);
+  addTag: async ({ request, locals, params, url }) => {
+    const { lib, itemId } = await taggableItem(locals, params.id, url);
     const form = await superValidate(request, valibot(addTagSchema));
     if (!form.valid) return fail(400, { form });
     try {
@@ -102,14 +118,14 @@ export const actions: Actions = {
       if (e instanceof QuotaError) return message(form, e.message, { status: e.status });
       throw e;
     }
-    await tags.addToItem(params.id, form.data.name);
+    await lib.tags.addToItem(itemId, form.data.name);
     return message(form, "Added");
   },
-  removeTag: async ({ request, locals, params }) => {
-    const { tags } = await taggableLibrary(locals, params.id);
+  removeTag: async ({ request, locals, params, url }) => {
+    const { lib, itemId } = await taggableItem(locals, params.id, url);
     const form = await superValidate(request, valibot(removeTagSchema));
     if (!form.valid) return fail(400, { form });
-    await tags.removeFromItem(params.id, form.data.tagId);
+    await lib.tags.removeFromItem(itemId, form.data.tagId);
     return message(form, "Removed");
   },
 };

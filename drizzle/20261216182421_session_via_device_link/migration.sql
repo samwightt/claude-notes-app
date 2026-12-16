@@ -1,0 +1,1 @@
+ALTER TABLE "session" ADD COLUMN "via_device_link" boolean DEFAULT false NOT NULL;
