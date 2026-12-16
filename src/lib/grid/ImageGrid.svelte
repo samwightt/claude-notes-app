@@ -214,7 +214,7 @@
           {#if item.kind === "note"}
             <span class="excerpt">{item.excerpt}</span>
           {:else}
-            <Thumbnail id={item.id} retry={items} failed={item.thumbnailFailed} />
+            <Thumbnail id={item.id} retry={items} failed={item.thumbnailFailed ?? false} />
           {/if}
         </a>
       {/if}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Attachment } from "svelte/attachments";
 
-  let { id, retry, failed: knownFailed = false }: { id: string; retry?: unknown; failed?: boolean } = $props();
+  let { id, retry, failed: knownFailed }: { id: string; retry?: unknown; failed?: boolean } = $props();
   let missing = $state(false);
   let loaded = $state(false);
 
@@ -18,7 +18,7 @@
   };
 </script>
 
-{#if missing && knownFailed}
+{#if missing && knownFailed !== false}
   <span
     class="placeholder failed"
     data-testid="thumbnail-placeholder"
@@ -117,7 +117,7 @@
     place-items: center;
     border-radius: 50%;
     background: var(--color-warning);
-    color: var(--color-accent-contrast);
+    color: var(--color-field);
     font-size: var(--font-size-small);
     font-weight: bold;
     line-height: 1;
