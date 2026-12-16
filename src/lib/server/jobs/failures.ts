@@ -2,8 +2,11 @@ import { eq, sql } from "drizzle-orm";
 import type { Database } from "../db/types";
 import { items } from "../db/schema";
 import { library } from "../library";
+import { OCR_TASK, THUMBNAIL_TASK } from "./queue";
 
 export type FailureKind = "thumbnail" | "ocr";
+
+export const eventSources = { thumbnail: THUMBNAIL_TASK, ocr: OCR_TASK } as const;
 
 export const ORIGINAL_MISSING = "original missing";
 export const MAX_REPAIRS = 3;
@@ -39,6 +42,11 @@ export async function recordFailure(
       ? { thumbnailError: reason, thumbnailErrorAt: now }
       : { ocrError: reason, ocrErrorAt: now };
   await db.update(items).set(values).where(ownerOf(db, item));
+  await library(db, item.userId).events.record(
+    item.id,
+    { kind: `${kind}_failed`, source: eventSources[kind], message: reason },
+    now,
+  );
 }
 
 export function clearedFailure(kind: FailureKind) {
