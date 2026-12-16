@@ -13,10 +13,19 @@ vi.mock("../../../lib/server/uploads", async (importOriginal) => ({
 
 const { POST } = await import("./+server");
 
-function upload() {
+async function upload() {
   const form = new FormData();
   form.set("file", new File(["x"], "a.png"));
-  const request = new Request("http://localhost/api/upload", { method: "POST", body: form });
+  const encoded = new Response(form);
+  const body = new Uint8Array(await encoded.arrayBuffer());
+  const request = new Request("http://localhost/api/upload", {
+    method: "POST",
+    body,
+    headers: {
+      "content-type": encoded.headers.get("content-type") ?? "",
+      "content-length": String(body.byteLength),
+    },
+  });
   return POST({ request, locals: { user: { id: "u" } } } as never);
 }
 
