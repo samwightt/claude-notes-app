@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const run = vi.fn<(...args: unknown[]) => Promise<{ promise: Promise<void> }>>();
-const taskList = { "generate-thumbnail": () => {} };
+const taskList = { "generate-thumbnail": () => {}, "recognize-text": () => {} };
 
 vi.mock("graphile-worker", () => ({ run }));
 vi.mock("./lib/server/jobs/tasks", () => ({ taskList }));

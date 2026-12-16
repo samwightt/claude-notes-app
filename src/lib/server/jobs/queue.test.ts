@@ -5,7 +5,14 @@ const makeWorkerUtils = vi.fn<(...args: unknown[]) => Promise<{ addJob: typeof a
 
 vi.mock("graphile-worker", () => ({ makeWorkerUtils }));
 
-const { enqueueThumbnail, THUMBNAIL_MAX_ATTEMPTS, THUMBNAIL_TASK } = await import("./queue");
+const {
+  enqueueOcr,
+  enqueueThumbnail,
+  OCR_MAX_ATTEMPTS,
+  OCR_TASK,
+  THUMBNAIL_MAX_ATTEMPTS,
+  THUMBNAIL_TASK,
+} = await import("./queue");
 
 describe("enqueueThumbnail", () => {
   beforeEach(() => {
@@ -37,5 +44,18 @@ describe("enqueueThumbnail after a failed connection", () => {
     makeWorkerUtils.mockResolvedValue({ addJob });
     await expect(fresh.enqueueThumbnail("a")).rejects.toThrow("down");
     await expect(fresh.enqueueThumbnail("a")).resolves.toBeUndefined();
+  });
+});
+
+describe("enqueueOcr", () => {
+  it("adds a keyed, retried OCR job", async () => {
+    addJob.mockReset().mockResolvedValue();
+    makeWorkerUtils.mockReset().mockResolvedValue({ addJob });
+    await enqueueOcr("a");
+    expect(addJob).toHaveBeenCalledWith(
+      OCR_TASK,
+      { itemId: "a" },
+      { jobKey: `${OCR_TASK}:a`, maxAttempts: OCR_MAX_ATTEMPTS },
+    );
   });
 });

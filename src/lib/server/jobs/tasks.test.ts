@@ -7,9 +7,13 @@ const db = { name: "db" };
 vi.mock("../db", () => ({ db }));
 vi.mock("../storage", () => ({ getStorage: () => storage }));
 vi.mock("./thumbnail", () => ({ generateThumbnail }));
+const recognizeItemText = vi.fn<(...args: unknown[]) => Promise<boolean>>();
+const ocr = { name: "ocr" };
+vi.mock("./ocr", () => ({ recognizeItemText }));
+vi.mock("../ocr", () => ({ getOcr: () => ocr }));
 
 const { taskList } = await import("./tasks");
-const { THUMBNAIL_TASK } = await import("./queue");
+const { OCR_TASK, THUMBNAIL_TASK } = await import("./queue");
 const task = taskList[THUMBNAIL_TASK] as (payload: unknown, helpers: unknown) => Promise<void>;
 
 describe("thumbnail task", () => {
@@ -33,5 +37,28 @@ describe("thumbnail task", () => {
       throw new Error("boom");
     });
     await expect(task({ itemId: "abc" }, {})).rejects.toThrow("boom");
+  });
+});
+
+describe("ocr task", () => {
+  const ocrTask = taskList[OCR_TASK] as (payload: unknown, helpers: unknown) => Promise<void>;
+
+  beforeEach(() => {
+    recognizeItemText.mockReset().mockResolvedValue(true);
+  });
+
+  it("recognizes text for the payload's item with the configured engine", async () => {
+    await ocrTask({ itemId: "abc" }, {});
+    expect(recognizeItemText).toHaveBeenCalledWith("abc", { db, storage, ocr });
+  });
+
+  it("drops malformed payloads", async () => {
+    await ocrTask({ nope: 1 }, {});
+    expect(recognizeItemText).not.toHaveBeenCalled();
+  });
+
+  it("lets failures through so the job is retried", async () => {
+    recognizeItemText.mockRejectedValue(new Error("service down"));
+    await expect(ocrTask({ itemId: "abc" }, {})).rejects.toThrow("service down");
   });
 });

@@ -3,7 +3,9 @@ import * as v from "valibot";
 import { db } from "../db";
 import { getStorage } from "../storage";
 import { generateThumbnail } from "./thumbnail";
-import { THUMBNAIL_TASK } from "./queue";
+import { getOcr } from "../ocr";
+import { recognizeItemText } from "./ocr";
+import { OCR_TASK, THUMBNAIL_TASK } from "./queue";
 
 const thumbnailPayload = v.object({ itemId: v.string() });
 
@@ -12,5 +14,10 @@ export const taskList: TaskList = {
     const parsed = v.safeParse(thumbnailPayload, payload);
     if (!parsed.success) return;
     await generateThumbnail(parsed.output.itemId, { db, storage: getStorage() });
+  },
+  [OCR_TASK]: async (payload) => {
+    const parsed = v.safeParse(thumbnailPayload, payload);
+    if (!parsed.success) return;
+    await recognizeItemText(parsed.output.itemId, { db, storage: getStorage(), ocr: getOcr() });
   },
 };

@@ -15,6 +15,7 @@ vi.mock("../../../lib/server/db", () => ({
 }));
 vi.mock("../../../lib/server/jobs/queue", () => ({
   enqueueThumbnail: vi.fn<(id: string) => Promise<void>>(),
+  enqueueOcr: vi.fn<(id: string) => Promise<void>>(async () => {}),
 }));
 
 const { POST } = await import("./+server");

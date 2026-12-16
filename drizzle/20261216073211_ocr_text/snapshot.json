@@ -1,0 +1,63 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "67cff256-dd32-4f8a-9ab9-92554541a20a",
+  "prevIds": ["791fde8b-e160-40e2-96d1-86787e34383c"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "items", "ocrText"],
+      "writes": [
+        "s|col|public.items.ocrText",
+        "n|col|public.items.ocrText",
+        "e|col|public.items.ocrText"
+      ],
+      "reads": ["n|tbl|public.items", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "items", "ocrAt"],
+      "writes": [
+        "s|col|public.items.ocrAt",
+        "n|col|public.items.ocrAt",
+        "e|col|public.items.ocrAt"
+      ],
+      "reads": ["n|tbl|public.items", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "ocrText",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "ocrAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
