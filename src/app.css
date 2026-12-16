@@ -49,6 +49,7 @@
   --space-4: 16px;
   --space-5: 24px;
   --touch-target: 44px;
+  --chip-height: 24px;
 
   --duration-fast: 100ms;
   --duration-base: 160ms;
@@ -75,6 +76,7 @@
     --font-size: 13px;
     --font-size-title: 14px;
     --tile-min: 120px;
+    --chip-height: 32px;
   }
 }
 

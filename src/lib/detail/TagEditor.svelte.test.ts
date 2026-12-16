@@ -4,6 +4,7 @@ import { render } from "vitest-browser-svelte";
 import { defaults } from "sveltekit-superforms";
 import { valibot } from "sveltekit-superforms/adapters";
 import { addTagSchema } from "./tag-schemas.js";
+import "../../app.css";
 import TagEditor from "./TagEditor.svelte";
 
 const form = () => defaults({ name: "" }, valibot(addTagSchema));
@@ -50,5 +51,30 @@ describe("tag editor", () => {
     render(TagEditor, { tags: [], knownTags: [], form: form() });
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await expect.element(page.getByRole("alert")).toHaveTextContent("Enter a tag");
+  });
+
+  it("renders compact chips with a small remove target that truncate long names", async () => {
+    const long = "a-very-long-tag-name-".repeat(8);
+    render(TagEditor, {
+      tags: [
+        { id: "t1", name: "cats" },
+        { id: "t2", name: "dogs" },
+        { id: "t3", name: long },
+      ],
+      knownTags: [],
+      form: form(),
+    });
+    const cats = page.getByRole("link", { name: "cats" }).element() as HTMLElement;
+    const dogs = page.getByRole("link", { name: "dogs" }).element() as HTMLElement;
+    const remove = page.getByRole("button", { name: "Remove tag cats" }).element();
+    const chip = cats.closest("li") as HTMLElement;
+    expect(chip.getBoundingClientRect().height).toBeLessThanOrEqual(32);
+    expect(remove.getBoundingClientRect().height).toBeLessThanOrEqual(32);
+    expect(dogs.getBoundingClientRect().top).toBe(cats.getBoundingClientRect().top);
+    const wide = page.getByRole("link", { name: long }).element() as HTMLElement;
+    expect(wide.closest("li")!.getBoundingClientRect().right).toBeLessThanOrEqual(
+      window.innerWidth,
+    );
+    expect(wide).toHaveAttribute("title", long);
   });
 });
