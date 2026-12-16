@@ -1,18 +1,19 @@
 import { eq } from "drizzle-orm";
-import type { Database } from "../db/types";
 import { items } from "../db/schema";
 import { library } from "../library";
 import { prepareImage } from "../images/decode";
 import type { OcrClient } from "../ocr";
-import type { ObjectStorage } from "../storage";
 import { ORIGINAL_MISSING, recordFailure } from "./failures";
-import { readAll, UnprocessableImageError } from "./thumbnail";
+import {
+  loadOriginal,
+  readAll,
+  UnprocessableImageError,
+  type ImageJobDeps,
+} from "../images/loader";
 
 export const OCR_INPUT_SIZE = 2000;
 
-export interface OcrDeps {
-  db: Database;
-  storage: ObjectStorage;
+export interface OcrDeps extends ImageJobDeps {
   ocr: OcrClient;
 }
 
@@ -22,10 +23,9 @@ export async function recognizeItemText(
   { db, storage, ocr }: OcrDeps,
 ) {
   const owned = library(db, userId);
-  const item = await owned.items.find(itemId);
-  if (!item || item.kind !== "image" || !item.storageKey) return false;
-
-  const stored = await storage.get(item.storageKey);
+  const loaded = await loadOriginal(itemId, userId, { db, storage });
+  if (!loaded) return false;
+  const { item, original: stored } = loaded;
   if (!stored) {
     await recordFailure(db, "ocr", item, ORIGINAL_MISSING);
     throw new UnprocessableImageError(item.id, ORIGINAL_MISSING);

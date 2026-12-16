@@ -4,13 +4,13 @@ import { openImage } from "../images/decode";
 import { library } from "../library";
 import { extractMetadata } from "../link-metadata";
 import { fetchPage, FetchError, type FetchResult } from "../safe-fetch";
-import type { ThumbnailDeps } from "./thumbnail";
-import { linkFaviconKey, linkImageKey } from "./keys";
+import type { ImageJobDeps } from "../images/loader";
+import { linkFaviconKey, linkImageKey } from "../storage/keys";
 
 export const LINK_IMAGE_SIZE = 1280;
 export const LINK_FAVICON_SIZE = 64;
 
-export interface FetchLinkDeps extends ThumbnailDeps {
+export interface FetchLinkDeps extends ImageJobDeps {
   fetch?: (url: string, options?: { kind?: "page" | "image" }) => Promise<FetchResult>;
   finalAttempt?: boolean;
 }
@@ -102,7 +102,7 @@ export async function requestRefetch(
   {
     db,
     enqueue,
-  }: { db: ThumbnailDeps["db"]; enqueue: (itemId: string, userId: string) => Promise<void> },
+  }: { db: ImageJobDeps["db"]; enqueue: (itemId: string, userId: string) => Promise<void> },
 ) {
   const owned = library(db, userId);
   const item = await owned.items.find(itemId);

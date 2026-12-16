@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { items } from "../db/schema";
 import { createTestDb, createTestUser, imageFile } from "../db/test-helpers";
 import { createMemoryStorage } from "../storage/test-helpers";
-import { displayKey, thumbnailKey } from "./keys";
+import { displayKey, thumbnailKey } from "../storage/keys";
 import { MAX_REPAIRS, RETRY_FAILED_AFTER_MS } from "./failures";
 import { sweepMissingOcr, sweepMissingThumbnails } from "./sweep";
 

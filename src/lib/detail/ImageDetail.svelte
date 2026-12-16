@@ -59,7 +59,7 @@
 
 <svelte:head><title>{name}</title></svelte:head>
 
-<section class="panel">
+<section class="panel" data-wide>
   <header>
     <h2>{name}</h2>
     <nav aria-label="Image navigation">

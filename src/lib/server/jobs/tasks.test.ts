@@ -45,7 +45,7 @@ const {
   PURGE_INVITES_TASK,
   PURGE_TRASH_TASK,
 } = await import("./queue");
-const { UnprocessableImageError } = await import("./thumbnail");
+const { UnprocessableImageError } = await import("../images/loader");
 const task = taskList[THUMBNAIL_TASK] as (payload: unknown, helpers: unknown) => Promise<void>;
 
 describe("thumbnail task", () => {
@@ -102,6 +102,8 @@ describe("hash task", () => {
   const hashTask = taskList["hash-image"] as (payload: unknown, helpers: unknown) => Promise<void>;
 
   beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
     hashImage.mockReset().mockResolvedValue(true);
   });
 
@@ -114,6 +116,9 @@ describe("hash task", () => {
     await hashTask({ nope: 1 }, {});
     await hashTask({ itemId: "abc" }, {});
     expect(hashImage).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith("Dropping hash-image job with an invalid payload", {
+      nope: 1,
+    });
     hashImage.mockRejectedValue(new Error("boom"));
     await expect(hashTask({ itemId: "abc", userId: "u" }, {})).rejects.toThrow("boom");
   });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { createTestDb, createTestUser } from "../db/test-helpers";
 import { library } from "../library";
 import { createMemoryStorage } from "../storage/test-helpers";
-import { displayKey, thumbnailKey } from "./keys";
+import { displayKey, thumbnailKey } from "../storage/keys";
 import { purgeTrash } from "./purge-trash";
 
 const now = new Date("2026-12-31T00:00:00Z");

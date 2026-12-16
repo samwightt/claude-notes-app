@@ -1,7 +1,7 @@
 import type { Database } from "../db/types";
 import { library } from "../library";
 import { needsDisplayCopy } from "../images/decode";
-import { displayKey, thumbnailKey } from "../jobs/keys";
+import { displayKey, thumbnailKey } from "../storage/keys";
 import type { ObjectStorage } from "../storage";
 
 export type ItemVariant = "original" | "thumbnail" | "display";

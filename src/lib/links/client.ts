@@ -1,28 +1,27 @@
-import { deserialize } from "$app/forms";
+import { LINK_SAVE_FAILED, linkSavedMessage } from "../link-url.js";
 
-export type SaveLinkResult = { ok: true; message?: string } | { ok: false; error: string };
+export type SaveLinkResult = { ok: true; message: string } | { ok: false; error: string };
 
 export async function saveLinkRequest(url: string): Promise<SaveLinkResult> {
-  const body = new FormData();
-  body.set("url", url);
   try {
-    const response = await fetch("/?/addLink", {
+    const response = await fetch("/api/links", {
       method: "POST",
-      body,
-      headers: { "x-sveltekit-action": "true" },
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url }),
     });
-    const result = deserialize(await response.text());
-    if (result.type === "success") {
-      const form = (result.data as { form?: { message?: unknown } } | undefined)?.form;
-      return { ok: true, message: typeof form?.message === "string" ? form.message : undefined };
-    }
-    if (result.type === "failure") {
-      const errors = (result.data as { form?: { errors?: { url?: string[] } } } | undefined)?.form
-        ?.errors;
-      return { ok: false, error: errors?.url?.[0] ?? "Could not save the link" };
-    }
+    const data = (await response.json().catch(() => null)) as {
+      queued?: unknown;
+      message?: unknown;
+    } | null;
+    if (response.ok) return { ok: true, message: linkSavedMessage(data?.queued !== false) };
+    return {
+      ok: false,
+      error:
+        response.status < 500 && typeof data?.message === "string"
+          ? data.message
+          : LINK_SAVE_FAILED,
+    };
   } catch {
-    return { ok: false, error: "Could not save the link" };
+    return { ok: false, error: LINK_SAVE_FAILED };
   }
-  return { ok: false, error: "Could not save the link" };
 }

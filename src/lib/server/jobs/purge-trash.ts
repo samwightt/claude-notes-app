@@ -4,7 +4,7 @@ import { items } from "../db/schema";
 import { library } from "../library";
 import { trashCutoff } from "../../trash/retention";
 import type { ObjectStorage } from "../storage";
-import { displayKey, thumbnailKey } from "./keys";
+import { displayKey, thumbnailKey } from "../storage/keys";
 
 export async function purgeTrash(
   { db, storage }: { db: Database; storage: ObjectStorage },
