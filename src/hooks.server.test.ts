@@ -49,6 +49,14 @@ describe("handle", () => {
     },
   );
 
+  it("still resolves the session on open routes", async () => {
+    const user = { id: "u1", name: "Sam" };
+    getSession.mockResolvedValue({ user, session: {} });
+    const { event, result } = run("/login");
+    await result;
+    expect(event.locals.user).toBe(user);
+  });
+
   it("populates locals.user and passes the request to Better Auth", async () => {
     const user = { id: "u1", name: "Sam" };
     getSession.mockResolvedValue({ user, session: {} });

@@ -51,6 +51,15 @@ describe("setup page", () => {
     expect(createSession).toBe(true);
   });
 
+  it("trims the name before registering", async () => {
+    addPasskey.mockResolvedValue({ data: {} });
+    render(Page);
+    await page.getByRole("textbox", { name: "Name" }).fill("  Sam ");
+    await page.getByRole("button", { name: "Create with passkey" }).click();
+    await vi.waitFor(() => expect(addPasskey).toHaveBeenCalled());
+    expect((addPasskey.mock.calls[0][0] as { context: string }).context).toMatch(/:Sam$/);
+  });
+
   it("shows the error from the passkey call and stays on the page", async () => {
     addPasskey.mockResolvedValue({ error: { message: "User cancelled" } });
     render(Page);

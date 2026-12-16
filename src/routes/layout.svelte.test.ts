@@ -13,8 +13,8 @@ describe("root layout", () => {
   });
 
   it("opens the shortcut help with ?", async () => {
-    render(Layout, { children: createRawSnippet(() => ({ render: () => "<p>x</p>" })) });
-    await page.getByText("x").click();
+    render(Layout, { children: createRawSnippet(() => ({ render: () => "<p>layout child</p>" })) });
+    await page.getByText("layout child").click();
     await userEvent.keyboard("?");
     await expect.element(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
   });
