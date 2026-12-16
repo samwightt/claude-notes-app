@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
+  ssr: { external: ["@electric-sql/pglite"] },
   plugins: [
     tailwindcss(),
     sveltekit({
