@@ -100,7 +100,21 @@ describe("s3 storage with a stubbed client", () => {
     const storage = createS3Storage(config);
     expect(await storage.get("k")).toBeNull();
     error = s3Error("NoSuchBucket", 404);
-    await expect(storage.get("k")).rejects.toBeInstanceOf(StorageError);
+    const failure = await storage.get("k").catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(StorageError);
+    expect((failure as StorageError).cause).toBe(error);
+  });
+
+  it("checks the bucket again after it disappears", async () => {
+    let lost = false;
+    const calls = stubSend((name) => (name === "PutObjectCommand" && lost ? s3Error("NoSuchBucket", 404) : {}));
+    const storage = createS3Storage(config);
+    await storage.put("k", text("v"));
+    lost = true;
+    await expect(storage.put("k", text("v"))).rejects.toBeInstanceOf(StorageError);
+    lost = false;
+    await storage.put("k", text("v"));
+    expect(calls.filter((c) => c === "HeadBucketCommand")).toHaveLength(2);
   });
 
   it("returns null for a bare 404 and a NotFound error", async () => {
