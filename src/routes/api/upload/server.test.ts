@@ -3,6 +3,9 @@ import { createMemoryStorage } from "../../../lib/server/storage/memory";
 import { setStorage } from "../../../lib/server/storage";
 
 vi.mock("../../../lib/server/db", () => ({ db: {} }));
+vi.mock("../../../lib/server/jobs/queue", () => ({
+  enqueueThumbnail: vi.fn<(id: string) => Promise<void>>(),
+}));
 
 const { POST } = await import("./+server");
 
