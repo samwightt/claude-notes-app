@@ -16,10 +16,13 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   if (!item || !isBoardKind(item.kind) || item.deletedAt) error(404, "Item not found");
   const { newerId, olderId, index } = await items.neighbours(item.id);
   const boardPage = Math.floor(index / PAGE_SIZE) + 1;
-  const tagData = {
+  const shared = {
     tags: await tags.forItem(item.id),
     knownTags: (await tags.list()).map((tag) => tag.name),
     addTagForm: await superValidate(valibot(addTagSchema)),
+    newerId,
+    olderId,
+    boardPage,
   };
   if (item.kind === "link") {
     return {
@@ -38,10 +41,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         createdAt: item.createdAt,
         fetchedAt: item.fetchedAt,
       },
-      ...tagData,
-      newerId,
-      olderId,
-      boardPage,
+      ...shared,
     };
   }
   if (item.kind === "note") {
@@ -53,10 +53,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         body: item.body ?? "",
         createdAt: item.createdAt,
       },
-      ...tagData,
-      newerId,
-      olderId,
-      boardPage,
+      ...shared,
     };
   }
   const strip = await items.imageStrip(item.id);
@@ -84,11 +81,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       message,
       createdAt,
     })),
-    ...tagData,
-    newerId,
-    olderId,
+    ...shared,
     strip,
-    boardPage,
   };
 };
 

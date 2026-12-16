@@ -180,6 +180,27 @@ describe("library board with notes", () => {
     expect(await alice.items.neighbours(image.id)).toMatchObject({ newerId: note.id, index: 1 });
   });
 
+  it("steps in upload order whatever order or filter the board uses", async () => {
+    const { alice } = await setup();
+    const first = await alice.items.insert({ kind: "note", body: "a", createdAt: at(1) });
+    const second = await alice.items.insert({ kind: "note", body: "b", createdAt: at(2) });
+    const third = await alice.items.insert({ kind: "note", body: "c", createdAt: at(3) });
+    const oldestFirst = {
+      field: "uploaded" as const,
+      sort: "oldest" as const,
+      from: at(2),
+      to: null,
+    };
+    const board = await alice.items.listBoard({ limit: 10, offset: 0, filter: oldestFirst });
+    expect(board.map((row) => row.id)).toEqual([second.id, third.id]);
+    expect(await alice.items.countBoard(oldestFirst)).toMatchObject({ total: 2 });
+    expect(await alice.items.neighbours(second.id)).toEqual({
+      newerId: third.id,
+      olderId: first.id,
+      index: 1,
+    });
+  });
+
   it("steps between every board kind and ignores trashed items and other users", async () => {
     const { alice, bob } = await setup();
     const link = (createdAt: Date) => ({
