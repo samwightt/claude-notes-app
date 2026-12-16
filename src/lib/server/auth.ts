@@ -7,7 +7,7 @@ import { getRequestEvent } from "$app/server";
 import { db } from "./db";
 import * as schema from "./db/schema";
 
-async function resolveNewUser(context: string | null | undefined) {
+export async function resolveNewUser(context: string | null | undefined) {
   const [id, ...nameParts] = (context ?? "").split(":");
   const name = nameParts.join(":").trim();
   if (!id || !name) throw new Error("Missing registration context");
