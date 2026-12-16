@@ -35,6 +35,9 @@
     shortcuts: "Help",
     filmstrip: "Filmstrip",
     trash: "Trash",
+    account: "Account",
+    invites: "Invites",
+    "name-form": "Settings",
   };
   const scopeOf = (id: string) => scopeLabels[id.split(".")[0]] ?? "General";
 
@@ -95,7 +98,7 @@
 />
 
 <p class="hint">
-  Lists the shortcuts of the pages you have opened in this tab. Choose Change, then press the new
+  Choose Change, then press the new
   key (Escape or Tab cancels). Arrow keys come with their vim partner.
 </p>
 

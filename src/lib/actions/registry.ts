@@ -1,3 +1,5 @@
+import { actionCatalog, type CatalogAction } from "./catalog.js";
+
 export const layers = ["dialog", "form", "toast", "page"] as const;
 export type Layer = (typeof layers)[number];
 
@@ -28,7 +30,9 @@ export const arrowAndVim = {
   down: ["ArrowDown", "j"],
 };
 
-export function createRegistry(options: { onCollision?: (collision: Collision) => void } = {}) {
+export function createRegistry(
+  options: { onCollision?: (collision: Collision) => void; catalog?: CatalogAction[] } = {},
+) {
   const onCollision =
     options.onCollision ??
     ((collision: Collision) =>
@@ -81,12 +85,14 @@ export function createRegistry(options: { onCollision?: (collision: Collision) =
   }
 
   function knownActions() {
-    return [...known.values()].map(({ id, label, keys, layer }) => ({
-      id,
-      label,
-      keys,
-      layer: layer ?? "page",
-    }));
+    const result = new Map<string, { id: string; label: string; keys: string[]; layer: Layer }>();
+    for (const { id, label, keys, layer } of options.catalog ?? []) {
+      result.set(id, { id, label, keys, layer: layer ?? "page" });
+    }
+    for (const { id, label, keys, layer } of known.values()) {
+      if (!result.has(id)) result.set(id, { id, label, keys, layer: layer ?? "page" });
+    }
+    return [...result.values()];
   }
 
   function setOverrides(next: Record<string, string[]>) {
@@ -198,4 +204,4 @@ export function handleKeydown(registry: Registry, event: KeyboardEvent) {
   return handled;
 }
 
-export const registry = createRegistry();
+export const registry = createRegistry({ catalog: actionCatalog });

@@ -18,11 +18,14 @@ export type DetailItem = {
 
 export type DetailTag = { id: string; name: string };
 
-export type DetailData = {
-  item: DetailItem;
+export type TagData = {
   tags: DetailTag[];
   knownTags: string[];
   addTagForm: SuperValidated<{ name: string }>;
+};
+
+export type DetailData = TagData & {
+  item: DetailItem;
   events: HistoryEvent[];
   newerId: string | null;
   olderId: string | null;
