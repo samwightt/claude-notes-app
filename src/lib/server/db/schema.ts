@@ -95,6 +95,15 @@ export const invite = pgTable("invite", {
   usedBy: text().references(() => user.id, { onDelete: "set null" }),
 });
 
+export const userSettings = pgTable("user_settings", {
+  userId: text()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  theme: text({ enum: ["device", "light", "dark"] })
+    .notNull()
+    .default("device"),
+});
+
 export const appSetup = pgTable(
   "app_setup",
   {
