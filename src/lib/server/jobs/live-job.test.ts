@@ -4,7 +4,7 @@ import { hasLiveJob, THUMBNAIL_TASK } from "./queue";
 
 async function setup() {
   const db = await createWorkerTestDb();
-  const live = (itemId: string) => hasLiveJob(db.$client as never, `${THUMBNAIL_TASK}:${itemId}`);
+  const live = (itemId: string) => hasLiveJob(db.$client, `${THUMBNAIL_TASK}:${itemId}`);
   const add = (itemId: string, maxAttempts = 5) =>
     addTestJob(db, THUMBNAIL_TASK, { itemId, userId: "u" }, { maxAttempts });
   return { db, live, add };
