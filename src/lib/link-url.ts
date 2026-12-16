@@ -6,6 +6,7 @@ const TRACKING_PARAMS =
 export const linkUrlSchema = v.pipe(
   v.string(),
   v.trim(),
+  v.regex(/^\S+$/, "URLs cannot contain spaces"),
   v.check((value) => {
     try {
       return ["http:", "https:"].includes(new URL(value).protocol);

@@ -70,11 +70,11 @@ export const items = pgTable(
     ),
     check(
       "items_link_has_url",
-      sql`${t.kind} <> 'link' or (coalesce(${t.url} ~* '^https?://[^[:space:]]+$', false) and coalesce(${t.normalizedUrl} ~* '^https?://[^[:space:]]+$', false) and ${t.fetchStatus} is not null)`,
+      sql`${t.kind}::text <> 'link' or (coalesce(${t.url} ~* '^https?://[^[:space:]]+$', false) and coalesce(${t.normalizedUrl} ~* '^https?://[^[:space:]]+$', false) and ${t.fetchStatus} is not null)`,
     ),
     check(
       "items_link_columns_only_on_links",
-      sql`${t.kind} = 'link' or (${t.url} is null and ${t.normalizedUrl} is null and ${t.siteName} is null and ${t.faviconKey} is null and ${t.imageKey} is null and ${t.fetchStatus} is null and ${t.fetchError} is null and ${t.fetchedAt} is null)`,
+      sql`${t.kind}::text = 'link' or (${t.url} is null and ${t.normalizedUrl} is null and ${t.siteName} is null and ${t.faviconKey} is null and ${t.imageKey} is null and ${t.fetchStatus} is null and ${t.fetchError} is null and ${t.fetchedAt} is null)`,
     ),
     index("items_user_id_normalized_url_idx").on(t.userId, t.normalizedUrl),
     index("items_content_sha256_idx").on(t.contentSha256),

@@ -27,9 +27,13 @@ describe("normalizeLinkUrl", () => {
     expect(normalizeLinkUrl(once)).toBe(once);
   });
 
+  it("punycodes international hosts and drops an empty query", () => {
+    expect(normalizeLinkUrl("https://BÜCHER.example/a?")).toBe("https://xn--bcher-kva.example/a");
+  });
+
   it("rejects other schemes and garbage", () => {
     for (const bad of ["javascript:alert(1)", "ftp://example.com", "mailto:a@b.c", "nope", ""]) {
-      expect(() => normalizeLinkUrl(bad)).toThrow("http");
+      expect(() => normalizeLinkUrl(bad)).toThrow(/http|spaces/);
     }
   });
 });
@@ -39,5 +43,6 @@ describe("linkUrlSchema", () => {
     expect(v.is(linkUrlSchema, "https://example.com")).toBe(true);
     expect(v.is(linkUrlSchema, "http://example.com")).toBe(true);
     expect(v.is(linkUrlSchema, "file:///etc/passwd")).toBe(false);
+    expect(v.is(linkUrlSchema, "https://example.com/a b")).toBe(false);
   });
 });

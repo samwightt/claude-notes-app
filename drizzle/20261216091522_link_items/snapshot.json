@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "16af5ce3-9402-40e4-945a-25c9cc8e5863",
+  "id": "721c26b2-7149-4f21-b648-3aea026965da",
   "prevIds": [
     "b4499d0a-6fb2-41da-b195-7d0507b55494",
     "5142ea9c-325a-43f3-b2cf-79620f505712"
@@ -433,7 +433,7 @@
         "schema": "public",
         "table": "items",
         "name": "items_link_has_url",
-        "value": "\"kind\" <> 'link' or (coalesce(\"url\" ~* '^https?://[^[:space:]]+$', false) and coalesce(\"normalizedUrl\" ~* '^https?://[^[:space:]]+$', false) and \"fetchStatus\" is not null)",
+        "value": "\"kind\"::text <> 'link' or (coalesce(\"url\" ~* '^https?://[^[:space:]]+$', false) and coalesce(\"normalizedUrl\" ~* '^https?://[^[:space:]]+$', false) and \"fetchStatus\" is not null)",
         "entityType": "checks"
       }
     },
@@ -443,7 +443,7 @@
         "schema": "public",
         "table": "items",
         "name": "items_link_columns_only_on_links",
-        "value": "\"kind\" = 'link' or (\"url\" is null and \"normalizedUrl\" is null and \"siteName\" is null and \"faviconKey\" is null and \"imageKey\" is null and \"fetchStatus\" is null and \"fetchError\" is null and \"fetchedAt\" is null)",
+        "value": "\"kind\"::text = 'link' or (\"url\" is null and \"normalizedUrl\" is null and \"siteName\" is null and \"faviconKey\" is null and \"imageKey\" is null and \"fetchStatus\" is null and \"fetchError\" is null and \"fetchedAt\" is null)",
         "entityType": "checks"
       }
     },
